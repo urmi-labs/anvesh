@@ -77,6 +77,22 @@ HARD RULE, emails: every email is shown with how it was found and is never prese
   automatically; Phase 3b drafts to a guessed address require explicit confirmation with the warning shown.
   A test fails the build if any email renders without its label. README states Anvesh has no contact
   database. (Antijob shows "Checked" emails from paid data; we cannot match that for free and must not pretend.)
+Open-source onboarding (launch phase, after the maintainer has used it a while; agreed 2026-11-28). Goal: a
+  new user only needs to understand "Anvesh checks for new startups a few times a day and messages you".
+  - Template repo (anvesh-template: workflow, example configs, state branch ready) -> "Use this template".
+  - `anvesh init` does all setup: profile questions, Telegram (hidden token, chat id, test message), GitHub
+    secrets via gh, commit+push. Users never edit YAML or run gh secret set themselves.
+  - Timing: default = GitHub `schedule` (zero setup; README says plainly runs may be late or skipped and
+    nothing is lost, because of the 36h look-back + seen memory). Optional "exact timing?" question: init
+    creates the cron-job.org job itself via its REST API (https://api.cron-job.org, Bearer API key from the
+    user's cron-job.org Settings): URL, 4 headers, body, timezone, schedule from a plain choice (4x/day or
+    every 2h); then a test dispatch must return 204 and a run must start. The user pastes 2 things: the
+    cron-job.org API key (used once, never saved) and a GitHub fine-grained token (only their data repo,
+    Actions read+write). GitHub has no API to create tokens, so init opens the token page and lists the 3
+    settings; this one step stays manual. Neither key is ever written to the repo.
+  - README in plain words: one picture (alarm clock -> GitHub runs Anvesh -> Telegram), 3 setup steps,
+    a "What if..." section (no message today, run failed, change roles, stop it).
+  - Every error says what to do next (e.g. "Telegram rejected the token - run anvesh init and paste it again").
 Freshness stays the differentiator: Antijob listed matches posted 5-47 days ago; Anvesh keeps the 24h rule
   for jobs (funding news window is 36h in the maintainer's private filters.yaml).
 
