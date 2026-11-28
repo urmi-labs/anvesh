@@ -38,6 +38,9 @@ Runs on GitHub Actions free tier. No paid APIs.
 - finsmes, devops_com and eu_startups read via Google News (direct feeds 403; eu_startups only from
   GitHub Actions IPs, so always test a new direct feed with a workflow run, not just from home). SEC Form D disabled until Phase 4 (403 with our User-Agent).
 - Added sources: hn_jobs, hn_launches.
+- Trigger: runs are started by cron-job.org calling the workflow_dispatch API (see Session 15b), not by
+  GitHub's `schedule` (it skipped slots). GitHub Actions still runs everything; only the alarm clock changed.
+  Keep `schedule` in radar.yml as a harmless second trigger. Change run times on cron-job.org, not in radar.yml.
 
 ## Agreed product design (2026-11-28, decided with the maintainer; overrides the design doc where different)
 Profile (profile.yaml, filled by `anvesh init`, editable later):
