@@ -138,6 +138,14 @@ hn_launches; yc_hiring (needs a daily diff) and hn_whoishiring (jobs are comment
 kind job. Pipeline: only kind funding goes to filters/dedupe/sector/digest; job + launch go to Pass.held,
 counted in the summary ("held (no role filter yet): job=N launch=N"); dry-run prints 3 samples per held
 source to check mappings. Nothing from jobs is sent yet. 165 tests.
+Session 15b (2026-11-28): GitHub's schedule trigger skipped the first slots (16:47, 20:47; workflow active,
+file valid), so runs are now started by cron-job.org (account Asia/Kolkata, job "Anvesh Radar", crontab
+"47 7,12,16,20 * * *", POST https://api.github.com/repos/Adityapradhan14/anvesh-data/actions/workflows/radar.yml/dispatches,
+headers Accept application/vnd.github+json, Authorization Bearer <fine-grained PAT>, X-GitHub-Api-Version 2022-11-28,
+Content-Type application/json, body {"ref":"main"}; failure email on). PAT "anvesh-cron-trigger": only
+anvesh-data, Actions read+write (+ Metadata read), NO expiry (maintainer's choice; tiny scope). If it ever leaks: revoke it in GitHub settings, generate a new one and paste it into the job's
+Authorization header. GitHub's own schedule stays as a second trigger; concurrency + seen memory make a
+double run harmless (second one: 0 new). Test run 204, run succeeded.
 
 ## Next
 Session 18a: profile.yaml per "Agreed product design" (all fields; only roles + experience_years used yet),
@@ -148,7 +156,9 @@ Session 18b: hard rules: years parsed from title+summary ("3+ years", "3-5 yrs",
 number within 6 words of experience/exp), 24h date rule (posted, else first seen; no date and not first seen
 in window = drop), tests/test_hard_rules.py with the design doc's recorded cases, every drop recorded with
 gate + matched word (excluded table).
-Session 19: jobs into the digest (own section), first-run-of-a-source stays silent, repost check.
+Session 19: jobs into the digest (own section), first-run-of-a-source stays silent, repost check. Then
+raise the cron-job.org schedule to every 2h, 07:47-23:47 IST ("47 7-23/2 * * *") and enforce each source's
+min_interval_minutes (jobicy 60) using the runs/state table.
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
 Watch: first scheduled runs; check held job samples in dry-run look right (field mappings untested live).
 Later: region per story (Indian raises via gnews_funding show as GLOBAL); yc_hiring diff; hn_whoishiring.
