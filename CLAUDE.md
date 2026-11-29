@@ -256,8 +256,14 @@ Step 1 done — anvesh/companies.py company_name(title): word before the funding
 capitalised words until a DESCRIPTORS word (startup, fintech, nationalities, possessives, "-based"); lowercase
 CONNECTORS allowed inside ("On the House"); "Name, description, Raises" -> first part; "X backs startup Y in" -> Y;
 adverb before the verb skipped; pronoun/descriptor/roundup -> None (never a guess). story_company(titles) votes
-across a story's headlines. tests/test_companies.py pins 27 real headlines. Remaining: step 2 find the board
-(Greenhouse/Lever/Ashby slugs from the name, verify company, cache in state), step 3 judge its jobs with
+across a story's headlines. tests/test_companies.py pins 27 real headlines. Step 2 done — anvesh/careers.py find_board(name, http, cache, now) -> Board(ats, slug,
+verified, jobs as kind-job Signals, url, label): slug_candidates ('Lupa Robotics' -> luparobotics, lupa-robotics, lupa;
+names < 3 letters or digits-only are never looked up), tries Greenhouse -> Lever -> Ashby per slug (public keyless
+APIs; Greenhouse also /boards/<slug> for the name). Verified = Greenhouse board name contains the name as whole
+words, or (Lever/Ashby) the name appears in a job's title/text; else label "<ATS>, unverified match". Lever/Ashby
+boards with 0 jobs = not found (an empty answer proves nothing). State table company_boards caches board or none,
+rechecked after 7 days; network errors are not cached. Not live-tested from the dev sandbox (no network): check
+real boards on the maintainer's machine. Remaining: step 3 judge its jobs with
 TitleFilter (role, seniority, years, location) and mark the story, step 4 live dry-run.
 Then the other backlog sources (direct RSS + funding ages, YC directory).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
