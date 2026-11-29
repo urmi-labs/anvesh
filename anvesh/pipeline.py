@@ -19,6 +19,8 @@ from anvesh.http import Http
 from anvesh.profile import Profile
 from anvesh.signals import Signal
 from anvesh.state import from_iso, to_iso
+from anvesh.careers import mark_stories
+from anvesh.config import CareersSettings
 from anvesh.titles import Freshness, JobsResult, TitleFilter, filter_jobs
 
 
@@ -95,6 +97,7 @@ class Pass:
     first_run: set[str] = field(default_factory=set)  # sources answering for the first time: recorded, not sent
     silenced_stories: list[Story] = field(default_factory=list)  # new stories only from first-run sources
     silenced_jobs: list[Signal] = field(default_factory=list)  # new jobs from first-run sources
+    marks: dict = field(default_factory=dict)  # story_key -> careers.Mark: roles that fit at that startup
 
 
 def run_pass(
@@ -109,6 +112,8 @@ def run_pass(
     known_sources=None,
     silent_first_run: bool = True,
     fetches=None,
+    careers: CareersSettings | None = None,
+    company_boards=None,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language, now, fetches)
@@ -127,10 +132,14 @@ def run_pass(
     first_run = first_run_sources(collected.ok, known_sources, now) if silent_first_run else set()
     silenced_stories = [s for s in new if set(s.sources) <= first_run]
     silenced_jobs = [j for j in new_jobs if j.source in first_run]
+    to_send = [s for s in new if s not in silenced_stories]
+    marks = {}
+    if profile is not None and careers is not None and careers.enabled:
+        marks = mark_stories(to_send, TitleFilter(profile), http, careers, company_boards, now)
     return Pass(
         collected, held, filtered, stories, sector,
-        [s for s in new if s not in silenced_stories], len(sector.kept) - len(new), jobs,
-        [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs,
+        to_send, len(sector.kept) - len(new), jobs,
+        [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs, marks,
     )
 
 
@@ -199,6 +208,12 @@ def summary_line(p: Pass) -> str:
         gates = " ".join(f"{gate}={n}" for gate, n in p.jobs.dropped_by_gate().items()) or "none"
         repost_text = f", {p.reposts} reposts" if p.reposts else ""
         jobs_text = f"; jobs: {len(p.jobs.kept)} fit your profile ({len(p.new_jobs)} new{repost_text}), dropped {gates}"
+    if p.marks:
+        looked = [m for m in p.marks.values() if m.looked_up]
+        boards = [m for m in looked if m.board is not None]
+        fitting = [m for m in boards if m.fits]
+        jobs_text += (f"; careers: {len(looked)} looked up, {len(boards)} boards, "
+                      f"{len(fitting)} with roles that fit")
     return (
         f"fetched {len(collected.signals)} signals from {ok} sources "
         f"({len(collected.failed)} failed, {len(collected.skipped)} skipped); "

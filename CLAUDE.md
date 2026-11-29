@@ -263,8 +263,16 @@ APIs; Greenhouse also /boards/<slug> for the name). Verified = Greenhouse board 
 words, or (Lever/Ashby) the name appears in a job's title/text; else label "<ATS>, unverified match". Lever/Ashby
 boards with 0 jobs = not found (an empty answer proves nothing). State table company_boards caches board or none,
 rechecked after 7 days; network errors are not cached. Not live-tested from the dev sandbox (no network): check
-real boards on the maintainer's machine. Remaining: step 3 judge its jobs with
-TitleFilter (role, seniority, years, location) and mark the story, step 4 live dry-run.
+real boards on the maintainer's machine. Live 2026-11-29 on the maintainer's machine:
+GitLab (Greenhouse, 244 jobs), Palantir (Lever, 305), Ashby (Ashby, 79) found and verified; Embo verified on Ashby
+(9 jobs); Trella, Sooner not found. Step 3 done — settings `careers:` (CareersSettings: enabled, ats order,
+recheck_days, max_companies_per_run 15, min_name_length 3, show_not_found, max_titles 3). careers.mark_stories:
+for each story to send (after first-run silence) story_company -> find_board -> board jobs judged by TitleFilter
+decide + check_years + check_location (NOT freshness) -> Mark(company, board, fits, looked_up). digest.mark_line
+under the story: "  ↳ ✓ N roles fit you (Ashby[, unverified match]): <a>title</a>, ... +N more" | "  ↳ no roles
+fit you · <a board>N open</a> (ATS)" | "  ↳ careers page not found" | nothing (name unclear / too short / over
+the limit). Summary "careers: N looked up, B boards, F with roles that fit". Only with profile.yaml. dry-run
+does the lookups too (state not saved). Remaining: step 4 live dry-run + push.
 Then the other backlog sources (direct RSS + funding ages, YC directory).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,

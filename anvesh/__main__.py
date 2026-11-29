@@ -75,6 +75,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         sources, filters, http, now, seen, settings.google_news.language, profile, state.table("seen_jobs"),
         known_sources=state.table("sources"), silent_first_run=settings.digest.silent_first_run,
         fetches=state.table("source_fetches"),
+        careers=settings.careers, company_boards=state.table("company_boards"),
     )
     excluded = state.table("excluded")
     if result.jobs is not None:
@@ -109,7 +110,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         "fetched": len(result.collected.signals),
         "sources": len({s.source for s in result.collected.signals}),
     }
-    messages, held_back = build_messages(result.new, counts, settings.digest, jobs=result.new_jobs, now=now)
+    messages, held_back = build_messages(result.new, counts, settings.digest, jobs=result.new_jobs, now=now,
+                                         marks=result.marks, careers=settings.careers)
     if dry_run:
         shown: dict[str, int] = {}
         for signal in result.held:  # 3 samples per held source, to check the field mapping

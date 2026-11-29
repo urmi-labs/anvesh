@@ -175,6 +175,20 @@ class DigestSettings(BaseModel):
         return self
 
 
+class CareersSettings(BaseModel):
+    """FS3: look up each new funded startup's careers board and mark the story with roles that fit the profile."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True  # needs profile.yaml; without one, nothing is looked up
+    ats: list[Literal["greenhouse", "lever", "ashby"]] = ["greenhouse", "lever", "ashby"]  # tried in this order
+    recheck_days: int = Field(7, ge=1)  # a found / not-found result is reused this long (state: company_boards)
+    max_companies_per_run: int = Field(15, ge=1)  # stories beyond this are sent without a mark
+    min_name_length: int = Field(3, ge=1)  # shorter startup names ("M") are never looked up: too ambiguous
+    show_not_found: bool = True  # "careers page not found" line; false = say nothing
+    max_titles: int = Field(3, ge=1)  # job titles listed per story; the rest as "+N more"
+
+
 class Settings(BaseModel):
     """settings.yaml: how Anvesh behaves. Every field has a default, so the file is optional."""
 
@@ -184,6 +198,7 @@ class Settings(BaseModel):
     state: StateSettings = Field(default_factory=StateSettings)
     google_news: GoogleNewsSettings = Field(default_factory=GoogleNewsSettings)
     digest: DigestSettings = Field(default_factory=DigestSettings)
+    careers: CareersSettings = Field(default_factory=CareersSettings)
 
 
 # Default funding patterns. Case-insensitive Python regexes, matched against the title.

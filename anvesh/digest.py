@@ -16,8 +16,8 @@ from datetime import datetime
 
 import httpx
 
-from anvesh.config import DigestSettings
-from anvesh.dedupe import Story
+from anvesh.config import CareersSettings, DigestSettings
+from anvesh.dedupe import Story, story_key
 from anvesh.signals import Signal
 from anvesh.state import from_iso
 from anvesh.telegram import MAX_LEN, TelegramError
@@ -48,6 +48,30 @@ def story_line(story: Story, settings: DigestSettings) -> str:
         others = len(story.also_in())
         line += f" · {html.escape(story.signal.source, quote=False)}" + (f" +{others}" if others else "")
     return line
+
+
+def mark_line(mark, careers: CareersSettings | None = None) -> str:
+    """The line under a funding story about the startup's open roles ('' = no line).
+
+    '  ↳ ✓ 2 roles fit you (Ashby): <a>Platform Engineer</a>, <a>SRE</a>'
+    '  ↳ no roles fit you · <a>9 open</a> (Ashby)'   '  ↳ careers page not found'
+    """
+    careers = careers or CareersSettings()
+    if mark is None or not mark.looked_up:
+        return ""
+    board = mark.board
+    if board is None:
+        return "  ↳ careers page not found" if careers.show_not_found else ""
+    label = html.escape(board.label, quote=False)
+    if not mark.fits:
+        url = html.escape(board.url, quote=True)
+        return f'  ↳ no roles fit you · <a href="{url}">{len(board.jobs)} open</a> ({label})'
+    shown = mark.fits[: careers.max_titles]
+    titles = ", ".join(
+        f'<a href="{html.escape(j.link, quote=True)}">{html.escape(j.title, quote=False)}</a>' for j in shown)
+    more = f" +{len(mark.fits) - len(shown)} more" if len(mark.fits) > len(shown) else ""
+    count = len(mark.fits)
+    return f"  ↳ ✓ {count} role{'s' if count != 1 else ''} fit you ({label}): {titles}{more}"
 
 
 def age_text(published: str | None, now: datetime) -> str:
@@ -93,7 +117,8 @@ def _region_rank(region: str, order: list[str]) -> tuple[int, str]:
 
 def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
                    limit: int = MAX_LEN, jobs: list[Signal] | None = None,
-                   now: datetime | None = None) -> tuple[list[Message], int]:
+                   now: datetime | None = None, marks: dict | None = None,
+                   careers: CareersSettings | None = None) -> tuple[list[Message], int]:
     """Messages to send, and how many stories were held back by max_stories.
 
     jobs: new jobs that fit the profile, sent after the stories under settings.jobs_header.
@@ -117,6 +142,9 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
     region = None
     for story in shown:
         line = story_line(story, settings)
+        extra = mark_line((marks or {}).get(story_key(story)), careers)
+        if extra:
+            line += "\n" + extra
         heading = f"<b>{html.escape(story.signal.region, quote=False)}</b>" if settings.group_by_region else ""
         new_region = settings.group_by_region and story.signal.region != region
         region = story.signal.region

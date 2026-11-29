@@ -193,3 +193,49 @@ def find_board(name: str, http: Http, cache=None, now: datetime | None = None, a
     if cache is not None and now is not None and tries:
         cache.upsert(key, {"none": True, "checked": to_iso(now)}, now=now)
     return None
+
+
+@dataclass
+class Mark:
+    """What one funding story's startup is hiring for, judged against the profile."""
+
+    company: str | None  # None = the headline did not name the startup clearly
+    board: Board | None = None
+    fits: list[Signal] = field(default_factory=list)
+    looked_up: bool = True  # False: over max_companies_per_run, or the name is too short to look up
+
+
+def mark_stories(stories, title_filter, http: Http, settings, cache=None, now: datetime | None = None) -> dict:
+    """story_key -> Mark for each story, in order, up to settings.max_companies_per_run lookups.
+
+    Board jobs are judged with the title, years and location rules (not freshness: an open role at a
+    just-funded startup matters even if it was posted last week).
+    """
+    from anvesh.companies import story_company  # local: companies is only needed here
+    from anvesh.dedupe import story_key
+
+    marks: dict[str, Mark] = {}
+    lookups = 0
+    for story in stories:
+        name = story_company([s.title for s in (story.signals or [story.signal])])
+        key = story_key(story)
+        if name is None:
+            marks[key] = Mark(None, looked_up=False)
+            continue
+        if lookups >= settings.max_companies_per_run or not slug_candidates(name, settings.min_name_length):
+            marks[key] = Mark(name, looked_up=False)
+            continue
+        lookups += 1
+        board = find_board(name, http, cache, now, list(settings.ats), settings.recheck_days, settings.min_name_length)
+        fits = []
+        if board is not None:
+            for job in board.jobs:
+                decision = title_filter.decide(job.title)
+                if decision.kept:
+                    decision = title_filter.check_years(job.title, job.summary) or decision
+                if decision.kept:
+                    decision = title_filter.check_location(job) or decision
+                if decision.kept:
+                    fits.append(job)
+        marks[key] = Mark(name, board, fits)
+    return marks

@@ -6,9 +6,15 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from anvesh.careers import find_board, slug_candidates
+from anvesh.careers import Board, Mark, find_board, mark_stories, slug_candidates
+from anvesh.config import CareersSettings, DigestSettings
+from anvesh.dedupe import Story, story_key
+from anvesh.digest import build_messages, mark_line
 from anvesh.http import Http
+from anvesh.profile import Profile
+from anvesh.signals import Signal
 from anvesh.state import State
+from anvesh.titles import TitleFilter
 
 NOW = datetime(2026, 11, 29, 14, 0, tzinfo=UTC)
 
@@ -127,3 +133,64 @@ def test_same_name_whole_words(name, other, same):
     from anvesh.careers import _same_name
 
     assert _same_name(name, other) is same
+
+
+# --- step 3: marks under funding stories ---------------------------------------------------------
+
+
+ME = TitleFilter(Profile.model_validate({"roles": ["devops", "sre", "platform"], "experience_years": 1,
+                                         "based_in": "india", "locations": ["india", "remote"], "visa": True}))
+
+
+def story(title):
+    s = Signal("inc42", title, f"https://news.example/{title[:12]}", "Inc42", None, "GLOBAL")
+    return Story(s, ["inc42"], signals=[s])
+
+
+def test_mark_stories_judges_board_jobs_with_the_profile():
+    stories = [story("Egyptian Logistics Startup Trella Raises USD 22M"),  # greenhouse, DevOps in Cairo, onsite
+               story("UAE Fintech Sooner Raises $20 Million"),  # lever, remote SRE limited to Dubai
+               story("Lupa Robotics Raises $1.67M to Train Robots"),  # ashby, remote platform engineer
+               story("Nowhere Labs raises $1M"),  # no board
+               story("Kabeer Biswas’ M Raises $9 Mn"),  # too short to look up
+               story("Lute’s CEO calls touch the missing signal as it raises $20M")]  # name unclear
+    marks = mark_stories(stories, ME, make_http(), CareersSettings())
+    by = {m.company: m for m in marks.values()}
+    assert [j.title for j in by["Trella"].fits] == []  # onsite Cairo, no sponsorship mentioned
+    assert [j.title for j in by["Sooner"].fits] == []  # remote but Dubai only
+    assert [j.title for j in by["Lupa Robotics"].fits] == ["Platform Engineer"]  # "Remote": unclear place -> kept
+    assert by["Nowhere Labs"].board is None and by["Nowhere Labs"].looked_up
+    assert not by["M"].looked_up
+    assert by[None].company is None and not by[None].looked_up
+
+
+def test_lookup_limit():
+    stories = [story(f"Company{i} raises $1M") for i in range(5)]
+    marks = mark_stories(stories, ME, make_http(), CareersSettings(max_companies_per_run=2))
+    assert sum(m.looked_up for m in marks.values()) == 2
+
+
+def job(title, link="https://jobs.ashbyhq.com/lupa/1"):
+    return Signal("ashby:lupa", title, link, "Ashby", None, "GLOBAL", kind="job")
+
+
+def test_mark_lines():
+    board = Board("ashby", "lupa", False, [job("Platform Engineer"), job("SRE"), job("Designer")])
+    assert mark_line(Mark("Lupa", board, [job("Platform Engineer"), job("SRE", "https://x/2")])) == (
+        '  ↳ ✓ 2 roles fit you (Ashby, unverified match): <a href="https://jobs.ashbyhq.com/lupa/1">Platform '
+        'Engineer</a>, <a href="https://x/2">SRE</a>')
+    many = Mark("Lupa", board, [job(f"SRE {i}") for i in range(5)])
+    assert mark_line(many, CareersSettings(max_titles=2)).endswith(" +3 more")
+    assert mark_line(Mark("Lupa", board, [])) == (
+        '  ↳ no roles fit you · <a href="https://jobs.ashbyhq.com/lupa">3 open</a> (Ashby, unverified match)')
+    assert mark_line(Mark("Nowhere", None)) == "  ↳ careers page not found"
+    assert mark_line(Mark("Nowhere", None), CareersSettings(show_not_found=False)) == ""
+    assert mark_line(Mark("M", looked_up=False)) == "" and mark_line(None) == ""
+
+
+def test_mark_goes_under_its_story():
+    s = story("Lupa Robotics Raises $1.67M to Train Robots")
+    counts = {"new": 1, "stories": 1, "fetched": 1, "sources": 1}
+    [message], _ = build_messages([s], counts, DigestSettings(), marks={story_key(s): Mark("Lupa", None)})
+    lines = message.text.splitlines()
+    assert "Lupa Robotics Raises" in lines[-2] and lines[-1] == "  ↳ careers page not found"
