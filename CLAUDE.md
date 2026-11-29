@@ -36,7 +36,7 @@ Runs on GitHub Actions free tier. No paid APIs.
 - sources.yaml is one flat list of sources with an `adapter` field (rss | json_api | google_news), not per-type sections.
 - Action versions: actions/checkout@v7, actions/setup-python@v7.
 - finsmes, devops_com and eu_startups read via Google News (direct feeds 403; eu_startups only from
-  GitHub Actions IPs, so always test a new direct feed with a workflow run, not just from home). SEC Form D disabled until Phase 4 (403 with our User-Agent).
+  GitHub Actions IPs, so always test a new direct feed with a workflow run, not just from home). SEC Form D disabled until Phase 4 (403 with our User-Agent). tech_eu also via Google News (403 from Actions).
 - Added sources: hn_jobs, hn_launches.
 - Trigger: runs are started by cron-job.org calling the workflow_dispatch API (see Session 15b), not by
   GitHub's `schedule` (it skipped slots). GitHub Actions still runs everything; only the alarm clock changed.
@@ -291,7 +291,9 @@ tech_eu, sifted, wamda (MENA), betakit (CA), startupdaily_au (AU), geekwire (US)
 e27, venturebeat, dealstreetasia, finsmes direct: never get around bot blocks), 404 (entrackr, vccircle,
 startupnews.fyi), stale or no funding (siliconcanals, disrupt_africa, uktn, techcabal, alleywatch), techcrunch_venture
 (dup of techcrunch). eu_startups direct works from home but is blocked from Actions -> stays google_news. First run of
-each new source is silent (Session 19b). Remaining: confirm from a GitHub Actions run, push. Then YC directory (FS4).
+each new source is silent (Session 19b). Actions run 2026-11-29: tech_eu direct feed 403 from Actions (like
+eu_startups) -> google_news "site:tech.eu (raises OR funding OR secures)", regions [GB]; the other 6 answered.
+First run silenced the 6 new feeds plus arbeitnow(_uk) (paused when `sources` was seeded). FS1+FS2 DONE. Then YC directory (FS4).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
 likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).

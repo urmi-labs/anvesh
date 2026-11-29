@@ -118,10 +118,11 @@ sources:
     status: verified
 
   - name: tech_eu
-    adapter: rss
-    url: "https://tech.eu/feed/"
+    adapter: google_news
+    query: "site:tech.eu (raises OR funding OR secures)"
+    regions: [GB]
     region: EU
-    status: verified
+    notes: "Direct feed works from home but returns 403 from GitHub Actions (2026-11-29); read through Google News"
 
   - name: sifted
     adapter: rss
