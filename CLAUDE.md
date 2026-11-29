@@ -219,10 +219,15 @@ session ("abroad onsite only if visa allows and the job sponsors"). With only re
 2026-11-29: the remote boards rarely list junior infra roles, so FS3 (careers pages of funded startups) is
 the most valuable next source work.
 
+Session 19c (2026-11-29): min_interval_minutes enforced: state table `source_fetches` (last fetch time per
+source, written when a fetch is attempted; separate from `sources` so first-run seeding is unaffected);
+pipeline.too_soon -> collect skips the source with "fetched N min ago, source allows one fetch per M min"
+(counted as skipped, not failed). dry-run prints every skipped source with its reason. Schedule: cron-job.org
+crontab "47 7-23/2 * * *" (07:47, 09:47 ... 23:47 IST, 9 runs/day), changed by the maintainer on cron-job.org;
+radar.yml schedule left as is (second trigger). Session 19 complete. 297 tests.
+
 ## Next
-Session 19c: raise the cron-job.org schedule to every 2h, 07:47-23:47 IST ("47 7-23/2 * * *") and enforce each source's
-min_interval_minutes (jobicy 60) using the runs/state table.
-Then, suggested before Session 20 (not yet agreed): location filter (re-enable arbeitnow) and FS3
+Suggested before Session 20 (not yet agreed): location filter (re-enable arbeitnow) and FS3
 (ATS careers-page jobs of funded startups).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,

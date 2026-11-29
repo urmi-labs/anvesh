@@ -18,6 +18,7 @@ from anvesh.filters import FilterResult, apply_filters
 from anvesh.http import Http
 from anvesh.profile import Profile
 from anvesh.signals import Signal
+from anvesh.state import from_iso, to_iso
 from anvesh.titles import Freshness, JobsResult, TitleFilter, filter_jobs
 
 
@@ -29,11 +30,13 @@ class Collected:
     skipped: dict[str, str] = field(default_factory=dict)  # source name -> why
 
 
-def collect(sources: SourcesConfig, http: Http, language: str = "en") -> Collected:
+def collect(sources: SourcesConfig, http: Http, language: str = "en",
+            now: datetime | None = None, fetches=None) -> Collected:
     """Fetch every enabled source.
 
-    Skipped (not failed): sources missing a needed env var, and sources whose adapter
-    is not built yet. "failed" is kept for real breakage, so it stays worth reading.
+    Skipped (not failed): sources missing a needed env var, sources whose adapter is not built yet,
+    and sources fetched less than their min_interval_minutes ago (`fetches` = state table
+    source_fetches, last fetch time per source). "failed" is kept for real breakage, so it stays worth reading.
     """
     out = Collected()
     for source in sources.enabled():
@@ -44,12 +47,29 @@ def collect(sources: SourcesConfig, http: Http, language: str = "en") -> Collect
         if missing:
             out.skipped[source.name] = f"needs {', '.join(missing)}"
             continue
+        if fetches is not None and now is not None:
+            wait = too_soon(source.name, source.min_interval_minutes, fetches, now)
+            if wait:
+                out.skipped[source.name] = wait
+                continue
+            fetches.upsert(source.name, {"fetched": to_iso(now)}, now=now)
         try:
             out.signals.extend(fetch(source, http, language))
             out.ok.append(source.name)
         except SourceError as exc:
             out.failed[source.name] = str(exc)
     return out
+
+
+def too_soon(name: str, min_minutes: int, fetches, now: datetime) -> str | None:
+    """The skip reason if the source was fetched less than min_minutes ago, else None."""
+    record = fetches.get(name)
+    if not min_minutes or record is None or "fetched" not in record:
+        return None
+    minutes = int((now - from_iso(record["fetched"])).total_seconds() // 60)
+    if minutes < min_minutes:
+        return f"fetched {minutes} min ago, source allows one fetch per {min_minutes} min"
+    return None
 
 
 def all_sources_failed(collected: Collected) -> bool:
@@ -88,9 +108,10 @@ def run_pass(
     seen_jobs=None,
     known_sources=None,
     silent_first_run: bool = True,
+    fetches=None,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
-    collected = collect(sources, http, language)
+    collected = collect(sources, http, language, now, fetches)
     funding = [s for s in collected.signals if s.kind == "funding"]
     held = [s for s in collected.signals if s.kind != "funding"]
     jobs = None

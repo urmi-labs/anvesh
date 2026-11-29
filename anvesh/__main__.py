@@ -74,6 +74,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     result = run_pass(
         sources, filters, http, now, seen, settings.google_news.language, profile, state.table("seen_jobs"),
         known_sources=state.table("sources"), silent_first_run=settings.digest.silent_first_run,
+        fetches=state.table("source_fetches"),
     )
     excluded = state.table("excluded")
     if result.jobs is not None:
@@ -117,6 +118,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
                 company = f" · {signal.company}" if signal.company else ""
                 print(f"[dry-run] held {signal.kind} [{signal.source}] {signal.title}{company} · "
                       f"{signal.published or 'no date'}\n    {signal.link}")
+        for name, why in sorted(result.collected.skipped.items()):
+            print(f"[dry-run] skipped {name}: {why}")
         if result.jobs is not None:
             print_jobs(result.jobs)
         for story in result.sector.dropped:

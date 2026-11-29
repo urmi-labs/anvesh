@@ -5,8 +5,9 @@ from datetime import UTC, datetime, timedelta
 import httpx
 
 import anvesh.__main__ as cli
+from anvesh.config import SourcesConfig
 from anvesh.http import Http
-from anvesh.pipeline import first_run_sources, job_fingerprint, unsent_jobs
+from anvesh.pipeline import collect, first_run_sources, job_fingerprint, too_soon, unsent_jobs
 from anvesh.signals import Signal
 from anvesh.state import State, to_iso
 from anvesh.titles import Decision, JobsResult
@@ -101,3 +102,40 @@ def test_new_source_first_run_recorded_not_sent_then_normal(monkeypatch, tmp_pat
 
     assert cli.main(args) == 0  # later runs: Zeta was remembered, so it is not sent late either
     assert len(FakeTelegram.sent) == 1
+
+
+# --- 19c: min_interval_minutes ------------------------------------------------------------
+
+
+def test_too_soon(tmp_path):
+    fetches = State(tmp_path).table("source_fetches")
+    assert too_soon("jobicy", 60, fetches, NOW) is None  # never fetched
+    fetches.upsert("jobicy", {"fetched": to_iso(NOW)}, now=NOW)
+    assert too_soon("jobicy", 60, fetches, NOW + timedelta(minutes=20)) == (
+        "fetched 20 min ago, source allows one fetch per 60 min")
+    assert too_soon("jobicy", 60, fetches, NOW + timedelta(minutes=60)) is None
+    assert too_soon("jobicy", 0, fetches, NOW + timedelta(minutes=1)) is None  # no limit set
+
+
+def test_collect_skips_source_fetched_too_recently(tmp_path):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.host)
+        return httpx.Response(200, content=FEED.encode())
+
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None)
+    sources = SourcesConfig.model_validate({"sources": [
+        {"name": "limited", "adapter": "rss", "url": "https://l.example/feed", "min_interval_minutes": 60},
+        {"name": "free", "adapter": "rss", "url": "https://f.example/feed"},
+    ]})
+    fetches = State(tmp_path).table("source_fetches")
+    first = collect(sources, http, now=NOW, fetches=fetches)
+    assert first.skipped == {} and sorted(calls) == ["f.example", "l.example"]
+    calls.clear()
+    second = collect(sources, http, now=NOW + timedelta(minutes=30), fetches=fetches)
+    assert second.skipped == {"limited": "fetched 30 min ago, source allows one fetch per 60 min"}
+    assert calls == ["f.example"]
+    calls.clear()
+    third = collect(sources, http, now=NOW + timedelta(minutes=61), fetches=fetches)
+    assert third.skipped == {} and sorted(calls) == ["f.example", "l.example"]
