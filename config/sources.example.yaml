@@ -168,9 +168,15 @@ sources:
     adapter: json_api
     url: "https://yc-oss.github.io/api/companies/hiring.json"
     region: GLOBAL
-    status: documented
-    enabled: false
-    notes: "Unofficial, rebuilt daily. A company list, not posts: needs a diff against yesterday's list (later phase)"
+    status: verified
+    all_funded: true              # every company is YC-funded: no "raises" in the title needed
+    items: ""
+    where: {batch: "2025|2026", status: "^Active$"}   # recent batches only; change the years as batches go by
+    fields: {title_template: "{name} (YC {batch}): {one_liner}", link: url, company: name, summary: long_description}
+    notes: >-
+      yc-oss: an open copy of the YC directory, rebuilt daily (~1,500 hiring companies). A list, not posts: the
+      first run records every company silently, then only companies NEW to the list are sent (seen memory).
+      company: name makes the careers check look up the exact company.
 
   - name: hn_whoishiring
     adapter: json_api

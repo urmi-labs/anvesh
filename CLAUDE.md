@@ -293,7 +293,13 @@ startupnews.fyi), stale or no funding (siliconcanals, disrupt_africa, uktn, tech
 (dup of techcrunch). eu_startups direct works from home but is blocked from Actions -> stays google_news. First run of
 each new source is silent (Session 19b). Actions run 2026-11-29: tech_eu direct feed 403 from Actions (like
 eu_startups) -> google_news "site:tech.eu (raises OR funding OR secures)", regions [GB]; the other 6 answered.
-First run silenced the 6 new feeds plus arbeitnow(_uk) (paused when `sources` was seeded). FS1+FS2 DONE. Then YC directory (FS4).
+First run silenced the 6 new feeds plus arbeitnow(_uk) (paused when `sources` was seeded). FS1+FS2 DONE. FS4 YC directory (2026-11-29): json_api gained fields.title_template ("{name} (YC {batch}): {one_liner}", missing
+fields blank, no dangling ":"), Source.where (field -> regex, all must match), Source.all_funded (filters skip the
+funding patterns for that source; window still applies; undated = first seen). careers uses Signal.company when set.
+yc_hiring enabled: yc-oss companies/hiring.json (1,477 records on 2026-11-29; fields name, slug, one_liner, batch
+"Winter 2026", url = YC page, website, long_description, status, regions, isHiring), where batch 2025|2026 +
+status Active. First run silent (records all), later only companies new to the list. Update the years in `where`
+as batches go by.
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
 likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).
