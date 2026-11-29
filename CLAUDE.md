@@ -233,7 +233,12 @@ maintainer): step 1 done — Signal.location + Signal.remote; json_api fields lo
 lists joined "USA, Canada"; rss Source.location_tag (WWR: region); SUMMARY_CHARS 600 -> 4000 (sponsorship and
 experience asks sit further down job ads); job_line shows location; dry-run shows it or "location not
 stated". Mappings: remoteok location, jobicy jobGeo, arbeitnow(_uk) location + remote, wwr_devops region.
-Remaining: countries/regions catalogue, the rule (remote restricted elsewhere -> drop; anywhere/own region ->
+Step 2 done — anvesh/locations.py: COUNTRIES (canonical name + aliases; no risky 2-letter aliases
+except us/uk/gb), REGIONS (europe, eu, north america, latam, emea, middle east, africa, asia, apac, oceania ->
+member countries), ANYWHERE words, parse_places(text) -> Places(places, anywhere, unknown; unclear if neither),
+covers(places, country), known_place(name), SOURCE_REGIONS (source region code -> place, fallback when a job's
+location is unclear). Built from the real texts of jobicy/remoteok/WWR on 2026-11-29 (52 distinct; mostly
+US/Europe-only on jobicy + remoteok, 113 "Anywhere in the World" on WWR). Remaining: the rule (remote restricted elsewhere -> drop; anywhere/own region ->
 keep; unclear -> keep, shown as written; onsite abroad only with visa: true AND the job mentions sponsorship),
 live dry-run, re-enable arbeitnow. Then FS3 (careers pages of funded startups).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.

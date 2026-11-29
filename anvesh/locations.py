@@ -1,0 +1,201 @@
+"""Countries and regions: turn a job's location text into places, and say which regions hold a country.
+
+Location texts are what job sources write: "US Only", "Europe", "Netherlands, Portugal",
+"Anywhere in the World", "LATAM, Europe". No cities: a city ("Toronto") is not recognised, and the
+location counts as unclear. The catalogue is maintained here, by the project, like the role families.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+# Canonical country names, each with the other ways sources write it.
+COUNTRIES: dict[str, list[str]] = {
+    "india": ["india", "bharat"],
+    "united states": ["united states", "united states of america", "usa", "us", "u.s.", "u.s.a.", "america"],
+    "canada": ["canada"],
+    "mexico": ["mexico", "méxico"],
+    "united kingdom": ["united kingdom", "uk", "u.k.", "great britain", "britain", "gb", "england", "scotland", "wales"],
+    "ireland": ["ireland"],
+    "germany": ["germany", "deutschland"],
+    "france": ["france"],
+    "netherlands": ["netherlands", "the netherlands", "holland"],
+    "belgium": ["belgium"],
+    "luxembourg": ["luxembourg"],
+    "spain": ["spain", "españa"],
+    "portugal": ["portugal"],
+    "italy": ["italy"],
+    "greece": ["greece"],
+    "cyprus": ["cyprus"],
+    "malta": ["malta"],
+    "austria": ["austria"],
+    "switzerland": ["switzerland"],
+    "poland": ["poland"],
+    "czechia": ["czechia", "czech republic"],
+    "slovakia": ["slovakia"],
+    "hungary": ["hungary"],
+    "romania": ["romania"],
+    "bulgaria": ["bulgaria"],
+    "croatia": ["croatia"],
+    "slovenia": ["slovenia"],
+    "serbia": ["serbia"],
+    "bosnia": ["bosnia", "bosnia and herzegovina"],
+    "albania": ["albania"],
+    "north macedonia": ["north macedonia", "macedonia"],
+    "montenegro": ["montenegro"],
+    "estonia": ["estonia"],
+    "latvia": ["latvia"],
+    "lithuania": ["lithuania"],
+    "finland": ["finland"],
+    "sweden": ["sweden"],
+    "norway": ["norway"],
+    "denmark": ["denmark"],
+    "iceland": ["iceland"],
+    "ukraine": ["ukraine"],
+    "moldova": ["moldova"],
+    "turkey": ["turkey", "türkiye", "turkiye"],
+    "israel": ["israel"],
+    "united arab emirates": ["united arab emirates", "uae", "dubai", "abu dhabi"],
+    "saudi arabia": ["saudi arabia", "ksa"],
+    "qatar": ["qatar"],
+    "egypt": ["egypt"],
+    "nigeria": ["nigeria"],
+    "kenya": ["kenya"],
+    "south africa": ["south africa"],
+    "morocco": ["morocco"],
+    "brazil": ["brazil", "brasil"],
+    "argentina": ["argentina"],
+    "chile": ["chile"],
+    "colombia": ["colombia"],
+    "peru": ["peru"],
+    "uruguay": ["uruguay"],
+    "costa rica": ["costa rica"],
+    "china": ["china"],
+    "japan": ["japan"],
+    "south korea": ["south korea", "korea"],
+    "singapore": ["singapore"],
+    "malaysia": ["malaysia"],
+    "indonesia": ["indonesia"],
+    "philippines": ["philippines"],
+    "vietnam": ["vietnam", "viet nam"],
+    "thailand": ["thailand"],
+    "pakistan": ["pakistan"],
+    "bangladesh": ["bangladesh"],
+    "sri lanka": ["sri lanka"],
+    "nepal": ["nepal"],
+    "hong kong": ["hong kong"],
+    "taiwan": ["taiwan"],
+    "australia": ["australia"],
+    "new zealand": ["new zealand"],
+}
+
+EUROPE = {
+    "united kingdom", "ireland", "germany", "france", "netherlands", "belgium", "luxembourg", "spain", "portugal",
+    "italy", "greece", "cyprus", "malta", "austria", "switzerland", "poland", "czechia", "slovakia", "hungary",
+    "romania", "bulgaria", "croatia", "slovenia", "serbia", "bosnia", "albania", "north macedonia", "montenegro",
+    "estonia", "latvia", "lithuania", "finland", "sweden", "norway", "denmark", "iceland", "ukraine", "moldova",
+    "turkey",
+}
+EU = EUROPE - {"united kingdom", "switzerland", "serbia", "bosnia", "albania", "north macedonia", "montenegro",
+               "norway", "iceland", "ukraine", "moldova", "turkey"}
+MIDDLE_EAST = {"israel", "united arab emirates", "saudi arabia", "qatar", "turkey", "egypt"}
+AFRICA = {"egypt", "nigeria", "kenya", "south africa", "morocco"}
+LATAM = {"mexico", "brazil", "argentina", "chile", "colombia", "peru", "uruguay", "costa rica"}
+ASIA = {"india", "china", "japan", "south korea", "singapore", "malaysia", "indonesia", "philippines", "vietnam",
+        "thailand", "pakistan", "bangladesh", "sri lanka", "nepal", "hong kong", "taiwan"}
+OCEANIA = {"australia", "new zealand"}
+
+# Canonical region -> its countries, and the ways sources write it.
+REGIONS: dict[str, tuple[set[str], list[str]]] = {
+    "europe": (EUROPE, ["europe", "european"]),
+    "eu": (EU, ["eu", "european union", "eea"]),
+    "north america": ({"united states", "canada", "mexico"}, ["north america"]),
+    "latam": (LATAM, ["latam", "latin america", "south america", "central america"]),
+    "emea": (EUROPE | MIDDLE_EAST | AFRICA, ["emea"]),
+    "middle east": (MIDDLE_EAST, ["middle east", "mena", "gcc"]),
+    "africa": (AFRICA, ["africa"]),
+    "asia": (ASIA, ["asia", "south asia", "southeast asia"]),
+    "apac": (ASIA | OCEANIA, ["apac", "asia pacific", "asia-pacific"]),
+    "oceania": (OCEANIA, ["oceania", "anz"]),
+}
+
+ANYWHERE = ["anywhere in the world", "anywhere", "worldwide", "world wide", "global", "globally", "international",
+            "remote worldwide", "work from anywhere"]
+
+# Words around a place name that do not change where the job is ("US Only", "Remote - Europe").
+NOISE = re.compile(r"\b(only|remote|fully|based|in|the|from|within|residents?|candidates?|timezones?|"
+                   r"time zones?|hybrid|on-?site|office)\b", re.IGNORECASE)
+SPLIT = re.compile(r"\s*(?:,|;|/|\||\+|&|\band\b|\bor\b)\s*", re.IGNORECASE)
+
+# Source `region` codes from sources.yaml, used when a job states no readable location.
+SOURCE_REGIONS = {"IN": "india", "US": "united states", "GB": "united kingdom", "UK": "united kingdom",
+                  "EU": "europe", "DE": "germany", "CA": "canada", "AU": "australia", "SG": "singapore"}
+
+
+def _lookup() -> dict[str, str]:
+    table: dict[str, str] = {}
+    for name, (_, words) in REGIONS.items():
+        for word in words:
+            table[word] = name
+    for name, words in COUNTRIES.items():
+        for word in words:
+            table[word] = name
+    return table
+
+
+_NAMES = _lookup()
+
+
+def _clean(part: str) -> str:
+    part = part.replace("(", " ").replace(")", " ")  # "Remote (EMEA)" -> "remote emea"
+    part = NOISE.sub(" ", part.lower())
+    return " ".join(re.sub(r"[^\w.\s-]", " ", part).replace(" - ", " ").split()).strip(" .-")
+
+
+@dataclass(frozen=True)
+class Places:
+    """What a location text says. Empty `places` and not `anywhere` = unclear."""
+
+    places: frozenset[str] = frozenset()  # canonical country and region names
+    anywhere: bool = False
+    unknown: tuple[str, ...] = field(default_factory=tuple)  # parts not recognised ("toronto")
+
+    @property
+    def unclear(self) -> bool:
+        return not self.places and not self.anywhere
+
+
+def parse_places(text: str) -> Places:
+    """'US Only' -> {united states}; 'LATAM, Europe' -> {latam, europe}; 'Anywhere in the World' -> anywhere."""
+    lowered = " ".join((text or "").lower().split())
+    if not lowered:
+        return Places()
+    if any(re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", lowered) for word in ANYWHERE):
+        return Places(anywhere=True)
+    places, unknown = set(), []
+    for part in SPLIT.split(lowered):
+        cleaned = _clean(part)
+        if not cleaned:
+            continue
+        name = _NAMES.get(cleaned)
+        if name:
+            places.add(name)
+        else:
+            unknown.append(cleaned)
+    return Places(frozenset(places), False, tuple(unknown))
+
+
+def countries_of(place: str) -> set[str]:
+    """A country -> {itself}; a region -> its countries."""
+    if place in REGIONS:
+        return set(REGIONS[place][0])
+    return {place}
+
+
+def covers(places: Places, country: str) -> bool:
+    """True if a job located at `places` is open to someone in `country`."""
+    return places.anywhere or any(country in countries_of(p) for p in places.places)
+
+
+def known_place(name: str) -> str | None:
+    """Canonical name for a country or region the user typed ("UK" -> "united kingdom"), or None."""
+    return _NAMES.get(" ".join(name.lower().split()))
