@@ -48,6 +48,9 @@ def parse_feed(source: Source, content: bytes) -> list[Signal]:
         publisher, title = _publisher_and_title(entry, feed_title, google_news)
         if not title or not link:
             continue
+        company = ""
+        if source.company_prefix and ": " in title:
+            company, title = (part.strip() for part in title.split(": ", 1))
         signals.append(
             Signal(
                 source=source.name,
@@ -58,6 +61,7 @@ def parse_feed(source: Source, content: bytes) -> list[Signal]:
                 region=source.region,
                 summary="" if google_news else clean_text(entry.get("summary")),
                 kind=source.kind,
+                company=company,
             )
         )
     return signals

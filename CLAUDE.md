@@ -180,7 +180,11 @@ ANY picked family matches; dropped only if all matched families are unpicked; no
 (JobsResult kept/dropped + dropped_by_gate); launches stay held; summary "jobs: N fit your profile, dropped
 gate=n"; runs table jobs_kept/jobs_dropped; dry-run prints every fitting job (max 50) + 3 dropped per gate.
 Jobs still NOT sent (Session 19). No 24h/years-in-summary rules yet (18b). Maintainer's private profile:
-roles [devops, sre, platform, cloud], experience 1, advanced.keep [mlops]. 238 tests.
+roles [devops, sre, platform, cloud], experience 1, advanced.keep [mlops]. Live dry-run 2026-11-29: 741 jobs ->
+13 fit (dropped no_role 232, other_role 145, seniority 351); all 47 infra-looking seniority drops correct.
+Fixes after it: Source.company_prefix (rss: "Company: Title" split into company + title; set on wwr_devops,
+else company words like "Keeper Security" were judged as the role); devops family no longer has "systems
+administrator" (kept "Salesforce Business Systems Administrator"). 241 tests.
 
 ## Next
 Session 18b: hard rules: years parsed from title+summary ("3+ years", "3-5 yrs", "at least three years";
@@ -191,7 +195,8 @@ Session 19: jobs into the digest (own section), first-run-of-a-source stays sile
 raise the cron-job.org schedule to every 2h, 07:47-23:47 IST ("47 7-23/2 * * *") and enforce each source's
 min_interval_minutes (jobicy 60) using the runs/state table.
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
-Watch: first scheduled runs; check held job samples in dry-run look right (field mappings untested live).
+Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
+likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).
 Later: region per story (Indian raises via gnews_funding show as GLOBAL); yc_hiring diff; hn_whoishiring.
 
 ## Backlog — sources & alert quality (after Session 18a)

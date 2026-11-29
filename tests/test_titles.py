@@ -31,6 +31,8 @@ def make(**changes) -> TitleFilter:
         ("Staff Site Reliability Engineer", False, "seniority"),
         ("Head of Infrastructure", False, "seniority"),
         ("Solutions Engineer", False, "no_role"),
+        ("Linux System Administrator", True, "role"),
+        ("Salesforce Business Systems Administrator", False, "no_role"),
     ],
 )
 def test_one_year_devops_profile(title, kept, gate):

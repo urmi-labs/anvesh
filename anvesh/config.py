@@ -48,6 +48,7 @@ class Source(BaseModel):
     status: Literal["documented", "verified", "confirm"] = "confirm"
     enabled: bool = True
     needs: list[str] = []  # environment variables this source cannot run without
+    company_prefix: bool = False  # rss: titles look like "Company: Job title" (We Work Remotely); split them
     lag_hours: int = 0  # source publishes late; added to the 24-hour limit
     min_interval_minutes: int = 0  # source's own limit on how often it may be read
     items: str = ""  # json_api: dotted path to the list of records ("jobs", "data", "hits"); "" = top level

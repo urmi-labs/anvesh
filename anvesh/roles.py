@@ -14,7 +14,8 @@ FAMILIES: dict[str, list[str]] = {
     "devops": [
         "devops", "dev ops", "devsecops", "release engineer", "build engineer", "build and release",
         "ci cd", "infrastructure", "infra",
-        "system administrator", "systems administrator", "sysadmin", "linux administrator", "linux engineer",
+        "system administrator", "sysadmin", "linux administrator", "linux engineer",  # not "systems administrator":
+        # that is usually a business-apps admin ("Salesforce Business Systems Administrator")
     ],
     "sre": ["sre", "site reliability", "reliability engineer", "production engineer", "observability engineer"],
     "platform": [

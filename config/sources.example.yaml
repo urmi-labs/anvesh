@@ -189,6 +189,7 @@ sources:
     url: "https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss"
     region: REMOTE
     kind: job
+    company_prefix: true          # WWR titles are "Company: Job title"; split so the company is not judged as the role
     notes: "Example category. Swap the URL for the WWR category that matches your role"
 
   - name: hn_jobs

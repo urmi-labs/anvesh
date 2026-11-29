@@ -99,3 +99,20 @@ def test_bad_status_is_a_source_error():
 def test_empty_feed_is_not_an_error():
     empty = b'<?xml version="1.0"?><rss version="2.0"><channel><title>x</title></channel></rss>'
     assert parse_feed(RSS_SOURCE, empty) == []
+
+
+def test_company_prefix_split_only_when_enabled():
+    from anvesh.adapters.rss import parse_feed
+    from anvesh.config import Source
+
+    feed = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>WWR</title>
+<item><title>Keeper Security: Google Cloud Administrator</title><link>https://w.example/1</link></item>
+<item><title>No prefix here</title><link>https://w.example/2</link></item>
+</channel></rss>"""
+    on = Source(name="wwr", adapter="rss", url="https://w.example/rss", kind="job", company_prefix=True)
+    first, second = parse_feed(on, feed)
+    assert (first.company, first.title) == ("Keeper Security", "Google Cloud Administrator")
+    assert (second.company, second.title) == ("", "No prefix here")
+
+    off = Source(name="news", adapter="rss", url="https://w.example/rss")
+    assert parse_feed(off, feed)[0].title == "Keeper Security: Google Cloud Administrator"  # news titles untouched
