@@ -213,7 +213,7 @@ recorded, not sent". If the table does not exist yet, every source is seeded wit
 get a full first digest; existing installs do not go quiet once). settings digest.silent_first_run (true).
 Repost check: seen_jobs now stores company; unsent_jobs skips a job whose job_fingerprint (company|title words)
 equals a SENT job's, under a new link; returns (jobs, reposts); summary "(N new, R reposts)". 295 tests.
-Private config (2026-11-29): arbeitnow + arbeitnow_uk enabled: false — EU onsite jobs (Karlsruhe, Munich,
+Private config (2026-11-29, re-enabled in Session 21): arbeitnow + arbeitnow_uk enabled: false — EU onsite jobs (Karlsruhe, Munich,
 Paris) passed the role filter while profile locations are [india, remote]. Re-enable after the location
 session ("abroad onsite only if visa allows and the job sponsors"). With only remote boards, 0 jobs fit on
 2026-11-29: the remote boards rarely list junior infra roles, so FS3 (careers pages of funded startups) is
@@ -227,8 +227,7 @@ crontab "47 7,9,11,13,15,17,19,21,23 * * *" (07:47 ... 23:47 IST, 9 runs/day; cr
 "7-23/2" step form, so hours are listed), changed by the maintainer on cron-job.org 2026-11-29;
 radar.yml schedule left as is (second trigger). Session 19 complete. 297 tests.
 
-## Next
-Session 21 (location filter, in progress, agreed 2026-11-29 after a "Remote, Europe" Nebius job reached the
+Session 21 (2026-11-29, location filter; agreed 2026-11-29 after a "Remote, Europe" Nebius job reached the
 maintainer): step 1 done — Signal.location + Signal.remote; json_api fields location / remote (bool field),
 lists joined "USA, Canada"; rss Source.location_tag (WWR: region); SUMMARY_CHARS 600 -> 4000 (sponsorship and
 experience asks sit further down job ads); job_line shows location; dry-run shows it or "location not
@@ -245,9 +244,15 @@ based_in or a listed country/region, else drop "remote, limited to X"; onsite ->
 keep only if visa: true AND mentions_sponsorship(title, summary) (negations win: "cannot offer visa sponsorship",
 "must have the right to work"), else drop. AGREED 2026-11-29: visa: true = open to relocating to ANY country that
 sponsors; locations stays [india, remote]. work_mode remote/onsite applied here. Profile based_in must be a
-catalogue country and locations catalogue places or "remote" (did you mean; "cities are not used"). Remaining:
-live dry-run, re-enable arbeitnow. Then FS3 (careers pages of funded startups).
-Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
+catalogue country and locations catalogue places or "remote" (did you mean; "cities are not used"). Live dry-run 2026-11-29: location=4 (Nebius "remote, limited to
+Europe"; arbeitnow Karlsruhe + Paris "onsite ..., no visa sponsorship mentioned"), 0 fit. arbeitnow +
+arbeitnow_uk re-enabled in the private config. 358 tests.
+
+## Next
+Suggested next (not yet agreed): FS3, careers-page jobs of funded startups (Greenhouse/Lever/Ashby), first as
+marks on each funding story ("✓ 2 DevOps roles open" / "no matching roles"); later maybe
+digest.only_with_matching_roles. Then the other backlog sources (direct RSS + funding ages, YC directory).
+Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
 likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).
 Later: region per story (Indian raises via gnews_funding show as GLOBAL); yc_hiring diff; hn_whoishiring.
