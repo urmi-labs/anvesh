@@ -159,7 +159,7 @@ counted in the summary ("held (no role filter yet): job=N launch=N"); dry-run pr
 source to check mappings. Nothing from jobs is sent yet. 165 tests.
 Session 15b (2026-11-28): GitHub's schedule trigger skipped the first slots (16:47, 20:47; workflow active,
 file valid), so runs are now started by cron-job.org (account Asia/Kolkata, job "Anvesh Radar", crontab
-"47 7,12,16,20 * * *", POST https://api.github.com/repos/Adityapradhan14/anvesh-data/actions/workflows/radar.yml/dispatches,
+"47 7,12,16,20 * * *" (replaced in Session 19c), POST https://api.github.com/repos/Adityapradhan14/anvesh-data/actions/workflows/radar.yml/dispatches,
 headers Accept application/vnd.github+json, Authorization Bearer <fine-grained PAT>, X-GitHub-Api-Version 2022-11-28,
 Content-Type application/json, body {"ref":"main"}; failure email on). PAT "anvesh-cron-trigger": only
 anvesh-data, Actions read+write (+ Metadata read), NO expiry (maintainer's choice; tiny scope). If it ever leaks: revoke it in GitHub settings, generate a new one and paste it into the job's
@@ -223,7 +223,8 @@ Session 19c (2026-11-29): min_interval_minutes enforced: state table `source_fet
 source, written when a fetch is attempted; separate from `sources` so first-run seeding is unaffected);
 pipeline.too_soon -> collect skips the source with "fetched N min ago, source allows one fetch per M min"
 (counted as skipped, not failed). dry-run prints every skipped source with its reason. Schedule: cron-job.org
-crontab "47 7-23/2 * * *" (07:47, 09:47 ... 23:47 IST, 9 runs/day), changed by the maintainer on cron-job.org;
+crontab "47 7,9,11,13,15,17,19,21,23 * * *" (07:47 ... 23:47 IST, 9 runs/day; cron-job.org rejects the
+"7-23/2" step form, so hours are listed), changed by the maintainer on cron-job.org 2026-11-29;
 radar.yml schedule left as is (second trigger). Session 19 complete. 297 tests.
 
 ## Next
