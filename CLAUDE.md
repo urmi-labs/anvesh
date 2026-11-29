@@ -285,9 +285,13 @@ maintainer's machine (known boards: workable careers, recruitee yourcompany, sma
 personio personio / dental21).
 FS1+FS2 session (2026-11-29): step 1 done — funding story lines show "· 5h ago" from story_published (earliest
 publish time among the story's headlines; settings digest.show_story_age); seen_stories records keep "published";
-dry-run prints "age of new stories by source, median (count)" (the per-source lag log). Remaining: test candidate
-direct feeds on the maintainer's machine (feed check script), add the good ones to sources.yaml, confirm from a
-GitHub Actions run (some sites block only Actions IPs), push. Then YC directory (FS4).
+dry-run prints "age of new stories by source, median (count)" (the per-source lag log). Step 2 done — 22 candidate
+feeds checked from the maintainer's machine 2026-11-29 (Sunday). Added (200, funding headlines pass): techfundingnews,
+tech_eu, sifted, wamda (MENA), betakit (CA), startupdaily_au (AU), geekwire (US). Left out: 403/429/503 (techinasia,
+e27, venturebeat, dealstreetasia, finsmes direct: never get around bot blocks), 404 (entrackr, vccircle,
+startupnews.fyi), stale or no funding (siliconcanals, disrupt_africa, uktn, techcabal, alleywatch), techcrunch_venture
+(dup of techcrunch). eu_startups direct works from home but is blocked from Actions -> stays google_news. First run of
+each new source is silent (Session 19b). Remaining: confirm from a GitHub Actions run, push. Then YC directory (FS4).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
 likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).

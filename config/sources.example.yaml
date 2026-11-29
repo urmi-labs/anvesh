@@ -108,6 +108,51 @@ sources:
     url: "https://thenewstack.io/feed/"
     region: GLOBAL
 
+  # ---------- Direct regional startup-news feeds (checked 2026-11-29: 200, funding headlines pass) ----------
+  # Faster than Google News, which often lists a story many hours late. Blocked (403/429/503) and not
+  # found (404) feeds were left out: techinasia, e27, venturebeat, dealstreetasia, finsmes, entrackr, vccircle.
+  - name: techfundingnews
+    adapter: rss
+    url: "https://techfundingnews.com/feed/"
+    region: GLOBAL
+    status: verified
+
+  - name: tech_eu
+    adapter: rss
+    url: "https://tech.eu/feed/"
+    region: EU
+    status: verified
+
+  - name: sifted
+    adapter: rss
+    url: "https://sifted.eu/feed"
+    region: EU
+    status: verified
+
+  - name: wamda
+    adapter: rss
+    url: "https://www.wamda.com/feed"
+    region: MENA
+    status: verified
+
+  - name: betakit
+    adapter: rss
+    url: "https://betakit.com/feed/"
+    region: CA
+    status: verified
+
+  - name: startupdaily_au
+    adapter: rss
+    url: "https://www.startupdaily.net/feed/"
+    region: AU
+    status: verified
+
+  - name: geekwire
+    adapter: rss
+    url: "https://www.geekwire.com/feed/"
+    region: US
+    status: verified
+
   # ---------- Google News funding search, one feed per region ----------
   - name: gnews_funding
     adapter: google_news
