@@ -181,3 +181,33 @@ min_interval_minutes (jobicy 60) using the runs/state table.
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
 Watch: first scheduled runs; check held job samples in dry-run look right (field mappings untested live).
 Later: region per story (Indian raises via gnews_funding show as GLOBAL); yc_hiring diff; hn_whoishiring.
+
+## Backlog — sources & alert quality (after Session 18a)
+Labels FS1–FS9 are separate from the session numbers; slot them in as sessions after 18a. Every source is toggleable under `sources:` in config, nothing hardcoded.
+
+### Alert quality (quick wins)
+- FS1: Show item age in every Telegram alert (e.g. `· 20h ago`) using published_at.
+- FS1: Store `published_at` and `first_seen_at` per item; log the lag per source (Google News lag seen: ~20h on 2026-11-28 Rialto/Lemon item).
+- FS1: Optional `notify_empty: false` (default off) → one-line "HH:MM run: 0 new" message when enabled.
+- FS1: Exclusion keywords for funding items too (e.g. crypto/web3), set in config.
+
+### Sources
+- FS2: Direct RSS feeds (faster than Google News, which stays as a catch-all backup): Entrackr, Inc42, YourStory, VCCircle, ET Startups, TechCrunch venture, Crunchbase News, EU-Startups, Tech.eu, Sifted, UKTN, Tech in Asia, e27, TechCabal. Check each feed URL with `curl -sI` before adding. Keep dedup across sources.
+- FS3: ATS job check per funded startup — keyless public JSON:
+  - Greenhouse `https://boards-api.greenhouse.io/v1/boards/<board>/jobs`
+  - Lever `https://api.lever.co/v0/postings/<company>?mode=json` (EU: api.eu.lever.co; ≤1 req/s)
+  - Ashby `https://api.ashbyhq.com/posting-api/job-board/<board>?includeCompensation=true`
+  - later: Workable, Recruitee, SmartRecruiters
+  - Guess slug from name/domain, try each ATS, keep infra/DevOps/SRE roles posted <24h, non-senior; use Ashby compensation for salary filter.
+- FS4: YC directory via its public Algolia index (what ycombinator.com/companies calls). Query per batch (1,000-hit cap returns empty, not error). Use hiring flag; add Work at a Startup + Launch HN (hn.algolia.com/api).
+- FS5: SEC EDGAR Form D daily index (US). Own parser, no paid wrappers; set User-Agent with email as SEC requires. Drop pooled investment funds (~2/3 of filings). Index lands after NY close → morning run reads previous day. Needs tech classifier.
+- FS6: Accelerator/VC `watchlist.yaml` (YC, Antler, Seedcamp, Techstars, 500 Global, EF, SPC, Peak XV Surge, 100X.VC, Accel Atoms, Lightspeed India, Blume, Venture Catalysts, IAN) → boost confidence when mentioned. Optional blog feeds: antler.co/blog, seedcamp.com/views/feed.
+- FS7: Parse weekly funding reports (Entrackr/Inc42 "this week" posts) into individual startups instead of one item.
+- FS8: UK Companies House API (free key) — SH01 share allotments.
+- FS9: HN "Who is hiring?" monthly thread; Product Hunt launches (nice-to-have).
+
+### Avoid
+Paid: Crunchbase API, Tracxn, Dealroom, PitchBook, CB Insights, X API. Against terms: scraping Wellfound, LinkedIn, X.
+
+### Ops note
+- radar.yml in anvesh-data still has GitHub `schedule:` (fired 2026-11-28 18:59Z). Remove it or make runs idempotent so no duplicate alerts; cron-job.org is the trigger.
