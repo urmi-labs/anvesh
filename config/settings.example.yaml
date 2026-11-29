@@ -32,10 +32,10 @@ digest:
 
 careers:
   # Under each new funding story: does the startup have open roles that fit your profile.yaml?
-  # Anvesh finds the startup's careers board on Greenhouse, Lever or Ashby (free public APIs) and
+  # Anvesh finds the startup's careers board on one of these job systems (free public APIs) and
   # judges its jobs with your roles, seniority, years and location. Needs profile.yaml.
   enabled: true
-  ats: [greenhouse, lever, ashby]   # tried in this order
+  ats: [greenhouse, lever, ashby, workable, recruitee, smartrecruiters, personio]   # tried in this order
   recheck_days: 7                  # reuse a found / not-found board this many days
   max_companies_per_run: 15        # more new stories than this: the rest are sent without a mark
   min_name_length: 3               # never look up shorter names ("M"): too likely the wrong company

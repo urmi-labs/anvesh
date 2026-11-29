@@ -181,7 +181,8 @@ class CareersSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = True  # needs profile.yaml; without one, nothing is looked up
-    ats: list[Literal["greenhouse", "lever", "ashby"]] = ["greenhouse", "lever", "ashby"]  # tried in this order
+    ats: list[Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]] = [
+        "greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]  # tried in this order
     recheck_days: int = Field(7, ge=1)  # a found / not-found result is reused this long (state: company_boards)
     max_companies_per_run: int = Field(15, ge=1)  # stories beyond this are sent without a mark
     min_name_length: int = Field(3, ge=1)  # shorter startup names ("M") are never looked up: too ambiguous

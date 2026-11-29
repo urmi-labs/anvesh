@@ -275,8 +275,14 @@ the limit). Summary "careers: N looked up, B boards, F with roles that fit". Onl
 does the lookups too (state not saved). Step 4 live dry-run 2026-11-29: 4 looked up (Trella, Lute, Sooner, Verra),
 0 boards: young startups often use other careers tools. Fix after it: verb-less headlines "Embo Funding: $110M
 Seed Round ..." -> Embo (companies._NO_VERB). FS3 first version DONE, pushed.
-Next for FS3 (suggested): more ATS with public job APIs, to raise the hit rate: Workable, Recruitee, Personio,
-SmartRecruiters (verify each endpoint live before relying on it).
+FS3 more ATS (2026-11-29): Workable (apply.workable.com/api/v1/widget/accounts/<slug>, name -> verified),
+Recruitee (<slug>.recruitee.com/api/offers/, company_name), SmartRecruiters (api.smartrecruiters.com/v1/companies/
+<slug>/postings; unknown companies answer 200 + empty list = not a board; company.name), Personio
+(<slug>.jobs.personio.de/xml, XML <position>, no name -> verified by job texts; > 3 MB or no <position> = not a
+board). Wildcard subdomains answering an HTML page are not boards. Default careers.ats order: greenhouse, lever,
+ashby, workable, recruitee, smartrecruiters, personio. Built from documented formats; live-verify each on the
+maintainer's machine (known boards: workable careers, recruitee yourcompany, smartrecruiters smartrecruiters,
+personio personio / dental21).
 Then the other backlog sources (direct RSS + funding ages, YC directory).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,

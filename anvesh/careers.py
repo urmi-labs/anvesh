@@ -1,12 +1,16 @@
-"""Find a funded startup's careers board (Greenhouse, Lever, Ashby) and read its open jobs.
+"""Find a funded startup's careers board and read its open jobs.
 
-All three publish free, keyless JSON for exactly this (the data behind their careers pages):
-  Greenhouse  https://boards-api.greenhouse.io/v1/boards/<slug>/jobs?content=true   (+ /boards/<slug> for the name)
-  Lever       https://api.lever.co/v0/postings/<slug>?mode=json
-  Ashby       https://api.ashbyhq.com/posting-api/job-board/<slug>?includeCompensation=true
+Every ATS here publishes free, keyless data for exactly this (what their careers pages show):
+  Greenhouse       https://boards-api.greenhouse.io/v1/boards/<slug>/jobs?content=true (+ /boards/<slug>: name)
+  Lever            https://api.lever.co/v0/postings/<slug>?mode=json
+  Ashby            https://api.ashbyhq.com/posting-api/job-board/<slug>?includeCompensation=true
+  Workable         https://apply.workable.com/api/v1/widget/accounts/<slug>                 (has the name)
+  Recruitee        https://<slug>.recruitee.com/api/offers/                                 (has company_name)
+  SmartRecruiters  https://api.smartrecruiters.com/v1/companies/<slug>/postings             (has company.name)
+  Personio         https://<slug>.jobs.personio.de/xml                                      (XML, no name)
 A board is found by trying slugs made from the startup's name. A slug can belong to another company with
-the same name, so every board is checked: Greenhouse states the company name; for Lever and Ashby the
-name must appear in the job texts. A board that cannot be checked is used, but marked "unverified".
+the same name, so every board is checked: where the ATS states the company name it must match (whole
+words); otherwise (Lever, Ashby, Personio) the name must appear in the job texts. A board that cannot be checked is used, but marked "unverified".
 Results are cached in the state table company_boards (see CareersSettings.recheck_days).
 """
 
@@ -27,7 +31,14 @@ BOARD_PAGES = {
     "greenhouse": "https://job-boards.greenhouse.io/{slug}",
     "lever": "https://jobs.lever.co/{slug}",
     "ashby": "https://jobs.ashbyhq.com/{slug}",
+    "workable": "https://apply.workable.com/{slug}/",
+    "recruitee": "https://{slug}.recruitee.com/",
+    "smartrecruiters": "https://careers.smartrecruiters.com/{slug}",
+    "personio": "https://{slug}.jobs.personio.de/",
 }
+ATS_NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workable": "Workable",
+             "recruitee": "Recruitee", "smartrecruiters": "SmartRecruiters", "personio": "Personio"}
+MAX_XML_BYTES = 3_000_000  # Personio XML: larger answers are not a startup's job list
 
 
 @dataclass
@@ -44,7 +55,7 @@ class Board:
     @property
     def label(self) -> str:
         """'Lever' or 'Lever, unverified match'."""
-        name = self.ats.capitalize()
+        name = ATS_NAMES[self.ats]
         return name if self.verified else f"{name}, unverified match"
 
 
@@ -155,7 +166,108 @@ def _same_name(name: str, other: str) -> bool:
     return n > 0 and any(theirs[i:i + n] == mine for i in range(len(theirs) - n + 1))
 
 
-ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby}
+def _json(response) -> object | None:
+    if response.status_code != 200:
+        return None
+    try:
+        return response.json()
+    except ValueError:
+        return None
+
+
+def _workable(slug: str, http: Http, name: str) -> Board | None:
+    data = _json(http.get(f"https://apply.workable.com/api/v1/widget/accounts/{slug}"))
+    if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
+        return None
+    jobs = []
+    for job in data["jobs"]:
+        if not isinstance(job, dict):
+            continue
+        title, link = clean_text(job.get("title")), job.get("url") or job.get("shortlink") or ""
+        if not title or not link:
+            continue
+        place = ", ".join(p for p in (clean_text(job.get("city")), clean_text(job.get("country"))) if p)
+        remote = job.get("telecommuting") if isinstance(job.get("telecommuting"), bool) else None
+        jobs.append(Signal(f"workable:{slug}", title, link, "Workable",
+                           parse_date(job.get("published_on") or job.get("created_at")), "GLOBAL",
+                           _plain(job.get("description")), kind="job", company=name, location=place, remote=remote))
+    return Board("workable", slug, _same_name(name, str(data.get("name", ""))), jobs)
+
+
+def _recruitee(slug: str, http: Http, name: str) -> Board | None:
+    data = _json(http.get(f"https://{slug}.recruitee.com/api/offers/"))
+    if not isinstance(data, dict) or not isinstance(data.get("offers"), list):
+        return None
+    jobs, company = [], ""
+    for job in data["offers"]:
+        if not isinstance(job, dict):
+            continue
+        company = company or str(job.get("company_name") or "")
+        title, link = clean_text(job.get("title")), job.get("careers_url") or ""
+        if not title or not link:
+            continue
+        remote = job.get("remote") if isinstance(job.get("remote"), bool) else None
+        summary = _plain(f"{job.get('description') or ''} {job.get('requirements') or ''}")
+        jobs.append(Signal(f"recruitee:{slug}", title, link, "Recruitee",
+                           parse_date(job.get("published_at") or job.get("created_at")), "GLOBAL", summary,
+                           kind="job", company=name, location=clean_text(job.get("location")), remote=remote))
+    if not jobs:
+        return None
+    return Board("recruitee", slug, _same_name(name, company) or _named_in_jobs(name, jobs), jobs)
+
+
+def _smartrecruiters(slug: str, http: Http, name: str) -> Board | None:
+    data = _json(http.get(f"https://api.smartrecruiters.com/v1/companies/{slug}/postings"))
+    if not isinstance(data, dict) or not isinstance(data.get("content"), list) or not data["content"]:
+        return None  # unknown companies answer with an empty list
+    jobs, company = [], ""
+    for job in data["content"]:
+        if not isinstance(job, dict):
+            continue
+        company = company or str((job.get("company") or {}).get("name") or "")
+        title, job_id = clean_text(job.get("name")), job.get("id")
+        if not title or not job_id:
+            continue
+        where = job.get("location") or {}
+        place = clean_text(where.get("fullLocation")) or ", ".join(
+            p for p in (clean_text(where.get("city")), clean_text(where.get("country"))) if p)
+        remote = where.get("remote") if isinstance(where.get("remote"), bool) else None
+        ident = (job.get("company") or {}).get("identifier") or slug
+        jobs.append(Signal(f"smartrecruiters:{slug}", title, f"https://jobs.smartrecruiters.com/{ident}/{job_id}",
+                           "SmartRecruiters", parse_date(job.get("releasedDate")), "GLOBAL", "",
+                           kind="job", company=name, location=place, remote=remote))
+    if not jobs:
+        return None
+    return Board("smartrecruiters", slug, _same_name(name, company), jobs)
+
+
+def _personio(slug: str, http: Http, name: str) -> Board | None:
+    import xml.etree.ElementTree as ET  # local: only Personio speaks XML
+
+    response = http.get(f"https://{slug}.jobs.personio.de/xml")
+    if response.status_code != 200 or len(response.content) > MAX_XML_BYTES or b"<position" not in response.content:
+        return None
+    try:
+        root = ET.fromstring(response.content)
+    except ET.ParseError:
+        return None
+    jobs = []
+    for position in root.iter("position"):
+        title, job_id = clean_text(position.findtext("name")), clean_text(position.findtext("id"))
+        if not title or not job_id:
+            continue
+        texts = " ".join(clean_text(v.findtext("value")) for v in position.iter("jobDescription"))
+        office = clean_text(position.findtext("office"))
+        jobs.append(Signal(f"personio:{slug}", title, f"https://{slug}.jobs.personio.de/job/{job_id}", "Personio",
+                           parse_date(position.findtext("createdAt")), "GLOBAL", _plain(texts), kind="job",
+                           company=name, location=office))
+    if not jobs:
+        return None
+    return Board("personio", slug, _named_in_jobs(name, jobs), jobs)
+
+
+ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby, "workable": _workable,
+       "recruitee": _recruitee, "smartrecruiters": _smartrecruiters, "personio": _personio}
 
 
 def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:
