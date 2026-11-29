@@ -5,6 +5,7 @@ the run: its error is recorded and the other sources still run.
 """
 
 import os
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -70,6 +71,10 @@ class Pass:
     already_seen: int
     jobs: JobsResult | None = None  # job titles judged against profile.yaml
     new_jobs: list[Signal] = field(default_factory=list)  # jobs that fit and were never sent, newest first
+    reposts: int = 0  # jobs that fit but repeat a sent job (same company + title, new link)
+    first_run: set[str] = field(default_factory=set)  # sources answering for the first time: recorded, not sent
+    silenced_stories: list[Story] = field(default_factory=list)  # new stories only from first-run sources
+    silenced_jobs: list[Signal] = field(default_factory=list)  # new jobs from first-run sources
 
 
 def run_pass(
@@ -81,6 +86,8 @@ def run_pass(
     language: str = "en",
     profile: Profile | None = None,
     seen_jobs=None,
+    known_sources=None,
+    silent_first_run: bool = True,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language)
@@ -95,22 +102,63 @@ def run_pass(
     stories = dedupe(filtered.kept, filters.dedupe)
     sector = filter_sector(stories, filters.sector)
     new = [s for s in sector.kept if seen is None or seen.match(s) is None]
-    new_jobs = unsent_jobs(jobs, seen_jobs) if jobs is not None else []
-    return Pass(collected, held, filtered, stories, sector, new, len(sector.kept) - len(new), jobs, new_jobs)
+    new_jobs, reposts = unsent_jobs(jobs, seen_jobs) if jobs is not None else ([], 0)
+    first_run = first_run_sources(collected.ok, known_sources, now) if silent_first_run else set()
+    silenced_stories = [s for s in new if set(s.sources) <= first_run]
+    silenced_jobs = [j for j in new_jobs if j.source in first_run]
+    return Pass(
+        collected, held, filtered, stories, sector,
+        [s for s in new if s not in silenced_stories], len(sector.kept) - len(new), jobs,
+        [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs,
+    )
 
 
-def unsent_jobs(jobs: JobsResult, seen_jobs=None) -> list[Signal]:
-    """Jobs that fit and have no `sent` time in seen_jobs. One per link (arbeitnow and arbeitnow_uk
-    can list the same job). Newest posted first; jobs without a date after them, in source order."""
+def first_run_sources(ok: list[str], known, now: datetime) -> set[str]:
+    """Sources that answered and were never seen before. All answering sources are recorded as known.
+
+    If the `sources` table does not exist yet (first run of Anvesh, or the first run after this feature
+    was added) every source is recorded without being called new: a fresh install gets a full first
+    digest, and existing installs do not go silent once.
+    """
+    if known is None:
+        return set()
+    seeding = not known.existed and len(known) == 0
+    new = {name for name in ok if name not in known} if not seeding else set()
+    for name in ok:
+        known.upsert(name, {}, now=now)
+    return new
+
+
+def job_fingerprint(company: str, title: str) -> str:
+    """'Knack', 'Cloud Engineer (Remote)' -> 'knack|cloud engineer remote'. Same job, new link = same print."""
+    def words(text: str) -> str:
+        return " ".join(re.findall(r"[a-z0-9]+", (text or "").lower()))
+    return f"{words(company)}|{words(title)}"
+
+
+def unsent_jobs(jobs: JobsResult, seen_jobs=None) -> tuple[list[Signal], int]:
+    """(jobs to send, reposts skipped). A job is sent if it fits and was never sent: not by its link,
+    and not as a repost (same company + title as a sent job, under a new link). One per link
+    (arbeitnow and arbeitnow_uk can list the same job). Newest posted first; undated after, in source order."""
+    sent_prints = set()
+    if seen_jobs is not None:
+        sent_prints = {
+            job_fingerprint(r.get("company", ""), r.get("title", ""))
+            for r in seen_jobs.records.values() if r.get("sent")
+        }
     out: dict[str, Signal] = {}
+    reposts = 0
     for signal, _ in jobs.kept:
         key = normalise_link(signal.link)
         record = seen_jobs.get(key) if seen_jobs is not None else None
         if key in out or (record and record.get("sent")):
             continue
+        if job_fingerprint(signal.company, signal.title) in sent_prints:
+            reposts += 1
+            continue
         out[key] = signal
     dated = sorted((s for s in out.values() if s.published), key=lambda s: s.published, reverse=True)
-    return dated + [s for s in out.values() if not s.published]
+    return dated + [s for s in out.values() if not s.published], reposts
 
 
 def summary_line(p: Pass) -> str:
@@ -120,15 +168,20 @@ def summary_line(p: Pass) -> str:
     ok = len({s.source for s in collected.signals})
     drops = " ".join(f"{reason}={n}" for reason, n in sorted(result.dropped.items())) or "none"
     held = Counter(s.kind for s in p.held)
+    first_text = ""
+    if p.first_run:
+        first_text = (f"; first run of {', '.join(sorted(p.first_run))}: {len(p.silenced_stories)} stories, "
+                      f"{len(p.silenced_jobs)} jobs recorded, not sent")
     held_text = f"; held (not sent yet): {' '.join(f'{k}={n}' for k, n in sorted(held.items()))}" if held else ""
     jobs_text = ""
     if p.jobs is not None:
         gates = " ".join(f"{gate}={n}" for gate, n in p.jobs.dropped_by_gate().items()) or "none"
-        jobs_text = f"; jobs: {len(p.jobs.kept)} fit your profile ({len(p.new_jobs)} new), dropped {gates}"
+        repost_text = f", {p.reposts} reposts" if p.reposts else ""
+        jobs_text = f"; jobs: {len(p.jobs.kept)} fit your profile ({len(p.new_jobs)} new{repost_text}), dropped {gates}"
     return (
         f"fetched {len(collected.signals)} signals from {ok} sources "
         f"({len(collected.failed)} failed, {len(collected.skipped)} skipped); "
         f"kept {len(result.kept)}; dropped {drops}; "
         f"{len(p.stories)} stories, {len(p.sector.dropped)} not tech "
-        f"({len(p.new)} new, {p.already_seen} already seen){jobs_text}{held_text}"
+        f"({len(p.new)} new, {p.already_seen} already seen){jobs_text}{held_text}{first_text}"
     )

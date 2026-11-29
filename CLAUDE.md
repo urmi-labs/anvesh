@@ -206,10 +206,24 @@ undated after. deliver(remember_job=...) sets seen_jobs.sent only after its mess
 Note: a source answering 304 (ETag unchanged) gives no signals, so manual runs close together fetch fewer
 sources; its jobs were judged in the earlier run. 289 tests.
 
+Session 19b (2026-11-29): first-run silence: state table `sources` (every answering source, incl. 304);
+pipeline.first_run_sources -> sources answering for the first time; their new stories / jobs are remembered
+as if sent (seen_stories / seen_jobs sent+silenced) and NOT sent; summary "first run of X: N stories, M jobs
+recorded, not sent". If the table does not exist yet, every source is seeded without silence (fresh installs
+get a full first digest; existing installs do not go quiet once). settings digest.silent_first_run (true).
+Repost check: seen_jobs now stores company; unsent_jobs skips a job whose job_fingerprint (company|title words)
+equals a SENT job's, under a new link; returns (jobs, reposts); summary "(N new, R reposts)". 295 tests.
+Private config (2026-11-29): arbeitnow + arbeitnow_uk enabled: false — EU onsite jobs (Karlsruhe, Munich,
+Paris) passed the role filter while profile locations are [india, remote]. Re-enable after the location
+session ("abroad onsite only if visa allows and the job sponsors"). With only remote boards, 0 jobs fit on
+2026-11-29: the remote boards rarely list junior infra roles, so FS3 (careers pages of funded startups) is
+the most valuable next source work.
+
 ## Next
-Session 19b: first-run-of-a-source stays silent, repost check. 19c: Then
-raise the cron-job.org schedule to every 2h, 07:47-23:47 IST ("47 7-23/2 * * *") and enforce each source's
+Session 19c: raise the cron-job.org schedule to every 2h, 07:47-23:47 IST ("47 7-23/2 * * *") and enforce each source's
 min_interval_minutes (jobicy 60) using the runs/state table.
+Then, suggested before Session 20 (not yet agreed): location filter (re-enable arbeitnow) and FS3
+(ATS careers-page jobs of funded startups).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
 likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).

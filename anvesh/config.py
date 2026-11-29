@@ -155,6 +155,7 @@ class DigestSettings(BaseModel):
     send_when_empty: bool = False  # send the header even when there is nothing new
     jobs_header: str = "New jobs that fit you: {jobs}"  # bold line before the jobs; placeholder {jobs}
     show_job_age: bool = True  # "5h ago" after each job (from its posted date; nothing if it has none)
+    silent_first_run: bool = True  # a newly added source's first run is recorded, not sent (no backlog dump)
 
     @model_validator(mode="after")
     def header_placeholders_exist(self) -> "DigestSettings":

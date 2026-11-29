@@ -72,7 +72,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
 
     seen = SeenStories(state.table("seen_stories"), filters.dedupe)
     result = run_pass(
-        sources, filters, http, now, seen, settings.google_news.language, profile, state.table("seen_jobs")
+        sources, filters, http, now, seen, settings.google_news.language, profile, state.table("seen_jobs"),
+        known_sources=state.table("sources"), silent_first_run=settings.digest.silent_first_run,
     )
     excluded = state.table("excluded")
     if result.jobs is not None:
@@ -146,6 +147,10 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         remember_job=remember_job,
     )
     runs.upsert(to_iso(now), {"delivered": delivered, "held_back": held_back, "jobs_sent": len(jobs_sent)}, now=now)
+    for story in result.silenced_stories:  # first run of a new source: remembered as if sent
+        seen.remember(story, now=now)
+    for job in result.silenced_jobs:
+        seen_jobs.upsert(normalise_link(job.link), {"sent": to_iso(now), "silenced": True}, now=now)
     excluded.prune(settings.state.excluded_days, now=now)
     state.save(settings.state.retention_days)
     if error is not None:

@@ -96,4 +96,5 @@ def test_unsent_jobs_skips_sent_and_duplicate_links_newest_first(tmp_path):
     old = job("Old", 1)
     table.upsert("https://j.example/Old", {"sent": to_iso(NOW)}, now=NOW)
     kept = [(s, Decision(True, "role")) for s in (a, b, c, twin, old)]
-    assert [s.title for s in unsent_jobs(JobsResult(kept=kept, dropped=[]), table)] == ["B", "A", "C"]
+    jobs, reposts = unsent_jobs(JobsResult(kept=kept, dropped=[]), table)
+    assert [s.title for s in jobs] == ["B", "A", "C"] and reposts == 0

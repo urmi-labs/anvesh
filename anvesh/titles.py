@@ -150,7 +150,8 @@ class Freshness:
         first_seen = self.now
         if self.seen is not None:
             key = normalise_link(signal.link)
-            self.seen.upsert(key, {"title": signal.title, "source": signal.source}, now=self.now)
+            record = {"title": signal.title, "company": signal.company, "source": signal.source}
+            self.seen.upsert(key, record, now=self.now)
             first_seen = from_iso(self.seen.get(key)["first_seen"])
         if signal.published is not None:
             age = self.now - from_iso(signal.published)

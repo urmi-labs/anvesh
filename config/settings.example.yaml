@@ -28,3 +28,4 @@ digest:
   send_when_empty: false           # true = send the header even when nothing is new (a heartbeat)
   jobs_header: "New jobs that fit you: {jobs}"   # bold line before the jobs (needs profile.yaml)
   show_job_age: true               # "5h ago" after each job, from its posted date
+  silent_first_run: true           # a source you add later: its first run is recorded, not sent
