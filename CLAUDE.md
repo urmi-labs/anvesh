@@ -167,7 +167,9 @@ Authorization header. GitHub's own schedule stays as a second trigger; concurren
 double run harmless (second one: 0 new). Test run 204, run succeeded.
 
 ## Next
-Session 18a: profile.yaml per "Agreed product design" (all fields; only roles + experience_years used yet),
+Session 18a (in progress): step 1 done — anvesh/profile.py (Profile model, load_profile -> None if no file),
+config/profile.example.yaml (role-neutral), tests/test_profile.py. Remaining: roles.py families catalogue,
+title filter, `anvesh explain`, dry-run counts. Original plan: profile.yaml per "Agreed product design" (all fields; only roles + experience_years used yet),
 built-in role families catalogue, title filter (family match, user's families kept, others dropped,
 advanced keep/exclude, senior title words incl. II/III/SDE 2 derived from experience_years), `anvesh explain`,
 dry-run shows how many held jobs pass and why others dropped. Example profile is role-neutral.
@@ -210,4 +212,4 @@ Labels FS1–FS9 are separate from the session numbers; slot them in as sessions
 Paid: Crunchbase API, Tracxn, Dealroom, PitchBook, CB Insights, X API. Against terms: scraping Wellfound, LinkedIn, X.
 
 ### Ops note
-- radar.yml in anvesh-data still has GitHub `schedule:` (fired 2026-11-28 18:59Z). Remove it or make runs idempotent so no duplicate alerts; cron-job.org is the trigger.
+- GitHub `schedule:` in radar.yml fired late (2026-11-28 18:59Z, ~4h). Keep it as agreed (harmless second trigger: concurrency + seen memory -> second run sends 0 new). Do not remove.
