@@ -79,5 +79,35 @@ def test_job_signals_are_held_not_sent():
     result = run_pass(sources, FiltersConfig(), make_http(), NOW)
     assert [s.title for s in result.filtered.kept] == ["Acme raises $5M seed round"]  # only from `good`
     assert {s.source for s in result.held} == {"jobs"} and all(s.kind == "job" for s in result.held)
-    assert summary_line(result).endswith("; held (no role filter yet): job=3")
+    assert summary_line(result).endswith("; held (not sent yet): job=3")  # no profile: jobs held
     assert all(isinstance(s, Signal) for s in result.held)
+
+
+JOB_FEED = """<?xml version="1.0"?><rss version="2.0"><channel><title>Jobs</title>
+<item><title>DevOps Engineer</title><link>https://j.example/1</link></item>
+<item><title>Senior SRE</title><link>https://j.example/2</link></item>
+<item><title>Data Engineer</title><link>https://j.example/3</link></item>
+<item><title>Accountant</title><link>https://j.example/4</link></item>
+</channel></rss>"""
+
+
+def test_profile_filters_job_titles_and_launches_stay_held():
+    from anvesh.profile import Profile
+
+    def handler(request):
+        return httpx.Response(200, content=(JOB_FEED if "jobs" in request.url.path else FEED).encode())
+
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None)
+    sources = SourcesConfig.model_validate({"sources": [
+        {"name": "jobs", "adapter": "rss", "url": "https://j.example/jobs", "kind": "job"},
+        {"name": "launches", "adapter": "rss", "url": "https://j.example/launch", "kind": "launch"},
+    ]})
+    profile = Profile.model_validate({"roles": ["devops", "sre"], "experience_years": 1, "based_in": "india",
+                                      "locations": ["remote"], "visa": False})
+    result = run_pass(sources, FiltersConfig(), http, NOW, profile=profile)
+    assert [s.title for s, _ in result.jobs.kept] == ["DevOps Engineer"]
+    assert result.jobs.dropped_by_gate() == {"no_role": 1, "other_role": 1, "seniority": 1}
+    assert {s.kind for s in result.held} == {"launch"}  # jobs no longer held
+    line = summary_line(result)
+    assert "; jobs: 1 fit your profile, dropped no_role=1 other_role=1 seniority=1" in line
+    assert line.endswith("; held (not sent yet): launch=3")

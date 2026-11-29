@@ -60,6 +60,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         settings = load_settings(config_dir)
         sources = load_sources(config_dir)
         filters = load_filters(config_dir)
+        profile = load_profile(config_dir)  # None: jobs are held, not filtered
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -69,7 +70,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     http = Http(cache=state.table("http_cache"), settings=settings.http)
 
     seen = SeenStories(state.table("seen_stories"), filters.dedupe)
-    result = run_pass(sources, filters, http, now, seen, settings.google_news.language)
+    result = run_pass(sources, filters, http, now, seen, settings.google_news.language, profile)
     runs.upsert(
         to_iso(now),
         {
@@ -81,6 +82,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
             "stories": len(result.stories),
             "new": len(result.new),
             "failed": result.collected.failed,
+            "jobs_kept": len(result.jobs.kept) if result.jobs else None,
+            "jobs_dropped": result.jobs.dropped_by_gate() if result.jobs else None,
         },
         now=now,
     )
@@ -107,6 +110,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
                 company = f" · {signal.company}" if signal.company else ""
                 print(f"[dry-run] held {signal.kind} [{signal.source}] {signal.title}{company} · "
                       f"{signal.published or 'no date'}\n    {signal.link}")
+        if result.jobs is not None:
+            print_jobs(result.jobs)
         for story in result.sector.dropped:
             print(f"[dry-run] not tech, dropped: [{story.signal.source}] {story.signal.title}")
         for number, message in enumerate(messages, 1):
@@ -137,6 +142,20 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     else:
         print("nothing new, nothing sent")
     return 1 if blind else 0
+
+
+def print_jobs(jobs, samples: int = 3, max_kept: int = 50) -> None:
+    """dry-run: every job that fits (up to max_kept), then a few dropped ones per reason."""
+    for signal, decision in jobs.kept[:max_kept]:
+        company = f" · {signal.company}" if signal.company else ""
+        print(f"[dry-run] job fits [{signal.source}] {signal.title}{company} · {decision.reason}\n    {signal.link}")
+    if len(jobs.kept) > max_kept:
+        print(f"[dry-run] ... and {len(jobs.kept) - max_kept} more jobs that fit")
+    shown: dict[str, int] = {}
+    for signal, decision in jobs.dropped:
+        if shown.get(decision.gate, 0) < samples:
+            shown[decision.gate] = shown.get(decision.gate, 0) + 1
+            print(f"[dry-run] job dropped [{signal.source}] {signal.title} · {decision.reason}")
 
 
 def cmd_check_sources(config_dir: str, include_disabled: bool) -> int:

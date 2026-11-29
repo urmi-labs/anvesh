@@ -11,9 +11,13 @@ Checks, in order (first one that decides wins):
 
 import re
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from anvesh.profile import Profile
 from anvesh.roles import families_in, word_pattern
+
+if TYPE_CHECKING:
+    from anvesh.signals import Signal
 
 # Title words that mean a job wants more experience: (minimum years, words). Maintained by the project,
 # like the role families. "II" needs 2 years, "Senior" 3, "Staff" 5, "Director" 8.
@@ -92,3 +96,26 @@ class TitleFilter:
         if self.profile.advanced.unmatched == "keep":
             return Decision(True, "no_role")
         return Decision(False, "no_role")
+
+
+@dataclass
+class JobsResult:
+    """Job signals judged against the profile. Nothing here is sent yet (Session 19)."""
+
+    kept: list[tuple["Signal", Decision]]
+    dropped: list[tuple["Signal", Decision]]
+
+    def dropped_by_gate(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for _, decision in self.dropped:
+            counts[decision.gate] = counts.get(decision.gate, 0) + 1
+        return dict(sorted(counts.items()))
+
+
+def filter_jobs(signals: list["Signal"], title_filter: TitleFilter) -> JobsResult:
+    """Split job signals into kept and dropped, each with the Decision that says why."""
+    result = JobsResult(kept=[], dropped=[])
+    for signal in signals:
+        decision = title_filter.decide(signal.title)
+        (result.kept if decision.kept else result.dropped).append((signal, decision))
+    return result

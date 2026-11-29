@@ -166,22 +166,23 @@ anvesh-data, Actions read+write (+ Metadata read), NO expiry (maintainer's choic
 Authorization header. GitHub's own schedule stays as a second trigger; concurrency + seen memory make a
 double run harmless (second one: 0 new). Test run 204, run succeeded.
 
+Session 18a (2026-11-29): anvesh/profile.py (Profile: roles, experience_years, based_in, locations, visa +
+optional stack/work_mode/company_stage/avoid_*/min_salary list/advanced keep|exclude|unmatched; load_profile ->
+None if no file), config/profile.example.yaml (role-neutral). anvesh/roles.py: 17 FAMILIES of plain title
+words (word_pattern: whole words, flexible separators, optional plural), families_in(title), ALIASES +
+difflib "did you mean"; profile roles must be known families. anvesh/titles.py: TitleFilter.decide(title) ->
+Decision(kept, gate, word, family, min_years, .reason). Order: advanced.exclude -> seniority (SENIORITY table
+from experience_years: II 2y, Senior/Lead 3y, III 4y, Staff/Principal/Architect 5y, IV 6y, Director/Head
+of/VP/Chief 8y; keep can NOT rescue) -> advanced.keep -> families. AGREED 2026-11-29 "your pick wins": kept if
+ANY picked family matches; dropped only if all matched families are unpicked; no family -> advanced.unmatched
+(drop). devops family includes bare "infrastructure"/"infra". `anvesh explain [--config DIR] "title" ...`
+(exit 0 all kept / 1 any dropped / 2 no or bad profile). Pipeline: with profile.yaml, kind job -> Pass.jobs
+(JobsResult kept/dropped + dropped_by_gate); launches stay held; summary "jobs: N fit your profile, dropped
+gate=n"; runs table jobs_kept/jobs_dropped; dry-run prints every fitting job (max 50) + 3 dropped per gate.
+Jobs still NOT sent (Session 19). No 24h/years-in-summary rules yet (18b). Maintainer's private profile:
+roles [devops, sre, platform, cloud], experience 1, advanced.keep [mlops]. 238 tests.
+
 ## Next
-Session 18a (in progress): step 1 done — anvesh/profile.py (Profile model, load_profile -> None if no file),
-config/profile.example.yaml (role-neutral), tests/test_profile.py. Step 2 done — anvesh/roles.py (17 FAMILIES of
-plain title words, word_pattern: whole words, flexible separators, optional plural; families_in(title);
-ALIASES + difflib for "did you mean"; profile roles must be known families). Step 3 done — anvesh/titles.py
-TitleFilter.decide(title) -> Decision(kept, gate, word, family, min_years, .reason in plain words). Order:
-advanced.exclude -> seniority (SENIORITY table: II 2y, Senior/Lead 3y, III 4y, Staff/Principal/Architect 5y,
-IV 6y, Director/Head of/VP/Chief 8y; keep can NOT rescue) -> advanced.keep -> families. AGREED 2026-11-29:
-"your pick wins" — kept if ANY picked family matches, dropped only if all matched families are unpicked;
-no family -> advanced.unmatched (drop default). devops family has bare "infrastructure"/"infra".
-Maintainer's private profile: roles [devops, sre, platform, cloud], advanced.keep [mlops]. Step 4 done — `anvesh explain [--config DIR] "title" ...`: prints profile line, then per
-title ✓/✗, families matched, plain reason; exit 0 all kept / 1 any dropped / 2 no or bad profile.
-Remaining: step 5 dry-run counts for held jobs. Original plan: profile.yaml per "Agreed product design" (all fields; only roles + experience_years used yet),
-built-in role families catalogue, title filter (family match, user's families kept, others dropped,
-advanced keep/exclude, senior title words incl. II/III/SDE 2 derived from experience_years), `anvesh explain`,
-dry-run shows how many held jobs pass and why others dropped. Example profile is role-neutral.
 Session 18b: hard rules: years parsed from title+summary ("3+ years", "3-5 yrs", "at least three years";
 number within 6 words of experience/exp), 24h date rule (posted, else first seen; no date and not first seen
 in window = drop), tests/test_hard_rules.py with the design doc's recorded cases, every drop recorded with

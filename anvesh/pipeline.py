@@ -15,7 +15,9 @@ from anvesh.sector import SectorResult, filter_sector
 from anvesh.config import FiltersConfig, SourcesConfig
 from anvesh.filters import FilterResult, apply_filters
 from anvesh.http import Http
+from anvesh.profile import Profile
 from anvesh.signals import Signal
+from anvesh.titles import JobsResult, TitleFilter, filter_jobs
 
 
 @dataclass
@@ -60,12 +62,13 @@ class Pass:
     """Everything one run found, step by step."""
 
     collected: Collected
-    held: list[Signal]  # job and launch signals: fetched and counted, not sent until the role filter exists
+    held: list[Signal]  # launches, and jobs when there is no profile.yaml: fetched and counted, not sent
     filtered: FilterResult
     stories: list[Story]  # after dedupe
     sector: SectorResult  # tech kept / not-tech dropped
     new: list[Story]  # tech, and not delivered in an earlier run
     already_seen: int
+    jobs: JobsResult | None = None  # job titles judged against profile.yaml (not sent yet)
 
 
 def run_pass(
@@ -75,16 +78,21 @@ def run_pass(
     now: datetime,
     seen: SeenStories | None = None,
     language: str = "en",
+    profile: Profile | None = None,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language)
     funding = [s for s in collected.signals if s.kind == "funding"]
     held = [s for s in collected.signals if s.kind != "funding"]
+    jobs = None
+    if profile is not None:
+        jobs = filter_jobs([s for s in held if s.kind == "job"], TitleFilter(profile))
+        held = [s for s in held if s.kind != "job"]
     filtered = apply_filters(funding, sources.sources, filters, now)
     stories = dedupe(filtered.kept, filters.dedupe)
     sector = filter_sector(stories, filters.sector)
     new = [s for s in sector.kept if seen is None or seen.match(s) is None]
-    return Pass(collected, held, filtered, stories, sector, new, len(sector.kept) - len(new))
+    return Pass(collected, held, filtered, stories, sector, new, len(sector.kept) - len(new), jobs)
 
 
 def summary_line(p: Pass) -> str:
@@ -94,11 +102,15 @@ def summary_line(p: Pass) -> str:
     ok = len({s.source for s in collected.signals})
     drops = " ".join(f"{reason}={n}" for reason, n in sorted(result.dropped.items())) or "none"
     held = Counter(s.kind for s in p.held)
-    held_text = f"; held (no role filter yet): {' '.join(f'{k}={n}' for k, n in sorted(held.items()))}" if held else ""
+    held_text = f"; held (not sent yet): {' '.join(f'{k}={n}' for k, n in sorted(held.items()))}" if held else ""
+    jobs_text = ""
+    if p.jobs is not None:
+        gates = " ".join(f"{gate}={n}" for gate, n in p.jobs.dropped_by_gate().items()) or "none"
+        jobs_text = f"; jobs: {len(p.jobs.kept)} fit your profile, dropped {gates}"
     return (
         f"fetched {len(collected.signals)} signals from {ok} sources "
         f"({len(collected.failed)} failed, {len(collected.skipped)} skipped); "
         f"kept {len(result.kept)}; dropped {drops}; "
         f"{len(p.stories)} stories, {len(p.sector.dropped)} not tech "
-        f"({len(p.new)} new, {p.already_seen} already seen){held_text}"
+        f"({len(p.new)} new, {p.already_seen} already seen){jobs_text}{held_text}"
     )

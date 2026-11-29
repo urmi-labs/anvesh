@@ -75,3 +75,36 @@ def test_run_exits_1_when_every_source_fails(monkeypatch, tmp_path, capsys):
     assert cli.main(["dry-run", *args]) == 1
     assert "all 1 sources failed" in capsys.readouterr().err
     assert FakeTelegram.sent == []
+
+
+JOBS = """<?xml version="1.0"?><rss version="2.0"><channel><title>Jobs</title>
+<item><title>Junior DevOps Engineer</title><link>https://j.example/1</link></item>
+<item><title>Senior SRE</title><link>https://j.example/2</link></item>
+</channel></rss>"""
+
+
+def test_dry_run_with_profile_shows_job_decisions(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    (tmp_path / "sources.yaml").write_text(
+        "sources:\n  - name: jobs\n    adapter: rss\n    url: https://j.example/jobs\n    kind: job\n"
+    )
+    (tmp_path / "profile.yaml").write_text(
+        "roles: [devops, sre]\nexperience_years: 1\nbased_in: india\nlocations: [remote]\nvisa: false\n"
+    )
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=JOBS.encode())))
+    real_http = Http
+    monkeypatch.setattr(cli, "Http", lambda **kw: real_http(client=client, user_agent="t", sleep=lambda s: None, **kw))
+    assert cli.main(["dry-run", "--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]) == 0
+    out = capsys.readouterr().out
+    assert "jobs: 1 fit your profile, dropped seniority=1" in out
+    assert "[dry-run] job fits [jobs] Junior DevOps Engineer · kept: devops role ('devops')" in out
+    assert "[dry-run] job dropped [jobs] Senior SRE · dropped: too senior" in out
+    assert FakeTelegram.sent == []
+
+
+def test_bad_profile_stops_run(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    (tmp_path / "profile.yaml").write_text("roles: [devosp]\nexperience_years: 1\nbased_in: india\nlocations: [remote]\nvisa: false\n")
+    assert cli.main(["run", "--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]) == 2
+    assert "did you mean devops?" in capsys.readouterr().err
+    assert FakeTelegram.sent == []
