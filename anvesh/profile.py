@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from anvesh.config import ConfigError, _format_errors, _read_yaml
+from anvesh.roles import check_role_names
 
 
 def _clean_words(values: list[str]) -> list[str]:
@@ -72,6 +73,12 @@ class Profile(BaseModel):
     @classmethod
     def clean_lists(cls, values: list[str]) -> list[str]:
         return _clean_words(values)
+
+    @field_validator("roles")
+    @classmethod
+    def known_families(cls, roles: list[str]) -> list[str]:
+        check_role_names(roles)  # runs after clean_lists, so names are already lowercase
+        return roles
 
     @field_validator("based_in")
     @classmethod

@@ -60,6 +60,13 @@ def test_bad_profile_names_the_field(tmp_path, change, field):
         load_profile(write(tmp_path, MINIMAL.replace(*change)))
 
 
+def test_unknown_role_suggests_family(tmp_path):
+    with pytest.raises(ConfigError, match="did you mean devops"):
+        load_profile(write(tmp_path, MINIMAL.replace("[devops]", "[devosp]")))
+    p = load_profile(write(tmp_path, MINIMAL.replace("[devops]", "[DevOps, SRE, platform]")))
+    assert p.roles == ["devops", "sre", "platform"]
+
+
 def test_min_salary_currency_uppercased_and_unique(tmp_path):
     ok = MINIMAL + "min_salary:\n  - {currency: inr, amount: 1000000}\n  - {currency: USD, amount: 4000, period: month}\n"
     p = load_profile(write(tmp_path, ok))
