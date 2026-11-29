@@ -25,6 +25,8 @@ class JsonFields(BaseModel):
     company: str | None = None
     published: str | None = None  # the POSTED / created date; never an updated/modified field
     summary: str | None = None
+    location: str | None = None  # where the job is: jobGeo (jobicy), location (remoteok, arbeitnow)
+    remote: str | None = None  # a true/false field saying the job is remote (arbeitnow: remote)
 
     @model_validator(mode="after")
     def has_a_link(self) -> "JsonFields":
@@ -48,6 +50,7 @@ class Source(BaseModel):
     status: Literal["documented", "verified", "confirm"] = "confirm"
     enabled: bool = True
     needs: list[str] = []  # environment variables this source cannot run without
+    location_tag: str | None = None  # rss: element holding the job's location (We Work Remotely: region)
     company_prefix: bool = False  # rss: titles look like "Company: Job title" (We Work Remotely); split them
     lag_hours: int = 0  # source publishes late; added to the 24-hour limit
     min_interval_minutes: int = 0  # source's own limit on how often it may be read

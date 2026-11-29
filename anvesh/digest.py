@@ -61,11 +61,13 @@ def age_text(published: str | None, now: datetime) -> str:
 
 
 def job_line(job: Signal, settings: DigestSettings, now: datetime) -> str:
-    """'• <a href="link">DevOps Engineer</a> · Knack · 5h ago · wwr_devops'"""
+    """'• <a href="link">DevOps Engineer</a> · Knack · Anywhere · 5h ago · wwr_devops'"""
     link = html.escape(job.link, quote=True)
     parts = [f'• <a href="{link}">{html.escape(job.title, quote=False)}</a>']
     if job.company:
         parts.append(html.escape(job.company, quote=False))
+    if job.location:
+        parts.append(html.escape(job.location, quote=False))
     age = age_text(job.published, now) if settings.show_job_age else ""
     if age:
         parts.append(age)

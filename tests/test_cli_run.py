@@ -97,7 +97,7 @@ def test_dry_run_with_profile_shows_job_decisions(monkeypatch, tmp_path, capsys)
     assert cli.main(["dry-run", "--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]) == 0
     out = capsys.readouterr().out
     assert "jobs: 1 fit your profile (1 new), dropped seniority=1" in out
-    assert "[dry-run] job fits [jobs] Junior DevOps Engineer · kept: devops role ('devops')" in out
+    assert "[dry-run] job fits [jobs] Junior DevOps Engineer · location not stated · kept: devops role ('devops')" in out
     assert "[dry-run] job dropped [jobs] Senior SRE · dropped: too senior" in out
     assert FakeTelegram.sent == []
 

@@ -172,7 +172,8 @@ def print_jobs(jobs, samples: int = 3, max_kept: int = 50) -> None:
     """dry-run: every job that fits (up to max_kept), then a few dropped ones per reason."""
     for signal, decision in jobs.kept[:max_kept]:
         company = f" · {signal.company}" if signal.company else ""
-        print(f"[dry-run] job fits [{signal.source}] {signal.title}{company} · {decision.reason}\n    {signal.link}")
+        where = f" · {signal.location or 'location not stated'}"
+        print(f"[dry-run] job fits [{signal.source}] {signal.title}{company}{where} · {decision.reason}\n    {signal.link}")
     if len(jobs.kept) > max_kept:
         print(f"[dry-run] ... and {len(jobs.kept) - max_kept} more jobs that fit")
     shown: dict[str, int] = {}

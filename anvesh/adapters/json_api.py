@@ -7,6 +7,8 @@
       link: url                 # or link_template: "https://news.ycombinator.com/item?id={objectID}"
       published: pubDate        # the POSTED date. Never map an updated/modified field here.
       summary: jobExcerpt
+      location: jobGeo          # where the job is, as written ("Europe", "USA, Canada")
+      remote: remote            # a true/false field, if the API has one
 
 Records that are not objects or have no title/link are skipped (Remote OK's first record is a
 legal notice). Dates: ISO 8601, RFC 2822, or Unix seconds/milliseconds; read as UTC; a date that
@@ -25,7 +27,7 @@ from anvesh.http import Http
 from anvesh.signals import Signal
 from anvesh.state import to_iso, utc_now
 
-SUMMARY_CHARS = 600  # job descriptions are long HTML; keep the start for later filters
+SUMMARY_CHARS = 4000  # long enough for experience asks and visa sponsorship further down a job ad
 FUTURE_TOLERANCE = timedelta(hours=1)
 
 
@@ -70,7 +72,21 @@ def _text(record: dict, key: str | None) -> str:
     if not key:
         return ""
     value = dig(record, key)
+    if isinstance(value, list):  # some APIs give locations as a list: ["USA", "Canada"]
+        value = ", ".join(str(v) for v in value if v is not None)
     return clean_text(value if isinstance(value, str) else "" if value is None else str(value))
+
+
+def _flag(record: dict, key: str | None) -> bool | None:
+    """A true/false field -> bool; missing or unreadable -> None (not stated)."""
+    if not key:
+        return None
+    value = dig(record, key)
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.strip().lower() in ("true", "yes", "1", "false", "no", "0"):
+        return value.strip().lower() in ("true", "yes", "1")
+    return None
 
 
 def parse_records(source: Source, data, now: datetime | None = None) -> list[Signal]:
@@ -102,6 +118,8 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
                 summary=_text(record, f.summary)[:SUMMARY_CHARS],
                 kind=source.kind,
                 company=_text(record, f.company),
+                location=_text(record, f.location),
+                remote=_flag(record, f.remote),
             )
         )
     return signals

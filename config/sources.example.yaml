@@ -152,7 +152,7 @@ sources:
     lag_hours: 24
     kind: job
     items: ""                     # the reply is a list; record 0 is a legal notice and is skipped
-    fields: {title: position, company: company, link: url, published: date, summary: description}
+    fields: {title: position, company: company, link: url, published: date, summary: description, location: location}
     notes: "Credit Remote OK and link back to each listing"
 
   - name: jobicy
@@ -162,7 +162,7 @@ sources:
     min_interval_minutes: 60
     kind: job
     items: jobs
-    fields: {title: jobTitle, company: companyName, link: url, published: pubDate, summary: jobExcerpt}
+    fields: {title: jobTitle, company: companyName, link: url, published: pubDate, summary: jobExcerpt, location: jobGeo}
     notes: "At most one check an hour, keep attribution"
 
   - name: arbeitnow
@@ -172,7 +172,7 @@ sources:
     status: documented
     kind: job
     items: data
-    fields: {title: title, company: company_name, link: url, published: created_at, summary: description}
+    fields: {title: title, company: company_name, link: url, published: created_at, summary: description, location: location, remote: remote}
     notes: "visa_sponsorship=true parameter reportedly does not filter; detect from text"
 
   - name: arbeitnow_uk
@@ -182,7 +182,7 @@ sources:
     status: documented
     kind: job
     items: data
-    fields: {title: title, company: company_name, link: url, published: created_at, summary: description}
+    fields: {title: title, company: company_name, link: url, published: created_at, summary: description, location: location, remote: remote}
 
   - name: wwr_devops
     adapter: rss
@@ -190,6 +190,7 @@ sources:
     region: REMOTE
     kind: job
     company_prefix: true          # WWR titles are "Company: Job title"; split so the company is not judged as the role
+    location_tag: region          # WWR's <region>: "Anywhere in the World", "USA Only", "Europe Only"
     notes: "Example category. Swap the URL for the WWR category that matches your role"
 
   - name: hn_jobs

@@ -62,6 +62,7 @@ def parse_feed(source: Source, content: bytes) -> list[Signal]:
                 summary="" if google_news else clean_text(entry.get("summary")),
                 kind=source.kind,
                 company=company,
+                location=clean_text(entry.get(source.location_tag)) if source.location_tag else "",
             )
         )
     return signals

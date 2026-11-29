@@ -228,8 +228,14 @@ crontab "47 7,9,11,13,15,17,19,21,23 * * *" (07:47 ... 23:47 IST, 9 runs/day; cr
 radar.yml schedule left as is (second trigger). Session 19 complete. 297 tests.
 
 ## Next
-Suggested before Session 20 (not yet agreed): location filter (re-enable arbeitnow) and FS3
-(ATS careers-page jobs of funded startups).
+Session 21 (location filter, in progress, agreed 2026-11-29 after a "Remote, Europe" Nebius job reached the
+maintainer): step 1 done — Signal.location + Signal.remote; json_api fields location / remote (bool field),
+lists joined "USA, Canada"; rss Source.location_tag (WWR: region); SUMMARY_CHARS 600 -> 4000 (sponsorship and
+experience asks sit further down job ads); job_line shows location; dry-run shows it or "location not
+stated". Mappings: remoteok location, jobicy jobGeo, arbeitnow(_uk) location + remote, wwr_devops region.
+Remaining: countries/regions catalogue, the rule (remote restricted elsewhere -> drop; anywhere/own region ->
+keep; unclear -> keep, shown as written; onsite abroad only with visa: true AND the job mentions sponsorship),
+live dry-run, re-enable arbeitnow. Then FS3 (careers pages of funded startups).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
 likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).

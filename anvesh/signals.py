@@ -14,6 +14,8 @@ class Signal:
     summary: str = ""  # plain-text description from the feed, may be empty
     kind: str = "funding"  # funding | job | launch, from the source's `kind` in sources.yaml
     company: str = ""  # job sources name the company directly; empty for news
+    location: str = ""  # job sources: where the job is, as the source wrote it ("Europe", "Berlin, Germany")
+    remote: bool | None = None  # job sources that say so explicitly (arbeitnow); None = not stated
 
     def to_dict(self) -> dict:
         return asdict(self)
