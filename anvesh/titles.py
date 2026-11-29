@@ -7,6 +7,8 @@ Checks, in order (first one that decides wins):
 4. role families                -> keep if ANY family you picked matches ("your pick wins");
                                    drop if only families you did not pick match;
                                    no family at all -> advanced.unmatched (drop by default)
+Then, for jobs whose title passed (filter_jobs):
+5. years asked in title or description > experience_years + advanced.years_slack -> drop
 """
 
 import re
@@ -15,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from anvesh.profile import Profile
 from anvesh.roles import families_in, word_pattern
+from anvesh.years import years_asked
 
 if TYPE_CHECKING:
     from anvesh.signals import Signal
@@ -34,7 +37,7 @@ SENIORITY: list[tuple[int, list[str]]] = [
 @dataclass(frozen=True)
 class Decision:
     kept: bool
-    gate: str  # exclude | seniority | keep | role | other_role | no_role
+    gate: str  # exclude | seniority | keep | role | other_role | no_role | years_asked
     word: str = ""  # the title word that decided it
     family: str = ""  # role family involved, if any
     min_years: int = 0  # seniority: years the title implies
@@ -45,6 +48,8 @@ class Decision:
             return f"dropped: your exclude word '{self.word}'"
         if self.gate == "seniority":
             return f"dropped: too senior ('{self.word}' usually means {self.min_years}+ years)"
+        if self.gate == "years_asked":
+            return f"dropped: asks for {self.min_years}+ years of experience ('{self.word}')"
         if self.gate == "keep":
             return f"kept: your keep word '{self.word}'"
         if self.gate == "role":
@@ -76,6 +81,14 @@ class TitleFilter:
         for item in patterns:
             if item[-1].search(title):
                 return item
+        return None
+
+    def check_years(self, title: str, summary: str = "") -> Decision | None:
+        """A drop Decision if the job asks for more years than allowed, else None. keep words do not rescue it."""
+        asked = years_asked(title, summary)
+        limit = self.profile.experience_years + self.profile.advanced.years_slack
+        if asked is not None and asked.years > limit:
+            return Decision(False, "years_asked", word=asked.phrase, min_years=asked.years)
         return None
 
     def decide(self, title: str) -> Decision:
@@ -117,5 +130,7 @@ def filter_jobs(signals: list["Signal"], title_filter: TitleFilter) -> JobsResul
     result = JobsResult(kept=[], dropped=[])
     for signal in signals:
         decision = title_filter.decide(signal.title)
+        if decision.kept:
+            decision = title_filter.check_years(signal.title, signal.summary) or decision
         (result.kept if decision.kept else result.dropped).append((signal, decision))
     return result

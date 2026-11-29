@@ -42,6 +42,7 @@ class Advanced(BaseModel):
     keep: list[str] = []  # e.g. [mlops]: kept even if it looks like a family you did not pick
     exclude: list[str] = []  # e.g. [salesforce]: dropped even if it matches your roles
     unmatched: Literal["drop", "keep"] = "drop"  # titles with no role family at all ("Solutions Engineer")
+    years_slack: int = Field(1, ge=0, le=5)  # jobs may ask up to this many years more than you have
 
     @field_validator("keep", "exclude")
     @classmethod

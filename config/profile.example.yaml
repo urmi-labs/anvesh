@@ -45,3 +45,4 @@ advanced:
   keep: []
   exclude: []
   unmatched: drop        # drop | keep: titles with no role family at all, e.g. "Solutions Engineer"
+  years_slack: 1         # a job may ask up to this many years more than you have ("3+ years" passes at 2)

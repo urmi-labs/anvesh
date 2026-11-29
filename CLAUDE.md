@@ -187,7 +187,12 @@ else company words like "Keeper Security" were judged as the role); devops famil
 administrator" (kept "Salesforce Business Systems Administrator"). 241 tests.
 
 ## Next
-Session 18b: hard rules: years parsed from title+summary ("3+ years", "3-5 yrs", "at least three years";
+Session 18b (in progress): step 1 done — anvesh/years.py years_asked(*texts) -> YearsAsked(years, phrase):
+"3+", "3-5", "3 to 5", "at least/minimum (of)/min./over/more than N", word numbers, decimals rounded down,
+only when experience/exp is within 6 words, >20 ignored, smallest ask wins. TitleFilter.check_years: drop
+(gate years_asked) if asked > experience_years + advanced.years_slack (default 1); runs after the title passed;
+keep words do not rescue it. tests/test_hard_rules.py. Remaining: 24h date rule (seen_jobs first-seen),
+excluded table. Original plan: hard rules: years parsed from title+summary ("3+ years", "3-5 yrs", "at least three years";
 number within 6 words of experience/exp), 24h date rule (posted, else first seen; no date and not first seen
 in window = drop), tests/test_hard_rules.py with the design doc's recorded cases, every drop recorded with
 gate + matched word (excluded table).
