@@ -14,6 +14,7 @@ from anvesh.digest import build_messages, deliver, visible_length
 from anvesh.profile import load_profile
 from anvesh.roles import families_in
 from anvesh.titles import TitleFilter, record_excluded
+from anvesh.dedupe import normalise_link
 from anvesh.pipeline import all_sources_failed, run_pass, summary_line
 from anvesh.state import State, to_iso, utc_now
 from anvesh.telegram import Telegram, TelegramError
@@ -106,7 +107,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         "fetched": len(result.collected.signals),
         "sources": len({s.source for s in result.collected.signals}),
     }
-    messages, held_back = build_messages(result.new, counts, settings.digest)
+    messages, held_back = build_messages(result.new, counts, settings.digest, jobs=result.new_jobs, now=now)
     if dry_run:
         shown: dict[str, int] = {}
         for signal in result.held:  # 3 samples per held source, to check the field mapping
@@ -121,7 +122,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
             print(f"[dry-run] not tech, dropped: [{story.signal.source}] {story.signal.title}")
         for number, message in enumerate(messages, 1):
             print(f"\n[dry-run] message {number}/{len(messages)} ({visible_length(message.text)} chars, "
-                  f"{len(message.stories)} stories) would be sent:\n{message.text}")
+                  f"{len(message.stories)} stories, {len(message.jobs)} jobs) would be sent:\n{message.text}")
         if not messages:
             print("[dry-run] nothing new, nothing would be sent")
         return 1 if blind else 0
@@ -131,20 +132,29 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     except TelegramError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1  # state not saved: nothing was delivered, so this run never happened
+    seen_jobs = state.table("seen_jobs")
+    jobs_sent: list = []
+
+    def remember_job(job) -> None:
+        seen_jobs.upsert(normalise_link(job.link), {"sent": to_iso(now)}, now=now)
+        jobs_sent.append(job)
+
     delivered, error = deliver(
         messages,
         send=lambda text: telegram.send(text, parse_mode="HTML", split=False),
         remember=lambda story: seen.remember(story, now=now),
+        remember_job=remember_job,
     )
-    runs.upsert(to_iso(now), {"delivered": delivered, "held_back": held_back}, now=now)
+    runs.upsert(to_iso(now), {"delivered": delivered, "held_back": held_back, "jobs_sent": len(jobs_sent)}, now=now)
     excluded.prune(settings.state.excluded_days, now=now)
     state.save(settings.state.retention_days)
     if error is not None:
         print(f"error: {error}", file=sys.stderr)
-        print(f"delivered {delivered} of {len(result.new)} stories; the rest come again next run", file=sys.stderr)
+        print(f"delivered {delivered} of {len(result.new)} stories and {len(jobs_sent)} of {len(result.new_jobs)} "
+              "jobs; the rest come again next run", file=sys.stderr)
         return 1
     if messages:
-        print(f"sent {len(messages)} message(s), {delivered} stories")
+        print(f"sent {len(messages)} message(s), {delivered} stories, {len(jobs_sent)} jobs")
     else:
         print("nothing new, nothing sent")
     return 1 if blind else 0

@@ -26,3 +26,5 @@ digest:
   show_sources: true               # "inc42 +2" after each headline: who reported it, and how many others
   max_stories: null                # null = send all; a number holds the rest back for the next run
   send_when_empty: false           # true = send the header even when nothing is new (a heartbeat)
+  jobs_header: "New jobs that fit you: {jobs}"   # bold line before the jobs (needs profile.yaml)
+  show_job_age: true               # "5h ago" after each job, from its posted date

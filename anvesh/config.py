@@ -153,6 +153,8 @@ class DigestSettings(BaseModel):
     show_sources: bool = True  # "inc42 +2" after each headline: where it was reported
     max_stories: int | None = Field(None, ge=1)  # None = all; extra stories wait for the next run
     send_when_empty: bool = False  # send the header even when there is nothing new
+    jobs_header: str = "New jobs that fit you: {jobs}"  # bold line before the jobs; placeholder {jobs}
+    show_job_age: bool = True  # "5h ago" after each job (from its posted date; nothing if it has none)
 
     @model_validator(mode="after")
     def header_placeholders_exist(self) -> "DigestSettings":
@@ -162,6 +164,10 @@ class DigestSettings(BaseModel):
             raise ValueError(
                 f"header {self.header!r} has an unknown placeholder {exc}; use {{new}} {{stories}} {{fetched}} {{sources}}"
             ) from exc
+        try:
+            self.jobs_header.format(jobs=0)
+        except (KeyError, IndexError, ValueError) as exc:
+            raise ValueError(f"jobs_header {self.jobs_header!r} has an unknown placeholder {exc}; use {{jobs}}") from exc
         return self
 
 

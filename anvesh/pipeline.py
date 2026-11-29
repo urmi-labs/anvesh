@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from anvesh.adapters import IMPLEMENTED, SourceError, fetch
-from anvesh.dedupe import SeenStories, Story, dedupe
+from anvesh.dedupe import SeenStories, Story, dedupe, normalise_link
 from anvesh.sector import SectorResult, filter_sector
 from anvesh.config import FiltersConfig, SourcesConfig
 from anvesh.filters import FilterResult, apply_filters
@@ -68,7 +68,8 @@ class Pass:
     sector: SectorResult  # tech kept / not-tech dropped
     new: list[Story]  # tech, and not delivered in an earlier run
     already_seen: int
-    jobs: JobsResult | None = None  # job titles judged against profile.yaml (not sent yet)
+    jobs: JobsResult | None = None  # job titles judged against profile.yaml
+    new_jobs: list[Signal] = field(default_factory=list)  # jobs that fit and were never sent, newest first
 
 
 def run_pass(
@@ -94,7 +95,22 @@ def run_pass(
     stories = dedupe(filtered.kept, filters.dedupe)
     sector = filter_sector(stories, filters.sector)
     new = [s for s in sector.kept if seen is None or seen.match(s) is None]
-    return Pass(collected, held, filtered, stories, sector, new, len(sector.kept) - len(new), jobs)
+    new_jobs = unsent_jobs(jobs, seen_jobs) if jobs is not None else []
+    return Pass(collected, held, filtered, stories, sector, new, len(sector.kept) - len(new), jobs, new_jobs)
+
+
+def unsent_jobs(jobs: JobsResult, seen_jobs=None) -> list[Signal]:
+    """Jobs that fit and have no `sent` time in seen_jobs. One per link (arbeitnow and arbeitnow_uk
+    can list the same job). Newest posted first; jobs without a date after them, in source order."""
+    out: dict[str, Signal] = {}
+    for signal, _ in jobs.kept:
+        key = normalise_link(signal.link)
+        record = seen_jobs.get(key) if seen_jobs is not None else None
+        if key in out or (record and record.get("sent")):
+            continue
+        out[key] = signal
+    dated = sorted((s for s in out.values() if s.published), key=lambda s: s.published, reverse=True)
+    return dated + [s for s in out.values() if not s.published]
 
 
 def summary_line(p: Pass) -> str:
@@ -108,7 +124,7 @@ def summary_line(p: Pass) -> str:
     jobs_text = ""
     if p.jobs is not None:
         gates = " ".join(f"{gate}={n}" for gate, n in p.jobs.dropped_by_gate().items()) or "none"
-        jobs_text = f"; jobs: {len(p.jobs.kept)} fit your profile, dropped {gates}"
+        jobs_text = f"; jobs: {len(p.jobs.kept)} fit your profile ({len(p.new_jobs)} new), dropped {gates}"
     return (
         f"fetched {len(collected.signals)} signals from {ok} sources "
         f"({len(collected.failed)} failed, {len(collected.skipped)} skipped); "

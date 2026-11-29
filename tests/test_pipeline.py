@@ -109,5 +109,5 @@ def test_profile_filters_job_titles_and_launches_stay_held():
     assert result.jobs.dropped_by_gate() == {"no_role": 1, "other_role": 1, "seniority": 1}
     assert {s.kind for s in result.held} == {"launch"}  # jobs no longer held
     line = summary_line(result)
-    assert "; jobs: 1 fit your profile, dropped no_role=1 other_role=1 seniority=1" in line
+    assert "; jobs: 1 fit your profile (1 new), dropped no_role=1 other_role=1 seniority=1" in line
     assert line.endswith("; held (not sent yet): launch=3")

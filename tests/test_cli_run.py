@@ -96,7 +96,7 @@ def test_dry_run_with_profile_shows_job_decisions(monkeypatch, tmp_path, capsys)
     monkeypatch.setattr(cli, "Http", lambda **kw: real_http(client=client, user_agent="t", sleep=lambda s: None, **kw))
     assert cli.main(["dry-run", "--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]) == 0
     out = capsys.readouterr().out
-    assert "jobs: 1 fit your profile, dropped seniority=1" in out
+    assert "jobs: 1 fit your profile (1 new), dropped seniority=1" in out
     assert "[dry-run] job fits [jobs] Junior DevOps Engineer · kept: devops role ('devops')" in out
     assert "[dry-run] job dropped [jobs] Senior SRE · dropped: too senior" in out
     assert FakeTelegram.sent == []
@@ -129,3 +129,26 @@ def test_run_saves_first_seen_for_jobs_dry_run_does_not(monkeypatch, tmp_path):
     assert "Junior DevOps Engineer" in saved and "Senior SRE" not in saved
     excluded = (tmp_path / "state" / "excluded.jsonl").read_text()
     assert "Senior SRE" in excluded and '"gate": "seniority"' in excluded and "Junior" not in excluded
+
+
+def test_run_sends_fitting_jobs_once(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    (tmp_path / "sources.yaml").write_text(
+        "sources:\n  - name: jobs\n    adapter: rss\n    url: https://j.example/jobs\n    kind: job\n"
+    )
+    (tmp_path / "profile.yaml").write_text(
+        "roles: [devops, sre]\nexperience_years: 1\nbased_in: india\nlocations: [remote]\nvisa: false\n"
+    )
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=JOBS.encode())))
+    real_http = Http
+    monkeypatch.setattr(cli, "Http", lambda **kw: real_http(client=client, user_agent="t", sleep=lambda s: None, **kw))
+    args = ["run", "--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]
+
+    assert cli.main(args) == 0
+    [(text, mode)] = FakeTelegram.sent
+    assert "<b>New jobs that fit you: 1</b>" in text and "Junior DevOps Engineer" in text and "Senior SRE" not in text
+    assert '"sent":' in (tmp_path / "state" / "seen_jobs.jsonl").read_text()
+
+    assert cli.main(args) == 0  # same jobs again: already sent, nothing new
+    assert len(FakeTelegram.sent) == 1
+    assert "jobs: 1 fit your profile (0 new)" in capsys.readouterr().out

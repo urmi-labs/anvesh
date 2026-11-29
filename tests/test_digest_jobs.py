@@ -1,0 +1,99 @@
+"""Session 19a: jobs that fit the profile, in the Telegram digest."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from anvesh.config import DigestSettings
+from anvesh.dedupe import Story
+from anvesh.digest import age_text, build_messages, deliver, job_line, visible_length
+from anvesh.pipeline import unsent_jobs
+from anvesh.signals import Signal
+from anvesh.state import State, to_iso
+from anvesh.telegram import TelegramError
+from anvesh.titles import Decision, JobsResult
+
+NOW = datetime(2026, 11, 29, 9, 0, tzinfo=UTC)
+COUNTS = {"new": 1, "stories": 1, "fetched": 10, "sources": 2}
+
+
+def job(title, hours_ago=None, company="Knack", source="wwr_devops", link=None):
+    published = to_iso(NOW - timedelta(hours=hours_ago)) if hours_ago is not None else None
+    return Signal(source, title, link or f"https://j.example/{title.replace(' ', '-')}", "WWR", published,
+                  "REMOTE", kind="job", company=company)
+
+
+def story(title):
+    return Story(Signal("inc42", title, f"https://inc42.com/{title}", "Inc42", None, "IN"), ["inc42"])
+
+
+@pytest.mark.parametrize("hours, text", [(None, ""), (0.5, "just now"), (5, "5h ago"), (47, "47h ago"), (50, "2d ago")])
+def test_age_text(hours, text):
+    published = to_iso(NOW - timedelta(hours=hours)) if hours is not None else None
+    assert age_text(published, NOW) == text
+
+
+def test_job_line():
+    line = job_line(job("Cloud & <Infra> Engineer", 5), DigestSettings(), NOW)
+    assert line == ('• <a href="https://j.example/Cloud-&amp;-&lt;Infra&gt;-Engineer">Cloud &amp; &lt;Infra&gt; Engineer</a>'
+                    " · Knack · 5h ago · wwr_devops")
+    bare = job_line(job("SRE", None, company=""), DigestSettings(show_sources=False, show_job_age=False), NOW)
+    assert bare == '• <a href="https://j.example/SRE">SRE</a>'
+
+
+def test_jobs_follow_stories_under_their_heading():
+    [message], _ = build_messages([story("Acme raises $5M")], COUNTS, DigestSettings(),
+                                  jobs=[job("DevOps Engineer", 2), job("SRE", 3)], now=NOW)
+    text = message.text
+    assert text.index("Acme raises") < text.index("<b>New jobs that fit you: 2</b>") < text.index("DevOps Engineer")
+    assert [j.title for j in message.jobs] == ["DevOps Engineer", "SRE"] and len(message.stories) == 1
+
+
+def test_jobs_only_message_starts_with_jobs_heading():
+    [message], _ = build_messages([], COUNTS, DigestSettings(), jobs=[job("DevOps Engineer", 2)], now=NOW)
+    assert message.text.startswith("<b>New jobs that fit you: 1</b>\n• ")
+    assert "newly funded" not in message.text
+
+
+def test_nothing_new_nothing_sent():
+    assert build_messages([], COUNTS, DigestSettings(), jobs=[], now=NOW) == ([], 0)
+
+
+def test_jobs_split_across_messages_repeat_heading():
+    jobs = [job(f"DevOps Engineer {i:03d} " + "x" * 60, 1) for i in range(60)]
+    messages, _ = build_messages([], COUNTS, DigestSettings(), limit=1000, jobs=jobs, now=NOW)
+    assert len(messages) > 1
+    assert all(visible_length(m.text) <= 1000 for m in messages)
+    assert all(m.text.startswith("<b>New jobs that fit you: 60</b>") for m in messages)
+    assert sum(len(m.jobs) for m in messages) == 60
+
+
+def test_jobs_header_placeholder_checked():
+    with pytest.raises(ValueError, match="jobs_header"):
+        DigestSettings(jobs_header="{count} jobs")
+
+
+def test_deliver_remembers_jobs_only_after_their_message_went_out():
+    messages, _ = build_messages([], COUNTS, DigestSettings(), limit=200,
+                                 jobs=[job(f"Engineer {i} " + "y" * 50, 1) for i in range(6)], now=NOW)
+    assert len(messages) >= 2
+    sent, remembered = [], []
+
+    def send(text):
+        if len(sent) == 1:
+            raise TelegramError("network down")
+        sent.append(text)
+
+    delivered, error = deliver(messages, send, remember=lambda s: None, remember_job=remembered.append)
+    assert isinstance(error, TelegramError)
+    assert remembered == messages[0].jobs  # the failed message's jobs come again next run
+
+
+def test_unsent_jobs_skips_sent_and_duplicate_links_newest_first(tmp_path):
+    table = State(tmp_path).table("seen_jobs")
+    a, b, c = job("A", 10), job("B", 2), job("C", None)
+    twin = job("A again", 10, source="arbeitnow_uk", link=a.link)
+    old = job("Old", 1)
+    table.upsert("https://j.example/Old", {"sent": to_iso(NOW)}, now=NOW)
+    kept = [(s, Decision(True, "role")) for s in (a, b, c, twin, old)]
+    assert [s.title for s in unsent_jobs(JobsResult(kept=kept, dropped=[]), table)] == ["B", "A", "C"]

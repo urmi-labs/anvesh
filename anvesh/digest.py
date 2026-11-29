@@ -1,4 +1,6 @@
-"""Turn the run's new stories into Telegram messages (HTML mode).
+"""Turn the run's new stories and jobs into Telegram messages (HTML mode).
+
+Funding stories come first (grouped by region), then a "New jobs that fit you: N" section.
 
 Each story is one line: the headline is the link, so long news.google.com URLs never show as text.
 Messages are packed to at most Telegram's 4096 characters as Telegram counts them (visible text only;
@@ -10,11 +12,14 @@ import html
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import httpx
 
 from anvesh.config import DigestSettings
 from anvesh.dedupe import Story
+from anvesh.signals import Signal
+from anvesh.state import from_iso
 from anvesh.telegram import MAX_LEN, TelegramError
 
 
@@ -32,6 +37,7 @@ def visible_length(text: str) -> int:
 class Message:
     text: str
     stories: list[Story] = field(default_factory=list)
+    jobs: list[Signal] = field(default_factory=list)
 
 
 def story_line(story: Story, settings: DigestSettings) -> str:
@@ -44,17 +50,59 @@ def story_line(story: Story, settings: DigestSettings) -> str:
     return line
 
 
+def age_text(published: str | None, now: datetime) -> str:
+    """'5h ago', '2d ago', 'just now'; '' when the job has no posted date."""
+    if published is None:
+        return ""
+    hours = int((now - from_iso(published)).total_seconds() // 3600)
+    if hours < 1:
+        return "just now"
+    return f"{hours}h ago" if hours < 48 else f"{hours // 24}d ago"
+
+
+def job_line(job: Signal, settings: DigestSettings, now: datetime) -> str:
+    """'• <a href="link">DevOps Engineer</a> · Knack · 5h ago · wwr_devops'"""
+    link = html.escape(job.link, quote=True)
+    parts = [f'• <a href="{link}">{html.escape(job.title, quote=False)}</a>']
+    if job.company:
+        parts.append(html.escape(job.company, quote=False))
+    age = age_text(job.published, now) if settings.show_job_age else ""
+    if age:
+        parts.append(age)
+    if settings.show_sources:
+        parts.append(html.escape(job.source, quote=False))
+    return " · ".join(parts)
+
+
+def _add(messages: list[Message], block: str, restart: str, limit: int) -> Message:
+    """Append block to the last message, or start a new one with `restart` if it would not fit."""
+    current = messages[-1] if messages else None
+    if current is None or visible_length(current.text) + 1 + visible_length(block) > limit:
+        current = Message(restart)
+        messages.append(current)
+    else:
+        current.text += "\n" + block
+    return current
+
+
 def _region_rank(region: str, order: list[str]) -> tuple[int, str]:
     return (order.index(region), "") if region in order else (len(order), region)
 
 
 def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
-                   limit: int = MAX_LEN) -> tuple[list[Message], int]:
-    """Messages to send, and how many stories were held back by max_stories."""
+                   limit: int = MAX_LEN, jobs: list[Signal] | None = None,
+                   now: datetime | None = None) -> tuple[list[Message], int]:
+    """Messages to send, and how many stories were held back by max_stories.
+
+    jobs: new jobs that fit the profile, sent after the stories under settings.jobs_header.
+    """
+    jobs = list(jobs or [])
     shown = stories[: settings.max_stories] if settings.max_stories else list(stories)
     held_back = len(stories) - len(shown)
-    if not shown and not settings.send_when_empty:
+    if not shown and not jobs and not settings.send_when_empty:
         return [], held_back
+    if not shown and jobs:
+        return _jobs_section([], jobs, settings, limit, now), held_back
 
     header = "<b>" + html.escape(settings.header.format(**counts), quote=False) + "</b>"
     if held_back:
@@ -79,16 +127,36 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
         else:
             current.text += "\n" + block
         current.stories.append(story)
-    return messages, held_back
+    return _jobs_section(messages, jobs, settings, limit, now), held_back
+
+
+def _jobs_section(messages: list[Message], jobs: list[Signal], settings: DigestSettings,
+                  limit: int, now: datetime | None) -> list[Message]:
+    """Add the jobs after any stories. The heading is repeated if the jobs continue in a new message."""
+    if not jobs:
+        return messages
+    now = now or datetime.now().astimezone()
+    heading = "<b>" + html.escape(settings.jobs_header.format(jobs=len(jobs)), quote=False) + "</b>"
+    first = True
+    for job in jobs:
+        line = job_line(job, settings, now)
+        block = (f"\n{heading}\n{line}" if messages else f"{heading}\n{line}") if first else line
+        current = _add(messages, block, f"{heading}\n{line}", limit)
+        current.jobs.append(job)
+        first = False
+    return messages
 
 
 def deliver(
-    messages: list[Message], send: Callable[[str], None], remember: Callable[[Story], None]
+    messages: list[Message],
+    send: Callable[[str], None],
+    remember: Callable[[Story], None],
+    remember_job: Callable[[Signal], None] | None = None,
 ) -> tuple[int, Exception | None]:
-    """Send messages in order. After each one goes out, remember its stories.
+    """Send messages in order. After each one goes out, remember its stories and jobs.
 
-    Stops at the first failure and returns (stories delivered, the error). Stories of the failed
-    and later messages are not remembered, so the next run sends them again: none lost, none twice.
+    Stops at the first failure and returns (stories delivered, the error). Stories and jobs of the
+    failed and later messages are not remembered, so the next run sends them again: none lost, none twice.
     """
     delivered = 0
     for message in messages:
@@ -98,5 +166,8 @@ def deliver(
             return delivered, exc
         for story in message.stories:
             remember(story)
+        if remember_job is not None:
+            for job in message.jobs:
+                remember_job(job)
         delivered += len(message.stories)
     return delivered, None

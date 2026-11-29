@@ -198,8 +198,16 @@ changes, pruned after settings state.excluded_days (default 7). dry-run saves ne
 741 jobs -> 4 fit (years_asked 4, too_old 4: all correct). Not handled: German "Jahre Berufserfahrung";
 sources without descriptions (hn_jobs) are judged on title only. 275 tests.
 
+Session 19a (2026-11-29): jobs reach Telegram. digest.job_line '• <a>Title</a> · Company · 5h ago ·
+source'; jobs section after the stories under settings digest.jobs_header ("New jobs that fit you: {jobs}");
+jobs-only runs start with that heading; heading repeated when jobs continue in a new message; show_job_age.
+pipeline.unsent_jobs: kept jobs without `sent` in seen_jobs, one per normalised link, newest posted first,
+undated after. deliver(remember_job=...) sets seen_jobs.sent only after its message went out. runs.jobs_sent.
+Note: a source answering 304 (ETag unchanged) gives no signals, so manual runs close together fetch fewer
+sources; its jobs were judged in the earlier run. 289 tests.
+
 ## Next
-Session 19: jobs into the digest (own section), first-run-of-a-source stays silent, repost check. Then
+Session 19b: first-run-of-a-source stays silent, repost check. 19c: Then
 raise the cron-job.org schedule to every 2h, 07:47-23:47 IST ("47 7-23/2 * * *") and enforce each source's
 min_interval_minutes (jobicy 60) using the runs/state table.
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
