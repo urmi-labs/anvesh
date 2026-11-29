@@ -7,7 +7,7 @@ import pytest
 from anvesh.profile import Profile
 from anvesh.signals import Signal
 from anvesh.state import State, to_iso
-from anvesh.titles import Freshness, TitleFilter, filter_jobs
+from anvesh.titles import Freshness, TitleFilter, filter_jobs, record_excluded
 from anvesh.years import years_asked
 
 
@@ -147,3 +147,35 @@ def test_only_jobs_that_pass_title_and_years_are_recorded(tmp_path):
     assert [s.title for s, _ in result.kept] == ["DevOps Engineer"]
     assert result.dropped_by_gate() == {"seniority": 1, "too_old": 1, "years_asked": 1}
     assert len(table) == 2  # the kept one and the too-old one; the title/years drops are not recorded
+
+
+# --- excluded table -----------------------------------------------------------------------
+
+
+def test_excluded_records_every_drop_with_reason(tmp_path):
+    table = State(tmp_path).table("excluded")
+    result = filter_jobs([job("DevOps Engineer"), job("Senior SRE"), job("Data Engineer")], make(experience=1))
+    assert record_excluded(table, result, NOW) == 2
+    record = table.get("https://j.example/Senior SRE")
+    assert (record["gate"], record["word"], record["source"]) == ("seniority", "senior", "jobs")
+    assert record["reason"] == "dropped: too senior ('senior' usually means 3+ years)"
+    assert table.get("https://j.example/DevOps Engineer") is None  # kept jobs are not excluded
+
+
+def test_excluded_is_insert_only_until_reason_changes(tmp_path):
+    table = State(tmp_path).table("excluded")
+    first = filter_jobs([job("Senior SRE")], make(experience=1))
+    record_excluded(table, first, NOW)
+    record_excluded(table, first, NOW + timedelta(hours=5))  # same reason: untouched
+    assert table.get("https://j.example/Senior SRE")["last_seen"] == to_iso(NOW)
+
+    other = filter_jobs([job("Senior SRE")], make(experience=1, exclude=["sre"]))  # profile changed
+    assert record_excluded(table, other, NOW + timedelta(hours=6)) == 0  # updated, not new
+    assert table.get("https://j.example/Senior SRE")["gate"] == "exclude"
+
+
+def test_excluded_pruned_after_excluded_days(tmp_path):
+    table = State(tmp_path).table("excluded")
+    record_excluded(table, filter_jobs([job("Senior SRE")], make(experience=1)), NOW)
+    assert table.prune(7, now=NOW + timedelta(days=6)) == 0
+    assert table.prune(7, now=NOW + timedelta(days=8)) == 1

@@ -186,19 +186,19 @@ Fixes after it: Source.company_prefix (rss: "Company: Title" split into company 
 else company words like "Keeper Security" were judged as the role); devops family no longer has "systems
 administrator" (kept "Salesforce Business Systems Administrator"). 241 tests.
 
+Session 18b (2026-11-29): hard rules for jobs, run after the title filter, in order years -> freshness.
+anvesh/years.py years_asked(*texts) -> YearsAsked(years, phrase): "3+", "3-5", "3 to 5", "at least/minimum
+(of)/min./over/more than N", word numbers, decimals rounded down; counts only with experience/exp within 6 words;
+>20 ignored; smallest ask wins. TitleFilter.check_years drops (gate years_asked) if ask > experience_years +
+advanced.years_slack (default 1); keep words cannot rescue. Freshness (filters.yaml jobs.hours, default 24, separate
+from the funding window, + source lag_hours): posted date decides (too_old); no date -> first_seen from state
+table seen_jobs (stale). Only jobs passing title + years go into seen_jobs. record_excluded: state table
+`excluded` = every dropped job (title, company, source, link, gate, word, reason), insert-only unless the reason
+changes, pruned after settings state.excluded_days (default 7). dry-run saves neither table. Live 2026-11-29:
+741 jobs -> 4 fit (years_asked 4, too_old 4: all correct). Not handled: German "Jahre Berufserfahrung";
+sources without descriptions (hn_jobs) are judged on title only. 275 tests.
+
 ## Next
-Session 18b (in progress): step 1 done — anvesh/years.py years_asked(*texts) -> YearsAsked(years, phrase):
-"3+", "3-5", "3 to 5", "at least/minimum (of)/min./over/more than N", word numbers, decimals rounded down,
-only when experience/exp is within 6 words, >20 ignored, smallest ask wins. TitleFilter.check_years: drop
-(gate years_asked) if asked > experience_years + advanced.years_slack (default 1); runs after the title passed;
-keep words do not rescue it. tests/test_hard_rules.py. Step 2 done — filters.yaml jobs.hours (default 24,
-separate from the funding window) + source lag_hours; titles.Freshness.check: posted date decides (gate too_old),
-else first_seen from state table seen_jobs (gate stale). Only jobs that passed title + years are recorded
-(title, source, first_seen, last_seen; key = normalise_link). dry-run never saves it. Order: title -> years ->
-freshness. Remaining: excluded table. Original plan: hard rules: years parsed from title+summary ("3+ years", "3-5 yrs", "at least three years";
-number within 6 words of experience/exp), 24h date rule (posted, else first seen; no date and not first seen
-in window = drop), tests/test_hard_rules.py with the design doc's recorded cases, every drop recorded with
-gate + matched word (excluded table).
 Session 19: jobs into the digest (own section), first-run-of-a-source stays silent, repost check. Then
 raise the cron-job.org schedule to every 2h, 07:47-23:47 IST ("47 7-23/2 * * *") and enforce each source's
 min_interval_minutes (jobicy 60) using the runs/state table.

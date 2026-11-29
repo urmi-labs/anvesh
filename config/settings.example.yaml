@@ -13,6 +13,7 @@ http:
 
 state:
   retention_days: 120              # forget records not seen for this many days
+  excluded_days: 7                 # keep the list of dropped jobs (excluded.jsonl) this many days
 
 google_news:
   language: en                     # interface language for google_news sources (en, de, hi, ...)

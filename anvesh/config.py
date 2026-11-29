@@ -133,6 +133,7 @@ class StateSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     retention_days: int = Field(120, ge=1)  # records not seen for this long are deleted
+    excluded_days: int = Field(7, ge=1)  # dropped jobs (excluded table) are kept this long, for audits
 
 
 class GoogleNewsSettings(BaseModel):

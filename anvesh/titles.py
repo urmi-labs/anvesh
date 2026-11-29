@@ -177,3 +177,22 @@ def filter_jobs(
             decision = freshness.check(signal) or decision
         (result.kept if decision.kept else result.dropped).append((signal, decision))
     return result
+
+
+def record_excluded(table, jobs: JobsResult, now: datetime) -> int:
+    """Save every dropped job with its reason in the `excluded` state table. Returns how many were new.
+
+    Insert-only: a job already recorded with the same reason is left alone, so each run adds lines
+    instead of rewriting hundreds (small state commits). It is pruned excluded_days after first seen.
+    """
+    added = 0
+    for signal, decision in jobs.dropped:
+        key = normalise_link(signal.link)
+        old = table.get(key)
+        if old is not None and old.get("gate") == decision.gate and old.get("word") == decision.word:
+            continue
+        added += table.upsert(key, {
+            "title": signal.title, "company": signal.company, "source": signal.source, "link": signal.link,
+            "gate": decision.gate, "word": decision.word, "reason": decision.reason,
+        }, now=now)
+    return added

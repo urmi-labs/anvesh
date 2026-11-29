@@ -13,7 +13,7 @@ from anvesh.dedupe import SeenStories
 from anvesh.digest import build_messages, deliver, visible_length
 from anvesh.profile import load_profile
 from anvesh.roles import families_in
-from anvesh.titles import TitleFilter
+from anvesh.titles import TitleFilter, record_excluded
 from anvesh.pipeline import all_sources_failed, run_pass, summary_line
 from anvesh.state import State, to_iso, utc_now
 from anvesh.telegram import Telegram, TelegramError
@@ -73,6 +73,9 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     result = run_pass(
         sources, filters, http, now, seen, settings.google_news.language, profile, state.table("seen_jobs")
     )
+    excluded = state.table("excluded")
+    if result.jobs is not None:
+        record_excluded(excluded, result.jobs, now)  # dry-run: in memory only, never saved
     runs.upsert(
         to_iso(now),
         {
@@ -134,6 +137,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         remember=lambda story: seen.remember(story, now=now),
     )
     runs.upsert(to_iso(now), {"delivered": delivered, "held_back": held_back}, now=now)
+    excluded.prune(settings.state.excluded_days, now=now)
     state.save(settings.state.retention_days)
     if error is not None:
         print(f"error: {error}", file=sys.stderr)

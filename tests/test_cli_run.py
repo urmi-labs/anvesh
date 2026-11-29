@@ -127,3 +127,5 @@ def test_run_saves_first_seen_for_jobs_dry_run_does_not(monkeypatch, tmp_path):
     assert cli.main(["run", *args]) == 0
     saved = (tmp_path / "state" / "seen_jobs.jsonl").read_text()
     assert "Junior DevOps Engineer" in saved and "Senior SRE" not in saved
+    excluded = (tmp_path / "state" / "excluded.jsonl").read_text()
+    assert "Senior SRE" in excluded and '"gate": "seniority"' in excluded and "Junior" not in excluded
