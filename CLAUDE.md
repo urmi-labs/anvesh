@@ -238,8 +238,14 @@ except us/uk/gb), REGIONS (europe, eu, north america, latam, emea, middle east, 
 member countries), ANYWHERE words, parse_places(text) -> Places(places, anywhere, unknown; unclear if neither),
 covers(places, country), known_place(name), SOURCE_REGIONS (source region code -> place, fallback when a job's
 location is unclear). Built from the real texts of jobicy/remoteok/WWR on 2026-11-29 (52 distinct; mostly
-US/Europe-only on jobicy + remoteok, 113 "Anywhere in the World" on WWR). Remaining: the rule (remote restricted elsewhere -> drop; anywhere/own region ->
-keep; unclear -> keep, shown as written; onsite abroad only with visa: true AND the job mentions sponsorship),
+US/Europe-only on jobicy + remoteok, 113 "Anywhere in the World" on WWR). Step 3 done — TitleFilter.check_location (gate location, Decision.note = plain reason), after years, before
+freshness: unclear location -> source region code (SOURCE_REGIONS, e.g. arbeitnow EU) -> still unclear = keep;
+anywhere = keep; remote (Signal.remote, else source region REMOTE, else "remote" in text) -> keep if it covers
+based_in or a listed country/region, else drop "remote, limited to X"; onsite -> keep if a listed country, else
+keep only if visa: true AND mentions_sponsorship(title, summary) (negations win: "cannot offer visa sponsorship",
+"must have the right to work"), else drop. AGREED 2026-11-29: visa: true = open to relocating to ANY country that
+sponsors; locations stays [india, remote]. work_mode remote/onsite applied here. Profile based_in must be a
+catalogue country and locations catalogue places or "remote" (did you mean; "cities are not used"). Remaining:
 live dry-run, re-enable arbeitnow. Then FS3 (careers pages of funded startups).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then salary + location sessions.
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,

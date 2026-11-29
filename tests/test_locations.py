@@ -6,11 +6,13 @@ import pytest
 
 from anvesh.adapters.json_api import parse_records
 from anvesh.adapters.rss import parse_feed
-from anvesh.config import DigestSettings, Source
+from anvesh.config import ConfigError, DigestSettings, Source
 from anvesh.digest import job_line
-from anvesh.locations import COUNTRIES, REGIONS, covers, known_place, parse_places
+from anvesh.locations import COUNTRIES, REGIONS, covers, known_place, mentions_sponsorship, parse_places
+from anvesh.profile import Profile, load_profile
 from anvesh.signals import Signal
 from anvesh.state import to_iso
+from anvesh.titles import TitleFilter, filter_jobs
 
 NOW = datetime(2026, 11, 29, 14, 0, tzinfo=UTC)
 
@@ -99,3 +101,97 @@ def test_no_short_alias_clash():
     # "in", "de", "ca" as aliases would turn normal words into countries
     for word in ("in", "de", "ca", "na", "sea"):
         assert known_place(word) is None
+
+
+# --- step 3: the rule --------------------------------------------------------------------------
+
+
+
+def me(**changes) -> TitleFilter:
+    data = {"roles": ["devops", "sre"], "experience_years": 1, "based_in": "india",
+            "locations": ["india", "remote"], "visa": True}
+    data.update(changes)
+    return TitleFilter(Profile.model_validate(data))
+
+
+def jobat(location="", region="REMOTE", remote=None, summary=""):
+    return Signal("board", "Site Reliability Engineer", f"https://j/{location}{region}{remote}{summary[:9]}", "B",
+                  None, region, summary=summary, kind="job", location=location, remote=remote)
+
+
+@pytest.mark.parametrize(
+    "job, kept, note",
+    [
+        (jobat("Europe"), False, "remote, limited to Europe"),  # the Nebius job of 2026-11-29
+        (jobat("US Only"), False, "remote, limited to US Only"),
+        (jobat("Anywhere in the World"), True, ""),
+        (jobat("APAC"), True, ""),
+        (jobat("Asia"), True, ""),
+        (jobat("Remote - India"), True, ""),
+        (jobat("Toronto"), True, ""),  # unclear city on a remote board: kept, shown as written
+        (jobat("", region="GLOBAL"), True, ""),  # hn_jobs: no location at all
+        (jobat("Karlsruhe", region="EU", remote=False), False, "onsite in Karlsruhe, no visa sponsorship mentioned"),
+        (jobat("Karlsruhe", region="EU", remote=False, summary="We offer visa sponsorship."), True, ""),
+        (jobat("Berlin", region="EU", remote=False, summary="We cannot offer visa sponsorship."), False,
+         "onsite in Berlin, no visa sponsorship mentioned"),
+        (jobat("Berlin", region="EU", remote=True), False, "remote, limited to Berlin"),
+        (jobat("Bengaluru, India", region="GLOBAL", remote=False), True, ""),  # onsite at home, india listed
+    ],
+)
+def test_location_rule_for_india_with_visa(job, kept, note):
+    decision = me().check_location(job)
+    assert (decision is None) is kept
+    if decision is not None:
+        assert decision.note == note and decision.reason == f"dropped: {note}"
+
+
+def test_without_visa_abroad_onsite_is_dropped_even_with_sponsorship():
+    job = jobat("Berlin", region="EU", remote=False, summary="Relocation package provided")
+    assert me(visa=False).check_location(job).note == "onsite in Berlin, not in your locations"
+
+
+def test_listed_region_counts():
+    europe_ok = me(based_in="germany", locations=["europe"])
+    assert europe_ok.check_location(jobat("Netherlands, Portugal")) is None
+    assert europe_ok.check_location(jobat("Berlin", region="EU", remote=False)) is None
+
+
+def test_work_mode():
+    assert me(work_mode="remote").check_location(jobat("India", region="GLOBAL", remote=False)).note == (
+        "onsite in India, you want remote only")
+    assert me(work_mode="onsite").check_location(jobat("Anywhere")) is None  # anywhere is not judged
+    assert me(work_mode="onsite").check_location(jobat("India")).note == "remote, you want onsite only"
+
+
+def test_filter_jobs_applies_location_after_years():
+    result = filter_jobs([jobat("Europe"), jobat("Anywhere in the World")], me())
+    assert len(result.kept) == 1 and result.dropped_by_gate() == {"location": 1}
+
+
+@pytest.mark.parametrize(
+    "text, yes",
+    [("We offer visa sponsorship and relocation support.", True), ("Relocation package provided", True),
+     ("We sponsor your work visa", True), ("EU Blue Card support available", True),
+     ("Visa-Sponsoring möglich", True), ("We will help with your relocation to Berlin", True),
+     ("Unfortunately we cannot offer visa sponsorship.", False), ("No visa sponsorship", False),
+     ("We do not sponsor visas or provide relocation", False), ("You must have the right to work in Germany.", False),
+     ("This role is not eligible for sponsorship", False), ("Sponsorship of conferences and courses", False),
+     ("Great team, remote-friendly", False)],
+)
+def test_mentions_sponsorship(text, yes):
+    assert mentions_sponsorship(text) is yes
+
+
+PROFILE = "roles: [devops]\nexperience_years: 1\nbased_in: {b}\nlocations: {l}\nvisa: true\n"
+
+
+def test_profile_places_checked(tmp_path):
+    (tmp_path / "profile.yaml").write_text(PROFILE.format(b="India", l="[India, Remote, UK, europe]"))
+    p = load_profile(tmp_path)
+    assert p.based_in == "india" and p.locations == ["india", "remote", "united kingdom", "europe"]
+    for b, l, msg in [("indai", "[remote]", "did you mean india"), ("europe", "[remote]", "'europe' is not a country"),
+                      ("india", "[pune]", "'pune' is not a country, region or 'remote'"),
+                      ("india", "[remot]", "did you mean remote")]:
+        (tmp_path / "profile.yaml").write_text(PROFILE.format(b=b, l=l))
+        with pytest.raises(ConfigError, match=msg):
+            load_profile(tmp_path)

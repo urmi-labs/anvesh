@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from anvesh.config import ConfigError, _format_errors, _read_yaml
+from anvesh.locations import check_place_names
 from anvesh.roles import check_role_names
 
 
@@ -85,7 +86,12 @@ class Profile(BaseModel):
     @field_validator("based_in")
     @classmethod
     def clean_country(cls, value: str) -> str:
-        return " ".join(value.split()).lower()
+        return check_place_names([" ".join(value.split()).lower()], countries_only=True)[0]
+
+    @field_validator("locations")
+    @classmethod
+    def known_locations(cls, values: list[str]) -> list[str]:
+        return check_place_names(values, allow=("remote",))  # runs after clean_lists
 
     @field_validator("min_salary")
     @classmethod

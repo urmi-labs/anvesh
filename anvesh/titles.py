@@ -9,7 +9,10 @@ Checks, in order (first one that decides wins):
                                    no family at all -> advanced.unmatched (drop by default)
 Then, for jobs whose title passed (filter_jobs):
 5. years asked in title or description > experience_years + advanced.years_slack -> drop
-6. freshness: posted more than jobs.hours ago (+ source lag_hours) -> drop; no posted date ->
+6. location: anywhere / region covering your country / your listed countries -> keep; remote limited to
+   other regions -> drop; onsite abroad -> keep only if visa: true and the ad offers sponsorship or
+   relocation; unclear location -> keep (falls back to the source's region code first)
+7. freshness: posted more than jobs.hours ago (+ source lag_hours) -> drop; no posted date ->
    counted from first seen (seen_jobs table), so it is alerted once and dropped when stale
 """
 
@@ -21,6 +24,7 @@ from typing import TYPE_CHECKING
 from anvesh.profile import Profile
 from anvesh.roles import families_in, word_pattern
 from anvesh.dedupe import normalise_link
+from anvesh.locations import SOURCE_REGIONS, Places, countries_of, covers, mentions_sponsorship, parse_places
 from anvesh.state import from_iso
 from anvesh.years import years_asked
 
@@ -42,11 +46,12 @@ SENIORITY: list[tuple[int, list[str]]] = [
 @dataclass(frozen=True)
 class Decision:
     kept: bool
-    gate: str  # exclude | seniority | keep | role | other_role | no_role | years_asked | too_old | stale
+    gate: str  # exclude | seniority | keep | role | other_role | no_role | years_asked | location | too_old | stale
     word: str = ""  # the title word that decided it
     family: str = ""  # role family involved, if any
     min_years: int = 0  # seniority / years_asked: years the job implies
     age_hours: int = 0  # too_old / stale: how old the job is
+    note: str = ""  # location: the plain-words reason
 
     @property
     def reason(self) -> str:
@@ -54,6 +59,8 @@ class Decision:
             return f"dropped: your exclude word '{self.word}'"
         if self.gate == "seniority":
             return f"dropped: too senior ('{self.word}' usually means {self.min_years}+ years)"
+        if self.gate == "location":
+            return f"dropped: {self.note}"
         if self.gate == "too_old":
             return f"dropped: posted {self.age_hours}h ago, older than {self.word}"
         if self.gate == "stale":
@@ -85,6 +92,10 @@ class TitleFilter:
         ]
         self.exclude = [(w, re.compile(word_pattern(w), re.IGNORECASE)) for w in profile.advanced.exclude]
         self.keep = [(w, re.compile(word_pattern(w), re.IGNORECASE)) for w in profile.advanced.keep]
+        self.countries: set[str] = set()  # every country the user will work in (regions expanded)
+        for place in profile.locations:
+            if place != "remote":
+                self.countries |= countries_of(place)
 
     @staticmethod
     def _first(title: str, patterns: list) -> tuple | None:
@@ -100,6 +111,34 @@ class TitleFilter:
         if asked is not None and asked.years > limit:
             return Decision(False, "years_asked", word=asked.phrase, min_years=asked.years)
         return None
+
+    def check_location(self, signal: "Signal") -> Decision | None:
+        """A drop Decision if the job's location does not work for the user, else None."""
+        text = signal.location
+        places = parse_places(text)
+        if places.unclear and signal.region in SOURCE_REGIONS:
+            places = Places(frozenset({SOURCE_REGIONS[signal.region]}))
+            text = text or signal.region
+        if places.unclear or places.anywhere:
+            return None
+        remote = signal.remote
+        if remote is None:
+            remote = signal.region == "REMOTE" or "remote" in text.lower()
+        home = self.profile.based_in
+        if remote:
+            if self.profile.work_mode == "onsite":
+                return Decision(False, "location", word=text, note="remote, you want onsite only")
+            if covers(places, home) or any(covers(places, c) for c in self.countries):
+                return None
+            return Decision(False, "location", word=text, note=f"remote, limited to {text}")
+        if self.profile.work_mode == "remote":
+            return Decision(False, "location", word=text, note=f"onsite in {text}, you want remote only")
+        if any(covers(places, c) for c in self.countries):
+            return None
+        if self.profile.visa and mentions_sponsorship(signal.title, signal.summary):
+            return None
+        why = "no visa sponsorship mentioned" if self.profile.visa else "not in your locations"
+        return Decision(False, "location", word=text, note=f"onsite in {text}, {why}")
 
     def decide(self, title: str) -> Decision:
         if hit := self._first(title, self.exclude):
@@ -174,6 +213,8 @@ def filter_jobs(
         decision = title_filter.decide(signal.title)
         if decision.kept:
             decision = title_filter.check_years(signal.title, signal.summary) or decision
+        if decision.kept:
+            decision = title_filter.check_location(signal) or decision
         if decision.kept and freshness is not None:
             decision = freshness.check(signal) or decision
         (result.kept if decision.kept else result.dropped).append((signal, decision))

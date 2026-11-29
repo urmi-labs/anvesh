@@ -5,6 +5,7 @@ Location texts are what job sources write: "US Only", "Europe", "Netherlands, Po
 location counts as unclear. The catalogue is maintained here, by the project, like the role families.
 """
 
+import difflib
 import re
 from dataclasses import dataclass, field
 
@@ -196,6 +197,53 @@ def covers(places: Places, country: str) -> bool:
     return places.anywhere or any(country in countries_of(p) for p in places.places)
 
 
+def check_place_names(names: list[str], countries_only: bool = False, allow: tuple[str, ...] = ()) -> list[str]:
+    """Canonical names for what a user typed ("UK" -> "united kingdom"). Raises ValueError naming every
+    unknown one, with "did you mean ...?" where a close name exists."""
+    out, problems = [], []
+    for name in names:
+        key = " ".join(name.lower().split())
+        if key in allow:
+            out.append(key)
+            continue
+        place = _NAMES.get(key)
+        if place and (not countries_only or place in COUNTRIES):
+            out.append(place)
+            continue
+        choices = list(COUNTRIES) if countries_only else list(_NAMES) + list(allow)
+        guess = difflib.get_close_matches(key, choices, n=1, cutoff=0.75)
+        kind = "a country" if countries_only else "a country, region or 'remote'"
+        problems.append(f"'{name}' is not {kind}" + (f" (did you mean {guess[0]}?)" if guess else ""))
+    if problems:
+        raise ValueError("; ".join(problems) + ". Cities are not used: write the country")
+    return out
+
+
 def known_place(name: str) -> str | None:
     """Canonical name for a country or region the user typed ("UK" -> "united kingdom"), or None."""
     return _NAMES.get(" ".join(name.lower().split()))
+
+
+# --- visa sponsorship in a job ad ----------------------------------------------------------------
+
+_NO_SPONSOR = re.compile(
+    r"\b(no|not|without|unable to|cannot|can ?not|can't|won't|will not|do(?:es)? not|don't|doesn't)\b"
+    r"[\w\s,()-]{0,40}?\b(sponsor\w*|visa\w*|relocat\w*)\b"
+    r"|\bmust (already )?(have|hold) (the |a |full )?(right|authori[sz]ation|permit) to work\b"
+    r"|\bnot eligible for (visa )?sponsorship\b",
+    re.IGNORECASE,
+)
+_SPONSOR = re.compile(
+    r"\bvisa[- ]?sponsor\w*|\bsponsor\w*\s+(your\s+|a\s+|the\s+|work\s+)?(visa|work permit|blue card)\b"
+    r"|\bwe (will |can |do )?sponsor\b|\brelocation (support|package|assistance|bonus|help|allowance|provided)\b"
+    r"|\b(support|help|assist)\w* (with |you with )?(your )?relocation\b|\bblue card\b",
+    re.IGNORECASE,
+)
+
+
+def mentions_sponsorship(*texts: str) -> bool:
+    """True if the ad offers visa sponsorship or relocation help, and never says it does not."""
+    text = " ".join(t for t in texts if t)
+    if _NO_SPONSOR.search(text):
+        return False
+    return bool(_SPONSOR.search(text))
