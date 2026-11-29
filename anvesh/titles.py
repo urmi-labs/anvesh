@@ -9,14 +9,19 @@ Checks, in order (first one that decides wins):
                                    no family at all -> advanced.unmatched (drop by default)
 Then, for jobs whose title passed (filter_jobs):
 5. years asked in title or description > experience_years + advanced.years_slack -> drop
+6. freshness: posted more than jobs.hours ago (+ source lag_hours) -> drop; no posted date ->
+   counted from first seen (seen_jobs table), so it is alerted once and dropped when stale
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from anvesh.profile import Profile
 from anvesh.roles import families_in, word_pattern
+from anvesh.dedupe import normalise_link
+from anvesh.state import from_iso
 from anvesh.years import years_asked
 
 if TYPE_CHECKING:
@@ -37,10 +42,11 @@ SENIORITY: list[tuple[int, list[str]]] = [
 @dataclass(frozen=True)
 class Decision:
     kept: bool
-    gate: str  # exclude | seniority | keep | role | other_role | no_role | years_asked
+    gate: str  # exclude | seniority | keep | role | other_role | no_role | years_asked | too_old | stale
     word: str = ""  # the title word that decided it
     family: str = ""  # role family involved, if any
-    min_years: int = 0  # seniority: years the title implies
+    min_years: int = 0  # seniority / years_asked: years the job implies
+    age_hours: int = 0  # too_old / stale: how old the job is
 
     @property
     def reason(self) -> str:
@@ -48,6 +54,10 @@ class Decision:
             return f"dropped: your exclude word '{self.word}'"
         if self.gate == "seniority":
             return f"dropped: too senior ('{self.word}' usually means {self.min_years}+ years)"
+        if self.gate == "too_old":
+            return f"dropped: posted {self.age_hours}h ago, older than {self.word}"
+        if self.gate == "stale":
+            return f"dropped: no posted date, first seen {self.age_hours}h ago, older than {self.word}"
         if self.gate == "years_asked":
             return f"dropped: asks for {self.min_years}+ years of experience ('{self.word}')"
         if self.gate == "keep":
@@ -125,12 +135,45 @@ class JobsResult:
         return dict(sorted(counts.items()))
 
 
-def filter_jobs(signals: list["Signal"], title_filter: TitleFilter) -> JobsResult:
-    """Split job signals into kept and dropped, each with the Decision that says why."""
+@dataclass
+class Freshness:
+    """The 24-hour rule for jobs. `seen` is the seen_jobs state table (first_seen per job link)."""
+
+    now: datetime
+    hours: int = 24
+    lag_hours: dict[str, int] = field(default_factory=dict)  # source name -> extra hours
+    seen: object | None = None  # state Table; None = every undated job counts as first seen now
+
+    def check(self, signal: "Signal") -> Decision | None:
+        """A drop Decision if the job is too old, else None. Records first_seen for every job checked."""
+        limit = self.hours + self.lag_hours.get(signal.source, 0)
+        first_seen = self.now
+        if self.seen is not None:
+            key = normalise_link(signal.link)
+            self.seen.upsert(key, {"title": signal.title, "source": signal.source}, now=self.now)
+            first_seen = from_iso(self.seen.get(key)["first_seen"])
+        if signal.published is not None:
+            age = self.now - from_iso(signal.published)
+            gate = "too_old"
+        else:
+            age = self.now - first_seen
+            gate = "stale"
+        if age > timedelta(hours=limit):
+            return Decision(False, gate, word=f"{limit}h", age_hours=int(age.total_seconds() // 3600))
+        return None  # a date slightly in the future (clock skew) is kept
+
+
+def filter_jobs(
+    signals: list["Signal"], title_filter: TitleFilter, freshness: Freshness | None = None
+) -> JobsResult:
+    """Split job signals into kept and dropped, each with the Decision that says why.
+    Order: title, then years asked, then freshness (only jobs that passed the first two are recorded)."""
     result = JobsResult(kept=[], dropped=[])
     for signal in signals:
         decision = title_filter.decide(signal.title)
         if decision.kept:
             decision = title_filter.check_years(signal.title, signal.summary) or decision
+        if decision.kept and freshness is not None:
+            decision = freshness.check(signal) or decision
         (result.kept if decision.kept else result.dropped).append((signal, decision))
     return result

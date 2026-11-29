@@ -70,3 +70,9 @@ sector:
     - '\bpet (food|care|products?)\b|\bfood\b|\bsnacks?\b|\bbeverages?\b|\bdrinks?\b|\bprotein\b|\bcoffee\b|\btea\b|\bwine\b|\bbeer\b|\bspirits\b|\bliquor\b|\brestaurants?\b|\bcafes?\b|\bbakery\b|\bcloud kitchens?\b'
     - '\bapparel\b|\bfashion\b|\bclothing\b|\bfootwear\b|\bjewel(le)?ry\b|\bhandbags?\b|\bcosmetics?\b|\bskincare\b|\bbeauty\b|\bhaircare\b|\bpersonal care\b|\bperiod products?\b|\bmenstrual\b'
     - '\bfurniture\b|\bhome decor\b|\bd2c\b|\bdtc\b|\bconsumer brands?\b|\breal estate\b|\bhotels?\b|\bhospitality\b'
+
+jobs:
+  # Fresh jobs only. A job counts if it was posted in the last N hours (plus the source's lag_hours).
+  # A job with no posted date counts from when Anvesh first saw it, so it is alerted once and then
+  # dropped as stale instead of coming back every run.
+  hours: 24

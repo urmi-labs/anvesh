@@ -70,7 +70,9 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     http = Http(cache=state.table("http_cache"), settings=settings.http)
 
     seen = SeenStories(state.table("seen_stories"), filters.dedupe)
-    result = run_pass(sources, filters, http, now, seen, settings.google_news.language, profile)
+    result = run_pass(
+        sources, filters, http, now, seen, settings.google_news.language, profile, state.table("seen_jobs")
+    )
     runs.upsert(
         to_iso(now),
         {

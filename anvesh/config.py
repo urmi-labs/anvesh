@@ -225,6 +225,16 @@ class WindowSettings(BaseModel):
     undated: Literal["keep", "drop"] = "keep"  # keep = treat as published when first seen
 
 
+class JobsWindow(BaseModel):
+    """Jobs are fresh only: posted in the last `hours` (plus the source's lag_hours). A job with no
+    posted date counts from when Anvesh first saw it (seen_jobs), so an undated job is alerted once,
+    then dropped as stale."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hours: int = Field(24, ge=1)
+
+
 class FundingFilter(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -293,6 +303,7 @@ class FiltersConfig(BaseModel):
     funding: FundingFilter = Field(default_factory=FundingFilter)
     dedupe: DedupeSettings = Field(default_factory=DedupeSettings)
     sector: SectorFilter = Field(default_factory=SectorFilter)
+    jobs: JobsWindow = Field(default_factory=JobsWindow)
 
 
 def _read_yaml(path: Path) -> dict:

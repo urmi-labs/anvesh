@@ -108,3 +108,22 @@ def test_bad_profile_stops_run(monkeypatch, tmp_path, capsys):
     assert cli.main(["run", "--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]) == 2
     assert "did you mean devops?" in capsys.readouterr().err
     assert FakeTelegram.sent == []
+
+
+def test_run_saves_first_seen_for_jobs_dry_run_does_not(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    (tmp_path / "sources.yaml").write_text(
+        "sources:\n  - name: jobs\n    adapter: rss\n    url: https://j.example/jobs\n    kind: job\n"
+    )
+    (tmp_path / "profile.yaml").write_text(
+        "roles: [devops, sre]\nexperience_years: 1\nbased_in: india\nlocations: [remote]\nvisa: false\n"
+    )
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=JOBS.encode())))
+    real_http = Http
+    monkeypatch.setattr(cli, "Http", lambda **kw: real_http(client=client, user_agent="t", sleep=lambda s: None, **kw))
+    args = ["--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]
+    assert cli.main(["dry-run", *args]) == 0
+    assert not (tmp_path / "state").exists()
+    assert cli.main(["run", *args]) == 0
+    saved = (tmp_path / "state" / "seen_jobs.jsonl").read_text()
+    assert "Junior DevOps Engineer" in saved and "Senior SRE" not in saved

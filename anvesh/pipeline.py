@@ -17,7 +17,7 @@ from anvesh.filters import FilterResult, apply_filters
 from anvesh.http import Http
 from anvesh.profile import Profile
 from anvesh.signals import Signal
-from anvesh.titles import JobsResult, TitleFilter, filter_jobs
+from anvesh.titles import Freshness, JobsResult, TitleFilter, filter_jobs
 
 
 @dataclass
@@ -79,6 +79,7 @@ def run_pass(
     seen: SeenStories | None = None,
     language: str = "en",
     profile: Profile | None = None,
+    seen_jobs=None,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language)
@@ -86,7 +87,8 @@ def run_pass(
     held = [s for s in collected.signals if s.kind != "funding"]
     jobs = None
     if profile is not None:
-        jobs = filter_jobs([s for s in held if s.kind == "job"], TitleFilter(profile))
+        freshness = Freshness(now, filters.jobs.hours, {s.name: s.lag_hours for s in sources.sources}, seen_jobs)
+        jobs = filter_jobs([s for s in held if s.kind == "job"], TitleFilter(profile), freshness)
         held = [s for s in held if s.kind != "job"]
     filtered = apply_filters(funding, sources.sources, filters, now)
     stories = dedupe(filtered.kept, filters.dedupe)
