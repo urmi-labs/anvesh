@@ -6,9 +6,10 @@
 
 # --- The 5 essentials -------------------------------------------------------------------------
 
-# Role families you want. A job title that belongs to a family you did NOT pick is dropped,
-# so you never write an exclude list. Families: devops, sre, platform, cloud, security, backend,
-# frontend, fullstack, mobile, data, ml, mlops, qa, design, product, sales, support
+# Role families you want. A title is kept if it matches ANY family you picked, and dropped if it only
+# matches families you did not pick, so you never write an exclude list.
+# Families: devops, sre, platform, cloud, security, backend, frontend, fullstack, mobile, data, ml,
+# mlops, qa, design, product, sales, support
 roles: [backend]
 
 # Your years of experience. Seniority follows from it: with 1, Senior/Staff/Lead/Principal/II/III
@@ -38,7 +39,9 @@ min_salary: []
 #  - {currency: INR, amount: 1000000, period: year}
 #  - {currency: USD, amount: 4000, period: month}
 
-# Power users only: plain words. keep = rescue a title from being dropped, exclude = always drop it.
+# Power users only: plain words. keep = rescue a title whose role family you did not pick (it cannot
+# rescue a too-senior title); exclude = always drop it.
 advanced:
   keep: []
   exclude: []
+  unmatched: drop        # drop | keep: titles with no role family at all, e.g. "Solutions Engineer"

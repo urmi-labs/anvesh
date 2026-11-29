@@ -1,0 +1,91 @@
+import pytest
+
+from anvesh.profile import Profile
+from anvesh.titles import SENIORITY, TitleFilter
+
+
+def make(**changes) -> TitleFilter:
+    data = {"roles": ["devops", "sre", "platform", "cloud"], "experience_years": 1, "based_in": "india",
+            "locations": ["india", "remote"], "visa": False}
+    data.update(changes)
+    return TitleFilter(Profile.model_validate(data))
+
+
+@pytest.mark.parametrize(
+    "title, kept, gate",
+    [
+        ("DevOps Engineer", True, "role"),
+        ("Junior Site Reliability Engineer", True, "role"),
+        ("Cloud Engineer (AWS)", True, "role"),
+        ("DevOps / Cloud Engineer", True, "role"),
+        ("MLOps/DevOps Engineer", True, "role"),  # your pick wins
+        ("Software Engineer, Infrastructure", True, "role"),  # backend + devops ("infrastructure")
+        ("Data Platform Engineer", True, "role"),  # data + platform: platform is picked
+        ("Data Engineer", False, "other_role"),
+        ("MLOps Engineer", False, "other_role"),
+        ("Full Stack Developer", False, "other_role"),
+        ("Senior DevOps Engineer", False, "seniority"),
+        ("Sr. SRE", False, "seniority"),
+        ("DevOps Engineer II", False, "seniority"),
+        ("Lead Platform Engineer", False, "seniority"),
+        ("Staff Site Reliability Engineer", False, "seniority"),
+        ("Head of Infrastructure", False, "seniority"),
+        ("Solutions Engineer", False, "no_role"),
+    ],
+)
+def test_one_year_devops_profile(title, kept, gate):
+    decision = make().decide(title)
+    assert (decision.kept, decision.gate) == (kept, gate), decision.reason
+
+
+def test_seniority_follows_experience():
+    assert make(experience_years=2).decide("DevOps Engineer II").kept
+    assert not make(experience_years=2).decide("Senior DevOps Engineer").kept
+    assert make(experience_years=3).decide("Senior DevOps Engineer").kept
+    assert not make(experience_years=3).decide("Staff SRE").kept
+    assert make(experience_years=6).decide("Staff SRE").kept
+    assert not make(experience_years=6).decide("Director of Platform Engineering").kept
+    assert make(experience_years=10).decide("Director of Platform Engineering").kept
+
+
+def test_seniority_table_is_sorted_and_lowercase():
+    years = [y for y, _ in SENIORITY]
+    assert years == sorted(years)
+    assert all(w == w.lower() for _, words in SENIORITY for w in words)
+
+
+def test_keep_rescues_other_role_but_not_seniority():
+    f = make(advanced={"keep": ["MLOps"]})
+    d = f.decide("MLOps Engineer")
+    assert (d.kept, d.gate, d.word) == (True, "keep", "mlops")
+    assert f.decide("Senior MLOps Engineer").gate == "seniority"
+
+
+def test_exclude_wins_over_everything():
+    d = make(advanced={"exclude": ["salesforce"]}).decide("Salesforce DevOps Engineer")
+    assert (d.kept, d.gate, d.word) == (False, "exclude", "salesforce")
+
+
+def test_unmatched_keep():
+    d = make(advanced={"unmatched": "keep"}).decide("Solutions Engineer")
+    assert d.kept and d.gate == "no_role"
+    assert d.reason == "kept: no role family recognised (advanced.unmatched: keep)"
+
+
+def test_seniority_words_are_whole_words():
+    f = make()
+    for title in ["DevOps Engineer (Leadership programme)", "Infrastructure Engineer, Srinagar", "Cloud Engineer, Vipani"]:
+        assert f.decide(title).gate != "seniority", title
+
+
+@pytest.mark.parametrize(
+    "title, reason",
+    [
+        ("DevOps Engineer", "kept: devops role ('devops')"),
+        ("Data Engineer", "dropped: data role, not one you picked ('data engineer')"),
+        ("Senior DevOps Engineer", "dropped: too senior ('senior' usually means 3+ years)"),
+        ("Accountant", "dropped: no role family recognised in the title"),
+    ],
+)
+def test_reasons_in_plain_words(title, reason):
+    assert make().decide(title).reason == reason

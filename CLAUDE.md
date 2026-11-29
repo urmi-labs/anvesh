@@ -170,10 +170,13 @@ double run harmless (second one: 0 new). Test run 204, run succeeded.
 Session 18a (in progress): step 1 done — anvesh/profile.py (Profile model, load_profile -> None if no file),
 config/profile.example.yaml (role-neutral), tests/test_profile.py. Step 2 done — anvesh/roles.py (17 FAMILIES of
 plain title words, word_pattern: whole words, flexible separators, optional plural; families_in(title);
-ALIASES + difflib for "did you mean"; profile roles must be known families). Step 3 must decide: title in a
-picked AND an unpicked family ("MLOps/DevOps Engineer", "DevOps / Cloud Engineer"), and generic SWE titles
-with an infra word ("Software Engineer, Infrastructure" = backend only). Remaining:
-title filter, `anvesh explain`, dry-run counts. Original plan: profile.yaml per "Agreed product design" (all fields; only roles + experience_years used yet),
+ALIASES + difflib for "did you mean"; profile roles must be known families). Step 3 done — anvesh/titles.py
+TitleFilter.decide(title) -> Decision(kept, gate, word, family, min_years, .reason in plain words). Order:
+advanced.exclude -> seniority (SENIORITY table: II 2y, Senior/Lead 3y, III 4y, Staff/Principal/Architect 5y,
+IV 6y, Director/Head of/VP/Chief 8y; keep can NOT rescue) -> advanced.keep -> families. AGREED 2026-11-29:
+"your pick wins" — kept if ANY picked family matches, dropped only if all matched families are unpicked;
+no family -> advanced.unmatched (drop default). devops family has bare "infrastructure"/"infra".
+Maintainer's private profile: roles [devops, sre, platform, cloud], advanced.keep [mlops]. Remaining: `anvesh explain`, dry-run counts. Original plan: profile.yaml per "Agreed product design" (all fields; only roles + experience_years used yet),
 built-in role families catalogue, title filter (family match, user's families kept, others dropped,
 advanced keep/exclude, senior title words incl. II/III/SDE 2 derived from experience_years), `anvesh explain`,
 dry-run shows how many held jobs pass and why others dropped. Example profile is role-neutral.

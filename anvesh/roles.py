@@ -13,7 +13,7 @@ import re
 FAMILIES: dict[str, list[str]] = {
     "devops": [
         "devops", "dev ops", "devsecops", "release engineer", "build engineer", "build and release",
-        "ci cd", "infrastructure engineer", "infra engineer", "infrastructure automation",
+        "ci cd", "infrastructure", "infra",
         "system administrator", "systems administrator", "sysadmin", "linux administrator", "linux engineer",
     ],
     "sre": ["sre", "site reliability", "reliability engineer", "production engineer", "observability engineer"],
