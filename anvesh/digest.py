@@ -40,10 +40,20 @@ class Message:
     jobs: list[Signal] = field(default_factory=list)
 
 
-def story_line(story: Story, settings: DigestSettings) -> str:
-    """'• <a href="link">Headline</a> · inc42 +2'"""
+def story_published(story: Story) -> str | None:
+    """When the news first came out: the earliest publish time among the story's headlines."""
+    dates = [s.published for s in (story.signals or [story.signal]) if s.published]
+    return min(dates) if dates else None
+
+
+def story_line(story: Story, settings: DigestSettings, now: datetime | None = None) -> str:
+    """'• <a href="link">Headline</a> · 5h ago · inc42 +2'"""
     link = html.escape(story.signal.link, quote=True)
     line = f'• <a href="{link}">{html.escape(story.signal.title, quote=False)}</a>'
+    if settings.show_story_age and now is not None:
+        age = age_text(story_published(story), now)
+        if age:
+            line += f" · {age}"
     if settings.show_sources:
         others = len(story.also_in())
         line += f" · {html.escape(story.signal.source, quote=False)}" + (f" +{others}" if others else "")
@@ -141,7 +151,7 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
     messages = [Message(header)]
     region = None
     for story in shown:
-        line = story_line(story, settings)
+        line = story_line(story, settings, now)
         extra = mark_line((marks or {}).get(story_key(story)), careers)
         if extra:
             line += "\n" + extra

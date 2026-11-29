@@ -152,3 +152,11 @@ def test_run_sends_fitting_jobs_once(monkeypatch, tmp_path, capsys):
     assert cli.main(args) == 0  # same jobs again: already sent, nothing new
     assert len(FakeTelegram.sent) == 1
     assert "jobs: 1 fit your profile (0 new)" in capsys.readouterr().out
+
+
+def test_dry_run_prints_source_ages(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    assert cli.main(["dry-run", "--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]) == 0
+    out = capsys.readouterr().out
+    assert "[dry-run] age of new stories by source, median (count): good 2h (1)" in out
+    assert "Acme raises $5M seed round</a> · 2h ago" in out

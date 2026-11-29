@@ -154,6 +154,7 @@ class DigestSettings(BaseModel):
     group_by_region: bool = True  # a bold region line (IN, GLOBAL, EU ...) before its stories
     region_order: list[str] = ["IN", "REMOTE", "GLOBAL", "US", "EU", "UK"]  # others follow, A-Z
     show_sources: bool = True  # "inc42 +2" after each headline: where it was reported
+    show_story_age: bool = True  # "5h ago" after each headline: from the earliest outlet's publish time
     max_stories: int | None = Field(None, ge=1)  # None = all; extra stories wait for the next run
     send_when_empty: bool = False  # send the header even when there is nothing new
     jobs_header: str = "New jobs that fit you: {jobs}"  # bold line before the jobs; placeholder {jobs}

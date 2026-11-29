@@ -283,7 +283,11 @@ board). Wildcard subdomains answering an HTML page are not boards. Default caree
 ashby, workable, recruitee, smartrecruiters, personio. Built from documented formats; live-verify each on the
 maintainer's machine (known boards: workable careers, recruitee yourcompany, smartrecruiters smartrecruiters,
 personio personio / dental21).
-Then the other backlog sources (direct RSS + funding ages, YC directory).
+FS1+FS2 session (2026-11-29): step 1 done — funding story lines show "· 5h ago" from story_published (earliest
+publish time among the story's headlines; settings digest.show_story_age); seen_stories records keep "published";
+dry-run prints "age of new stories by source, median (count)" (the per-source lag log). Remaining: test candidate
+direct feeds on the maintainer's machine (feed check script), add the good ones to sources.yaml, confirm from a
+GitHub Actions run (some sites block only Actions IPs), push. Then YC directory (FS4).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
 likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).

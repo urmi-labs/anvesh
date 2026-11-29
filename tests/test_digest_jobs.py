@@ -98,3 +98,34 @@ def test_unsent_jobs_skips_sent_and_duplicate_links_newest_first(tmp_path):
     kept = [(s, Decision(True, "role")) for s in (a, b, c, twin, old)]
     jobs, reposts = unsent_jobs(JobsResult(kept=kept, dropped=[]), table)
     assert [s.title for s in jobs] == ["B", "A", "C"] and reposts == 0
+
+
+# --- FS1: age on funding stories ----------------------------------------------------------------
+
+def dated_story(title, *hours_ago):
+    signals = [Signal(f"src{i}", title, f"https://n.example/{title}{i}", "N", to_iso(NOW - timedelta(hours=h)), "IN")
+               for i, h in enumerate(hours_ago)]
+    return Story(signals[0], [s.source for s in signals], signals=signals)
+
+
+def test_story_age_uses_earliest_outlet():
+    from anvesh.digest import story_line, story_published
+
+    s = dated_story("Acme raises $5M", 3, 20, 7)  # one outlet was 20h ago: the news is 20h old
+    assert story_published(s) == to_iso(NOW - timedelta(hours=20))
+    assert story_line(s, DigestSettings(), NOW) == (
+        '• <a href="https://n.example/Acme raises $5M0">Acme raises $5M</a> · 20h ago · src0 +2')
+    assert "ago" not in story_line(s, DigestSettings(show_story_age=False), NOW)
+    assert "ago" not in story_line(story("No date raises $1M"), DigestSettings(), NOW)  # undated: no age
+
+
+def test_digest_shows_story_age():
+    [message], _ = build_messages([dated_story("Acme raises $5M", 5)], COUNTS, DigestSettings(), now=NOW)
+    assert "Acme raises $5M</a> · 5h ago · src0" in message.text
+
+
+def test_seen_story_record_keeps_first_publish_time():
+    from anvesh.dedupe import story_record
+
+    assert story_record(dated_story("Acme raises $5M", 3, 9))["published"] == to_iso(NOW - timedelta(hours=9))
+    assert story_record(story("No date raises $1M"))["published"] is None

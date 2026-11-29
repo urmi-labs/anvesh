@@ -135,6 +135,7 @@ def story_record(story: Story) -> dict:
         "title": story.signal.title,
         "link": story.signal.link,
         "sources": list(story.sources),
+        "published": min((s.published for s in (story.signals or [story.signal]) if s.published), default=None),
         "prints": [
             {"words": sorted(p.words), "amounts": sorted([c, v] for c, v in p.amounts)} for p in story.prints
         ],

@@ -124,6 +124,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
             print(f"[dry-run] skipped {name}: {why}")
         if result.jobs is not None:
             print_jobs(result.jobs)
+        print_source_ages(result.new, now)
         for story in result.sector.dropped:
             print(f"[dry-run] not tech, dropped: [{story.signal.source}] {story.signal.title}")
         for number, message in enumerate(messages, 1):
@@ -168,6 +169,23 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     else:
         print("nothing new, nothing sent")
     return 1 if blind else 0
+
+
+def print_source_ages(stories, now) -> None:
+    """dry-run: how old each source's news is when Anvesh sees it (median hours over this run's new stories).
+    A source that is always many hours behind is worth replacing with a faster direct feed."""
+    from statistics import median
+
+    from anvesh.state import from_iso
+
+    ages: dict[str, list[float]] = {}
+    for story in stories:
+        for signal in story.signals or [story.signal]:
+            if signal.published:
+                ages.setdefault(signal.source, []).append((now - from_iso(signal.published)).total_seconds() / 3600)
+    if ages:
+        parts = [f"{name} {median(hours):.0f}h ({len(hours)})" for name, hours in sorted(ages.items())]
+        print(f"[dry-run] age of new stories by source, median (count): {', '.join(parts)}")
 
 
 def print_jobs(jobs, samples: int = 3, max_kept: int = 50) -> None:
