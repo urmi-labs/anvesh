@@ -11,6 +11,9 @@ from anvesh.config import ConfigError, load_filters, load_settings, load_sources
 from anvesh.http import Http
 from anvesh.dedupe import SeenStories
 from anvesh.digest import build_messages, deliver, visible_length
+from anvesh.profile import load_profile
+from anvesh.roles import families_in
+from anvesh.titles import TitleFilter
 from anvesh.pipeline import all_sources_failed, run_pass, summary_line
 from anvesh.state import State, to_iso, utc_now
 from anvesh.telegram import Telegram, TelegramError
@@ -20,6 +23,7 @@ COMMANDS = {
     "dry-run": "do everything except send to Telegram and write state",
     "check-sources": "call every URL in sources.yaml and print its status",
     "report": "show which score parts predicted the leads you acted on",
+    "explain": "say whether a job title fits your profile.yaml, and why",
 }
 
 
@@ -47,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands["check-sources"].add_argument(
         "--all", action="store_true", help="also check sources with enabled: false"
     )
+    commands["explain"].add_argument("titles", nargs="+", metavar="TITLE", help='job title in quotes, e.g. "Senior SRE"')
     return parser
 
 
@@ -148,6 +153,34 @@ def cmd_check_sources(config_dir: str, include_disabled: bool) -> int:
     return 1 if any(r.verdict == "FAIL" for r in results) else 0
 
 
+def cmd_explain(config_dir: str, titles: list[str]) -> int:
+    """Print how each title is judged against profile.yaml. Exit 0 if all kept, 1 if any dropped."""
+    try:
+        profile = load_profile(config_dir)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if profile is None:
+        print(
+            f"error: no profile.yaml in {config_dir}. Copy config/profile.example.yaml there and edit it.",
+            file=sys.stderr,
+        )
+        return 2
+    years = profile.experience_years
+    print(f"profile: roles {', '.join(profile.roles)} | {years} year{'s' if years != 1 else ''} experience")
+    title_filter = TitleFilter(profile)
+    all_kept = True
+    for title in titles:
+        decision = title_filter.decide(title)
+        found = families_in(title)
+        families = ", ".join(f"{f} ('{w}')" for f, w in found.items()) or "none"
+        print(f"\n{'✓' if decision.kept else '✗'} {title}")
+        print(f"  families: {families}")
+        print(f"  {decision.reason}")
+        all_kept = all_kept and decision.kept
+    return 0 if all_kept else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -158,6 +191,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_run(args.config, args.state_dir, dry_run=args.command == "dry-run")
     if args.command == "check-sources":
         return cmd_check_sources(args.config, args.all)
+    if args.command == "explain":
+        return cmd_explain(args.config, args.titles)
     print(f"{args.command}: not implemented yet (config={args.config}, state-dir={args.state_dir})")
     return 0
 

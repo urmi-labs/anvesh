@@ -176,7 +176,9 @@ advanced.exclude -> seniority (SENIORITY table: II 2y, Senior/Lead 3y, III 4y, S
 IV 6y, Director/Head of/VP/Chief 8y; keep can NOT rescue) -> advanced.keep -> families. AGREED 2026-11-29:
 "your pick wins" — kept if ANY picked family matches, dropped only if all matched families are unpicked;
 no family -> advanced.unmatched (drop default). devops family has bare "infrastructure"/"infra".
-Maintainer's private profile: roles [devops, sre, platform, cloud], advanced.keep [mlops]. Remaining: `anvesh explain`, dry-run counts. Original plan: profile.yaml per "Agreed product design" (all fields; only roles + experience_years used yet),
+Maintainer's private profile: roles [devops, sre, platform, cloud], advanced.keep [mlops]. Step 4 done — `anvesh explain [--config DIR] "title" ...`: prints profile line, then per
+title ✓/✗, families matched, plain reason; exit 0 all kept / 1 any dropped / 2 no or bad profile.
+Remaining: step 5 dry-run counts for held jobs. Original plan: profile.yaml per "Agreed product design" (all fields; only roles + experience_years used yet),
 built-in role families catalogue, title filter (family match, user's families kept, others dropped,
 advanced keep/exclude, senior title words incl. II/III/SDE 2 derived from experience_years), `anvesh explain`,
 dry-run shows how many held jobs pass and why others dropped. Example profile is role-neutral.

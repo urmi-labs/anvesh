@@ -92,4 +92,3 @@ class TitleFilter:
         if self.profile.advanced.unmatched == "keep":
             return Decision(True, "no_role")
         return Decision(False, "no_role")
-
