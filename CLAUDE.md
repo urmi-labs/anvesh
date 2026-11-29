@@ -249,9 +249,17 @@ Europe"; arbeitnow Karlsruhe + Paris "onsite ..., no visa sponsorship mentioned"
 arbeitnow_uk re-enabled in the private config. 358 tests.
 
 ## Next
-Suggested next (not yet agreed): FS3, careers-page jobs of funded startups (Greenhouse/Lever/Ashby), first as
-marks on each funding story ("✓ 2 DevOps roles open" / "no matching roles"); later maybe
-digest.only_with_matching_roles. Then the other backlog sources (direct RSS + funding ages, YC directory).
+FS3 session (started 2026-11-29): careers-page jobs of funded startups, shown as marks under each funding story
+("✓ 2 roles fit you: DevOps Engineer, SRE (Lever)" / "no roles fit you" / "careers page not found"); later maybe
+digest.only_with_matching_roles (early startups often hire without posting, so marks first).
+Step 1 done — anvesh/companies.py company_name(title): word before the funding verb (even lowercase) + earlier
+capitalised words until a DESCRIPTORS word (startup, fintech, nationalities, possessives, "-based"); lowercase
+CONNECTORS allowed inside ("On the House"); "Name, description, Raises" -> first part; "X backs startup Y in" -> Y;
+adverb before the verb skipped; pronoun/descriptor/roundup -> None (never a guess). story_company(titles) votes
+across a story's headlines. tests/test_companies.py pins 27 real headlines. Remaining: step 2 find the board
+(Greenhouse/Lever/Ashby slugs from the name, verify company, cache in state), step 3 judge its jobs with
+TitleFilter (role, seniority, years, location) and mark the story, step 4 live dry-run.
+Then the other backlog sources (direct RSS + funding ages, YC directory).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
 likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).
