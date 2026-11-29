@@ -2,7 +2,7 @@
 
     items: jobs                 # dotted path to the list of records; "" when the reply IS the list
     fields:
-      title: jobTitle           # the API's own key names
+      title: jobTitle           # the API's own key names (or title_template: "{name}: {one_liner}")
       company: companyName
       link: url                 # or link_template: "https://news.ycombinator.com/item?id={objectID}"
       published: pubDate        # the POSTED date. Never map an updated/modified field here.
@@ -16,6 +16,7 @@ cannot be parsed or is more than 1 hour in the future is treated as missing (des
 """
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 
@@ -77,6 +78,21 @@ def _text(record: dict, key: str | None) -> str:
     return clean_text(value if isinstance(value, str) else "" if value is None else str(value))
 
 
+def _template(template: str, record: dict) -> str:
+    """'{name} (YC {batch}): {one_liner}' with the record's values; a missing field becomes ''."""
+    values = {k: clean_text(str(v)) for k, v in record.items() if v is not None and not isinstance(v, (dict, list))}
+    try:
+        text = template.format_map(_Blank(values))
+    except (ValueError, IndexError):
+        return ""
+    return " ".join(text.split()).strip(" :·-")
+
+
+class _Blank(dict):
+    def __missing__(self, key: str) -> str:
+        return ""
+
+
 def _flag(record: dict, key: str | None) -> bool | None:
     """A true/false field -> bool; missing or unreadable -> None (not stated)."""
     if not key:
@@ -94,11 +110,14 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
     if not isinstance(records, list):
         raise SourceError(f"{source.name}: no list at items path '{source.items}'")
     f = source.fields
+    where = {key: re.compile(pattern, re.IGNORECASE) for key, pattern in source.where.items()}
     signals = []
     for record in records:
         if not isinstance(record, dict):
             continue
-        title = _text(record, f.title)
+        if any(not pattern.search(_text(record, key)) for key, pattern in where.items()):
+            continue  # `where`: e.g. only recent YC batches
+        title = _text(record, f.title) if f.title else _template(f.title_template, record)
         link = _text(record, f.link)
         if not link and f.link_template:
             try:

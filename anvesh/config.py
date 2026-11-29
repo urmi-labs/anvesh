@@ -19,7 +19,8 @@ class JsonFields(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    title: str
+    title: str | None = None
+    title_template: str | None = None  # built from several fields: "{name} (YC {batch}): {one_liner}"
     link: str | None = None
     link_template: str | None = None  # e.g. "https://news.ycombinator.com/item?id={objectID}"
     company: str | None = None
@@ -32,6 +33,8 @@ class JsonFields(BaseModel):
     def has_a_link(self) -> "JsonFields":
         if not self.link and not self.link_template:
             raise ValueError("fields need link or link_template")
+        if not self.title and not self.title_template:
+            raise ValueError("fields need title or title_template")
         return self
 
 
@@ -51,6 +54,8 @@ class Source(BaseModel):
     enabled: bool = True
     needs: list[str] = []  # environment variables this source cannot run without
     location_tag: str | None = None  # rss: element holding the job's location (We Work Remotely: region)
+    where: dict[str, str] = {}  # json_api: keep only records whose field matches this regex, e.g. {batch: "2025|2026"}
+    all_funded: bool = False  # every item is a newly funded startup (YC directory): skip the "raises" patterns
     company_prefix: bool = False  # rss: titles look like "Company: Job title" (We Work Remotely); split them
     lag_hours: int = 0  # source publishes late; added to the 24-hour limit
     min_interval_minutes: int = 0  # source's own limit on how often it may be read
@@ -65,6 +70,11 @@ class Source(BaseModel):
                 raise ValueError("google_news sources need a query")
         elif not self.url:
             raise ValueError(f"{self.adapter} sources need a url")
+        for field_name, pattern in self.where.items():
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f"where.{field_name}: {pattern!r} is not a valid regex: {exc}") from exc
         if self.adapter == "json_api" and self.enabled and self.fields is None:
             raise ValueError("json_api sources need `fields` (at least title and link or link_template)")
         return self

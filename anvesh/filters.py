@@ -61,11 +61,12 @@ def apply_filters(
 ) -> FilterResult:
     """Window check first (cheapest), then the funding patterns."""
     lag = {s.name: s.lag_hours for s in sources}
+    all_funded = {s.name for s in sources if s.all_funded}  # e.g. YC directory: no "raises" in the title
     matcher = FundingMatcher(config.funding)
     result = FilterResult()
     for signal in signals:
         reason = in_window(signal, now, config.window, lag.get(signal.source, 0))
-        if reason is None:
+        if reason is None and signal.source not in all_funded:
             reason = matcher.check(signal)
         if reason is None:
             result.kept.append(signal)

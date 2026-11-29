@@ -329,7 +329,7 @@ def mark_stories(stories, title_filter, http: Http, settings, cache=None, now: d
     marks: dict[str, Mark] = {}
     lookups = 0
     for story in stories:
-        name = story_company([s.title for s in (story.signals or [story.signal])])
+        name = story.signal.company or story_company([s.title for s in (story.signals or [story.signal])])
         key = story_key(story)
         if name is None:
             marks[key] = Mark(None, looked_up=False)
