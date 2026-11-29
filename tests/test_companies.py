@@ -32,6 +32,8 @@ CASES = {
     "Crypto VC funding: Rialto raises $5M as Tether backs Lemon": "Rialto",
     "Ex-Cohere founders' AI law firm Blackletter raises $6M seed": "Blackletter",
     "Korea's pco raises $1.26M to expand AI video optimisation abroad": "pco",
+    "Embo Funding: $110M Seed Round Led by Andreessen Horowitz": "Embo",  # no verb (2026-11-29)
+    "Warsaw startup Lute raises $20 million to teach robots by touch": "Lute",
 }
 
 
@@ -47,6 +49,8 @@ def test_company_name(title, name):
         "From Finnable To M — Indian Startups Raised About $147 Mn This Week",  # a roundup
         "Ludhiana: Vet varsity startup secures govt seed funding",
         "Why founders should care about seed rounds",  # no funding verb
+        "Startup Funding: what changed in 2026",  # "Funding:" after a descriptor is not a name
+        "Seed Round: lessons from 50 founders",
     ],
 )
 def test_no_guess_when_unclear(title):

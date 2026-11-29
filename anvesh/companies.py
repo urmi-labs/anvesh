@@ -11,6 +11,11 @@ from collections import Counter
 
 VERBS = r"raises|raised|raising|secures|secured|bags|bagged|lands|landed|nets|netted|snags|closes|closed|picks up|gets"
 _VERB = re.compile(rf"\b(?:{VERBS})\b", re.IGNORECASE)
+# Headlines with no verb: "Embo Funding: $110M Seed Round ...", "Verra Seed Round: ..."
+_NO_VERB = re.compile(
+    r"^((?:[A-Z0-9][\w.&'-]*)(?:\s+[A-Z0-9][\w.&'-]*){0,3})\s+"
+    r"(?:Funding|Seed Round|Pre-Seed Round|Series [A-F](?: Round)?|Investment)\b\s*[:—–-]"
+)
 _BACKS = re.compile(r"\bbacks?\b.*?\b(?:startup|company|firm)\s+(.+?)\s+(?:in|with|at|for)\b", re.IGNORECASE)
 
 # Words that describe a startup but are never its name.
@@ -55,6 +60,9 @@ def company_name(title: str) -> str | None:
         name = _strip(backs.group(1))
         return name or None
     if verb is None:
+        bare = _NO_VERB.match(title.strip())
+        if bare and not any(_is_descriptor(t) for t in bare.group(1).split()):
+            return bare.group(1)
         return None
     before = title[: verb.start()].rstrip()
     if before.endswith(","):  # "Nextesy, Swiss AI Startup with Balkan Roots, Raises": name is the first part

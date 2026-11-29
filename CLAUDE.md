@@ -272,7 +272,11 @@ decide + check_years + check_location (NOT freshness) -> Mark(company, board, fi
 under the story: "  ↳ ✓ N roles fit you (Ashby[, unverified match]): <a>title</a>, ... +N more" | "  ↳ no roles
 fit you · <a board>N open</a> (ATS)" | "  ↳ careers page not found" | nothing (name unclear / too short / over
 the limit). Summary "careers: N looked up, B boards, F with roles that fit". Only with profile.yaml. dry-run
-does the lookups too (state not saved). Remaining: step 4 live dry-run + push.
+does the lookups too (state not saved). Step 4 live dry-run 2026-11-29: 4 looked up (Trella, Lute, Sooner, Verra),
+0 boards: young startups often use other careers tools. Fix after it: verb-less headlines "Embo Funding: $110M
+Seed Round ..." -> Embo (companies._NO_VERB). FS3 first version DONE, pushed.
+Next for FS3 (suggested): more ATS with public job APIs, to raise the hit rate: Workable, Recruitee, Personio,
+SmartRecruiters (verify each endpoint live before relying on it).
 Then the other backlog sources (direct RSS + funding ages, YC directory).
 Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
 Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
