@@ -248,8 +248,7 @@ catalogue country and locations catalogue places or "remote" (did you mean; "cit
 Europe"; arbeitnow Karlsruhe + Paris "onsite ..., no visa sponsorship mentioned"), 0 fit. arbeitnow +
 arbeitnow_uk re-enabled in the private config. 358 tests.
 
-## Next
-FS3 session (started 2026-11-29): careers-page jobs of funded startups, shown as marks under each funding story
+FS3 (2026-11-29): careers-page jobs of funded startups, shown as marks under each funding story
 ("✓ 2 roles fit you: DevOps Engineer, SRE (Lever)" / "no roles fit you" / "careers page not found"); later maybe
 digest.only_with_matching_roles (early startups often hire without posting, so marks first).
 Step 1 done — anvesh/companies.py company_name(title): word before the funding verb (even lowercase) + earlier
@@ -293,39 +292,82 @@ startupnews.fyi), stale or no funding (siliconcanals, disrupt_africa, uktn, tech
 (dup of techcrunch). eu_startups direct works from home but is blocked from Actions -> stays google_news. First run of
 each new source is silent (Session 19b). Actions run 2026-11-29: tech_eu direct feed 403 from Actions (like
 eu_startups) -> google_news "site:tech.eu (raises OR funding OR secures)", regions [GB]; the other 6 answered.
-First run silenced the 6 new feeds plus arbeitnow(_uk) (paused when `sources` was seeded). FS1+FS2 DONE. FS4 YC directory (2026-11-29): json_api gained fields.title_template ("{name} (YC {batch}): {one_liner}", missing
+First run silenced the 6 new feeds plus arbeitnow(_uk) (paused when `sources` was seeded). FS1+FS2 DONE.
+FS4 YC directory (2026-11-29): json_api gained fields.title_template ("{name} (YC {batch}): {one_liner}", missing
 fields blank, no dangling ":"), Source.where (field -> regex, all must match), Source.all_funded (filters skip the
 funding patterns for that source; window still applies; undated = first seen). careers uses Signal.company when set.
 yc_hiring enabled: yc-oss companies/hiring.json (1,477 records on 2026-11-29; fields name, slug, one_liner, batch
 "Winter 2026", url = YC page, website, long_description, status, regions, isHiring), where batch 2025|2026 +
 status Active. First run silent (records all), later only companies new to the list. Update the years in `where`
 as batches go by.
-Session 20: `anvesh init` / `anvesh profile`. Then company enrichment, then the salary session (location done in Session 21).
-Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded,
-likely at the source); fix in json_api text cleaning later. First scheduled runs; check held job samples in dry-run look right (field mappings untested live).
-Later: region per story (Indian raises via gnews_funding show as GLOBAL); yc_hiring diff; hn_whoishiring.
+Live 2026-11-29: first run of yc_hiring recorded 449 companies silently; dry-run careers on YC companies found
+boards for 7 of 15 (YC startups mostly use Ashby/Lever/Greenhouse). 427 tests at end of day 2026-11-29.
+
+## Next
+Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
+main and in anvesh-data. Start the next session here, in this order:
+
+1. BUG FIRST — seen memory expires: State.save prunes records by last_seen after state.retention_days (120). seen_stories
+   records are only written on delivery, never refreshed when a run sees the story again, so a YC company that stays on
+   hiring.json > 120 days (or any long-lived list item) comes back as "new" once. Fix: when SeenStories.match finds a
+   record in a run (not dry-run), touch it (upsert {} to refresh last_seen). (seen_jobs is already refreshed: Freshness
+   upserts every job it checks.) Add a test with a fake clock crossing 120 days.
+2. VC / accelerator PORTFOLIO JOB BOARDS (biggest new source, researched 2026-11-29): most VCs and accelerators run a
+   job board of all their portfolio companies' openings, usually powered by Getro or Consider. Examples:
+   jobs.a16z.com (~690 companies, ~18k jobs), jobs.techstars.com (Getro, ~4.3k jobs), jobs.sequoiacap.com,
+   jobs.accel.com, jobs.lsvp.com (Lightspeed), jobs.bvp.com, jobs.greylock.com, jobs.kleinerperkins.com,
+   jobs.khoslaventures.com, jobs.ggvc.com, jobs.venrock.com, Antler / Entrepreneur First portfolio boards; an Airtable
+   list ("Tech Industry Portfolio Job Boards and Talent Networks") has ~300 such boards. Getro's official Network API
+   needs the NETWORK's bearer key (not usable by us). TODO: find whether these boards' pages load jobs from a public
+   JSON endpoint the page itself calls (no login, no bot-protection bypass); if yes, add a `getro` / `consider` adapter
+   and judge jobs with TitleFilter like any job source. If not public, skip — never scrape around protection.
+   Indian boards to look for: Peak XV, Accel India, Lightspeed India, Blume, Elevation, Matrix/Z47, Nexus.
+3. ACCELERATOR COHORTS (FS6 + FS7 together): cohorts are announced as one news article listing many startups
+   (e.g. Peak XV Surge 12: 18 startups, Sep 2026; Google for Startups Accelerator India 2026: 20 startups; Antler India
+   cohorts; Accel Atoms; 100X.VC classes; a16z speedrun; Techstars demo days; EF). Plan: watchlist.yaml of accelerator
+   names -> a funding story mentioning one is marked/boosted; and a parser that splits "Meet the N startups ..." /
+   "funding roundup" articles (Inc42, Entrackr weekly, StartupTalky daily roundup) into one story per startup.
+   India accelerators to cover: Peak XV Surge, Accel Atoms (AI, Atoms X), Antler India, 100X.VC, 100Unicorns,
+   Lightspeed India Ascends, Google for Startups Accelerator India, Venture Catalysts, Indian Angel Network.
+   Global: YC (done via yc-oss), Techstars, Antler, Entrepreneur First, 500 Global, Seedcamp, South Park Commons,
+   a16z speedrun, Pioneer, Plug and Play, SOSV/HAX, Alchemist, Neo.
+4. More JOB BOARDS: Himalayas (free public no-auth JSON API: https://himalayas.app/jobs/api, 20 per request, refreshed
+   daily, has seniority/timezone/location restrictions; their terms: do not resubmit jobs to other job sites — Anvesh
+   only alerts its own user, so OK; credit + link back). Remotive: SKIP (tiny feed ~15 jobs, 24h delay, max 4
+   fetches/day, conflicting terms/robots). Working Nomads (check API). India: Cutshort, Instahyre, Hirist — check for
+   public feeds; Wellfound and LinkedIn are off-limits (terms).
+5. More NEWS candidates to run through the feed check (same script as FS2): Laffaz (India + MENA funding),
+   NextBillion, MENAbytes, Techpoint Africa, KrASIA, LatamList, Calcalist Ctech (Israel), Mint / Business Standard
+   startups RSS, StrictlyVC, PitchBook news. Blocked from home or Actions = google_news site: query or skip.
+6. Session 20: `anvesh init` / `anvesh profile` (setup Q&A for other users; see Agreed product design + onboarding).
+7. Later: company enrichment (people to contact, email labels HARD RULE), salary filter, SEC Form D (FS5, 403 so far),
+   Companies House (FS8), HN who-is-hiring (FS9), optional digest.only_with_matching_roles, notify_empty,
+   funding exclusion words (crypto/web3) in config, `where` years for yc_hiring to bump each new year.
+Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded, likely at the
+source); fix in json_api text cleaning later. Region per story (Indian raises via gnews_funding show as GLOBAL).
+Scheduled runs with many new YC/news startups can take a few minutes (careers lookups); check run times.
 
 ## Backlog — sources & alert quality (after Session 18a)
 Labels FS1–FS9 are separate from the session numbers; slot them in as sessions after 18a. Every source is toggleable under `sources:` in config, nothing hardcoded.
 
-### Alert quality (quick wins)
+### Alert quality (quick wins)  [FS1 age + lag DONE 2026-11-29; notify_empty and exclusion words open]
 - FS1: Show item age in every Telegram alert (e.g. `· 20h ago`) using published_at.
 - FS1: Store `published_at` and `first_seen_at` per item; log the lag per source (Google News lag seen: ~20h on 2026-11-28 Rialto/Lemon item).
 - FS1: Optional `notify_empty: false` (default off) → one-line "HH:MM run: 0 new" message when enabled.
 - FS1: Exclusion keywords for funding items too (e.g. crypto/web3), set in config.
 
 ### Sources
-- FS2: Direct RSS feeds (faster than Google News, which stays as a catch-all backup): Entrackr, Inc42, YourStory, VCCircle, ET Startups, TechCrunch venture, Crunchbase News, EU-Startups, Tech.eu, Sifted, UKTN, Tech in Asia, e27, TechCabal. Check each feed URL with `curl -sI` before adding. Keep dedup across sources.
-- FS3: ATS job check per funded startup — keyless public JSON:
+- FS2 [DONE 2026-11-29, see Status]: Direct RSS feeds (faster than Google News, which stays as a catch-all backup): Entrackr, Inc42, YourStory, VCCircle, ET Startups, TechCrunch venture, Crunchbase News, EU-Startups, Tech.eu, Sifted, UKTN, Tech in Asia, e27, TechCabal. Check each feed URL with `curl -sI` before adding. Keep dedup across sources.
+- FS3 [DONE 2026-11-29: 7 ATS, marks under stories]: ATS job check per funded startup — keyless public JSON:
   - Greenhouse `https://boards-api.greenhouse.io/v1/boards/<board>/jobs`
   - Lever `https://api.lever.co/v0/postings/<company>?mode=json` (EU: api.eu.lever.co; ≤1 req/s)
   - Ashby `https://api.ashbyhq.com/posting-api/job-board/<board>?includeCompensation=true`
   - later: Workable, Recruitee, SmartRecruiters
   - Guess slug from name/domain, try each ATS, keep infra/DevOps/SRE roles posted <24h, non-senior; use Ashby compensation for salary filter.
-- FS4: YC directory via its public Algolia index (what ycombinator.com/companies calls). Query per batch (1,000-hit cap returns empty, not error). Use hiring flag; add Work at a Startup + Launch HN (hn.algolia.com/api).
+- FS4 [DONE 2026-11-29 via yc-oss hiring.json, not Algolia]: YC directory via its public Algolia index (what ycombinator.com/companies calls). Query per batch (1,000-hit cap returns empty, not error). Use hiring flag; add Work at a Startup + Launch HN (hn.algolia.com/api).
 - FS5: SEC EDGAR Form D daily index (US). Own parser, no paid wrappers; set User-Agent with email as SEC requires. Drop pooled investment funds (~2/3 of filings). Index lands after NY close → morning run reads previous day. Needs tech classifier.
-- FS6: Accelerator/VC `watchlist.yaml` (YC, Antler, Seedcamp, Techstars, 500 Global, EF, SPC, Peak XV Surge, 100X.VC, Accel Atoms, Lightspeed India, Blume, Venture Catalysts, IAN) → boost confidence when mentioned. Optional blog feeds: antler.co/blog, seedcamp.com/views/feed.
-- FS7: Parse weekly funding reports (Entrackr/Inc42 "this week" posts) into individual startups instead of one item.
+- FS6 [next, see Next #3]: Accelerator/VC `watchlist.yaml` (YC, Antler, Seedcamp, Techstars, 500 Global, EF, SPC, Peak XV Surge, 100X.VC, Accel Atoms, Lightspeed India, Blume, Venture Catalysts, IAN) → boost confidence when mentioned. Optional blog feeds: antler.co/blog, seedcamp.com/views/feed.
+- FS7 [next, see Next #3]: Parse weekly funding reports (Entrackr/Inc42 "this week" posts) into individual startups instead of one item.
 - FS8: UK Companies House API (free key) — SH01 share allotments.
 - FS9: HN "Who is hiring?" monthly thread; Product Hunt launches (nice-to-have).
 
