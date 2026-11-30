@@ -195,3 +195,13 @@ def test_profile_places_checked(tmp_path):
         (tmp_path / "profile.yaml").write_text(PROFILE.format(b=b, l=l))
         with pytest.raises(ConfigError, match=msg):
             load_profile(tmp_path)
+
+
+def test_us_city_state_codes():
+    from anvesh.locations import parse_places
+    assert "united states" in parse_places("San Francisco, CA").places
+    assert "united states" in parse_places("New York, NY, HYBRID (2 days/week in office)").places
+    assert "united states" in parse_places("Los Angeles, CA (Marina del Rey), On-site").places
+    assert "united states" not in parse_places("Berlin, DE").places  # Germany, not Delaware
+    assert "united states" not in parse_places("Pune, IN").places  # India, not Indiana
+    assert parse_places("remote or onsite").unclear  # lower-case words are not state codes

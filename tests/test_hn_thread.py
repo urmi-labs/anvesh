@@ -116,3 +116,35 @@ def test_fetch_errors_are_source_errors():
         fetch(source(), make_http([], status=503))
     with pytest.raises(SourceError, match="no 'Who is hiring' story"):
         fetch(source(), make_http([], search={"hits": []}))
+
+
+# Real first lines from the November 2026 thread (checked 2026-11-30 on the maintainer's machine).
+@pytest.mark.parametrize("line, title, location", [
+    ("LiveKit | VoiceAI, webRTC | Remote | Full Time LiveKit is building the infrastructure layer for the "
+     "voice-driven era of computing. Our platform gives developers everything they need",
+     "VoiceAI, webRTC", "VoiceAI, webRTC, Remote"),  # the sentence is not the role; unplaceable text shown as written
+    ("Zefr | Site Reliability Engineer | Los Angeles, CA (Marina del Rey), On-site 2-3x per week",
+     "Site Reliability Engineer", "Los Angeles, CA (Marina del Rey), On-site 2-3x per week"),
+])
+def test_real_lines(line, title, location):
+    got_title, _, got_location, _ = parse_post(line)
+    assert (got_title, got_location) == (title, location)
+
+
+def test_real_posts_judged_right():
+    me = TitleFilter(Profile.model_validate({"roles": ["devops", "sre", "platform"], "experience_years": 1,
+                                             "based_in": "india", "locations": ["india", "remote"], "visa": True}))
+    lines = {
+        "simple": "Simple Analytics | DevOps Engineer | REMOTE (worldwide, any timezone)",
+        "zefr": "Zefr | Site Reliability Engineer | Los Angeles, CA (Marina del Rey), On-site 2-3x per week",
+        "united": "United Risk | Early-Career AI Engineers – Full-Stack, Data Science, Infrastructure/DevOps "
+                  "(10 openings) | New York, NY | HYBRID (2 days/week in office)",
+        "livekit": "LiveKit | VoiceAI, webRTC | Remote | Full Time LiveKit is building the infrastructure layer for "
+                   "the voice-driven era of computing. Our platform gives developers everything they need",
+    }
+    thread = {"children": [{"id": i, "created_at": "2026-11-03T10:00:00Z", "text": text}
+                           for i, text in enumerate(lines.values(), 1)]}
+    result = filter_jobs(parse_thread(source(), thread, NOW), me)
+    assert [s.company for s, _ in result.kept] == ["Simple Analytics"]
+    gates = {s.company: d.gate for s, d in result.dropped}
+    assert gates == {"Zefr": "location", "United Risk": "location", "LiveKit": "no_role"}

@@ -384,6 +384,12 @@ False). summary = whole comment (years, visa, emails stay in the text; enrichmen
 time (24h rule). Both requests never conditional. Source.funded_only (hn_thread): only YC / seed / Series A /
 founding / early stage posts. Example source hn_whoishiring enabled with min_interval_minutes 120. Private config
 needs the same block (was json_api, disabled). 483 tests.
+Session 28b (2026-11-30): live check on the November thread: 236 posts, 5 kept; 3 wrong. Fixes:
+locations.US_CITY_STATE: "City, ST" with an UPPER-CASE US state code -> united states (DE and IN left out: Germany /
+India), used by every source's location check (Zefr Los Angeles onsite, United Risk New York hybrid now dropped).
+hn_thread: "|" parts longer than MAX_PART (80) are prose, never a field (LiveKit's run-on sentence had matched
+"infrastructure"); a part naming a known role family is preferred over a generic role word; with no role part the
+title is the non-place parts. Known gap: time-zone limits ("Hiring GMT-8 to GMT+2", PostHog) are not read. 487 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on

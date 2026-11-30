@@ -43,6 +43,7 @@ FUNDED = re.compile(r"\b(yc|y combinator|seed|series a|pre-seed|founding|early[-
 JOB_TERMS = re.compile(r"full[- ]?time|part[- ]?time|contract|freelance|permanent|[$€£₹]|\d+\s*k\b|salary|"
                        r"equity|visa|sponsor|\bhttps?://|\bwww\.|@", re.IGNORECASE)
 MAX_TITLE = 150
+MAX_PART = 80  # a "|" part longer than this is a sentence, not a field
 
 
 def first_line(comment_html: str) -> str:
@@ -58,14 +59,19 @@ def parse_post(line: str) -> tuple[str, str, str, bool | None]:
     if len(parts) < 2:
         return line[:MAX_TITLE], "", "", None
     company, rest = parts[0], parts[1:]
-    roles, where = [], []
+    roles, where, others = [], [], []
     for part in rest:
+        if len(part) > MAX_PART:
+            continue  # prose that ran on from the first line ("Full Time LiveKit is building ..."): not a field
         place_like = bool(WHERE_WORDS.search(part)) or not parse_places(part).unclear
         if not place_like and (families_in(part) or ROLE_WORDS.search(part)):
             roles.append(part)
         elif place_like or not JOB_TERMS.search(part):
-            where.append(part)
-    title = roles[0] if roles else line
+            where.append(part)  # a place we know, or text we can't place: shown as written
+            if not place_like:
+                others.append(part)
+    roles.sort(key=lambda p: not families_in(p))  # a part naming a known role family first
+    title = roles[0] if roles else (" | ".join(others) or line)
     tail = " ".join(rest)
     if REMOTE.search(tail) and not NOT_REMOTE.search(tail):
         remote = True

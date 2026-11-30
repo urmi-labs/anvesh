@@ -125,6 +125,11 @@ ANYWHERE = ["anywhere in the world", "anywhere", "worldwide", "world wide", "glo
 # Words around a place name that do not change where the job is ("US Only", "Remote - Europe").
 NOISE = re.compile(r"\b(only|remote|fully|based|in|the|from|within|residents?|candidates?|timezones?|"
                    r"time zones?|hybrid|on-?site|office)\b", re.IGNORECASE)
+# "San Francisco, CA" / "New York, NY": a place followed by a US state code (upper case, as written in job ads).
+# DE and IN are left out: "Berlin, DE" and "Pune, IN" mean Germany and India far more often than Delaware / Indiana.
+US_CITY_STATE = re.compile(
+    r"[A-Za-z][A-Za-z .'-]*,\s*(?:AL|AK|AZ|AR|CA|CO|CT|DC|FL|GA|HI|ID|IL|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|"
+    r"NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b(?![a-z.])")
 SPLIT = re.compile(r"\s*(?:,|;|/|\||\+|&|\band\b|\bor\b)\s*", re.IGNORECASE)
 
 # Source `region` codes from sources.yaml, used when a job states no readable location.
@@ -182,6 +187,8 @@ def parse_places(text: str) -> Places:
             places.add(name)
         else:
             unknown.append(cleaned)
+    if US_CITY_STATE.search(text or ""):
+        places.add("united states")
     return Places(frozenset(places), False, tuple(unknown))
 
 
