@@ -100,6 +100,7 @@ class Pass:
     marks: dict = field(default_factory=dict)  # story_key -> careers.Mark: roles that fit at that startup
     discovery: object = None  # discovery.Discovery: queued companies looked up this run (None = not run)
     watch: object = None  # watch.Watch: found boards read this run (None = not run)
+    harvest: object = None  # portfolio.Harvest: VC portfolio pages read this run (None = no portfolios)
 
 
 def run_pass(
@@ -118,6 +119,7 @@ def run_pass(
     company_boards=None,
     board_queue=None,
     discover_boards: bool = True,
+    portfolio_pages=None,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language, now, fetches)
@@ -125,13 +127,21 @@ def run_pass(
     held = [s for s in collected.signals if s.kind != "funding"]
     jobs = None
     watch = None
+    harvested = None
     if profile is not None:
         watched = []
+        extra = list(sources.watch_companies)
+        if careers is not None and careers.enabled and sources.portfolios and portfolio_pages is not None:
+            from anvesh.portfolio import harvest, pending, portfolio_boards, Harvest
+            if discover_boards and careers.portfolio_pages_per_run:
+                harvested = harvest(sources.portfolios, portfolio_pages, http, careers, now)
+            else:  # dry-run: nothing read, only what is waiting
+                harvested = Harvest(waiting=len(pending(sources.portfolios, portfolio_pages, now)))
+            extra += portfolio_boards(sources.portfolios, portfolio_pages)
         if careers is not None and careers.enabled and careers.watch_boards and (
-                company_boards is not None or sources.watch_companies):
+                company_boards is not None or extra):
             from anvesh.watch import watch_boards
-            watch = watch_boards(company_boards, http, careers, now, fetches, extra=sources.watch_companies,
-                                 queue=board_queue)
+            watch = watch_boards(company_boards, http, careers, now, fetches, extra=extra, queue=board_queue)
             watched = watch.jobs
         freshness = Freshness(now, filters.jobs.hours, {s.name: s.lag_hours for s in sources.sources}, seen_jobs)
         jobs = filter_jobs([s for s in held if s.kind == "job"] + watched, TitleFilter(profile), freshness)
@@ -161,7 +171,7 @@ def run_pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs, marks,
-        discovery, watch,
+        discovery, watch, harvested,
     )
     return result
 
@@ -237,6 +247,11 @@ def summary_line(p: Pass) -> str:
         fitting = [m for m in boards if m.fits]
         jobs_text += (f"; careers: {len(looked)} looked up, {len(boards)} boards, "
                       f"{len(fitting)} with roles that fit")
+    if p.harvest is not None:
+        h = p.harvest
+        maps = f"sitemap read: {', '.join(h.sitemaps)}, " if h.sitemaps else ""
+        extra = (f", {h.failed} failed" if h.failed else "") + (", out of time" if h.out_of_time else "")
+        jobs_text += f"; portfolios: {maps}{h.pages_read} pages read, {h.boards_found} with a board, {h.waiting} waiting{extra}"
     if p.watch is not None:
         w = p.watch
         first = f" ({len(w.first_time)} first time, recorded silently)" if w.first_time else ""

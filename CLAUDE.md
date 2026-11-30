@@ -390,6 +390,24 @@ India), used by every source's location check (Zefr Los Angeles onsite, United R
 hn_thread: "|" parts longer than MAX_PART (80) are prose, never a field (LiveKit's run-on sentence had matched
 "infrastructure"); a part naming a known role family is preferred over a generic role word; with no role part the
 title is the non-place parts. Known gap: time-zone limits ("Hiring GMT-8 to GMT+2", PostHog) are not read. 487 tests.
+Live 2026-11-30: hn_whoishiring first run (November thread: 236 posts, 2 fit before 24h); 50 boards watched;
+discovery 190 waiting.
+Session 29 (2026-11-30, VC portfolio boards, Next 2). Research from the maintainer's machine 2026-11-30:
+Getro boards (jobs.techstars.com, jobs.accel.com, jobs.blume.vc) answer 403 to non-browsers -> OUT (no bypass).
+Consider boards (jobs.sequoiacap.com, jobs.lsvp.com, jobs.bvp.com): page is a JS shell; POST /api-boards/search-jobs
+answers 412 {"error":"INVALID_CSRF"} (needs a browser session token) -> OUT for now. jobs.peakxv.com: no such host.
+jobs.a16z.com: robots Allow /, sitemap.xml 730 locs incl. /jobs/<company> for ~708 companies; each such page links
+to exactly one company board (patch -> jobs.ashbyhq.com/patch.io, anduril -> boards.greenhouse.io/andurilindustries).
+jobs.greylock.com: robots Allow /, no sitemap, /jobs page links 13 boards. Built anvesh/portfolio.py: sources.yaml
+`portfolios: [{name, sitemap + page_pattern | pages, refresh_days 7, enabled}]`. harvest(): sitemap re-read every
+refresh_days (marker record "sitemap:<name>"), matching pages queued in state table portfolio_pages; each run reads
+careers.portfolio_pages_per_run (40) due pages within careers.portfolio_seconds (90), never-read first.
+board_links(html): Ashby / Greenhouse (boards, job-boards, embed ?for=) / Lever / Workable / Recruitee /
+SmartRecruiters / Personio links (NOT_SLUGS skipped); sitemap pages keep their most-linked board, hand-listed pages
+keep all. portfolio_boards() -> WatchCompany list added to board watch's extra (trusted: the VC links it).
+watch.watched_boards de-duplicates ats:slug case-insensitively (ElevenLabs = elevenlabs). Jobs are never read
+from the VC site. dry-run reads nothing (counts waiting). Summary "; portfolios: [sitemap read: a16z, ]N pages
+read, B with a board, W waiting". Private config needs the portfolios block. 496 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -438,7 +456,9 @@ main and in anvesh-data. Start the next session here, in this order:
    and RSS output as other alert channels next to Telegram; a GitHub issue form to suggest a source/company. Skipped
    on purpose: their web portal/CSV, hand-typed stage labels, equity/dilution simulator, link checker (we alert
    within 24h). Their funding feeds (TechCrunch, TechFundingNews, Inc42, Sifted, EU-Startups) are all covered already.
-2. VC / accelerator PORTFOLIO JOB BOARDS (biggest new source, researched 2026-11-29): most VCs and accelerators run a
+2. [PARTLY DONE Session 29: a16z + greylock via portfolio.py; Getro 403 and Consider CSRF are out; more
+   non-Getro/Consider VC boards can be added as `portfolios` entries after the same robots/sitemap check]
+   VC / accelerator PORTFOLIO JOB BOARDS (biggest new source, researched 2026-11-29): most VCs and accelerators run a
    job board of all their portfolio companies' openings, usually powered by Getro or Consider. Examples:
    jobs.a16z.com (~690 companies, ~18k jobs), jobs.techstars.com (Getro, ~4.3k jobs), jobs.sequoiacap.com,
    jobs.accel.com, jobs.lsvp.com (Lightspeed), jobs.bvp.com, jobs.greylock.com, jobs.kleinerperkins.com,

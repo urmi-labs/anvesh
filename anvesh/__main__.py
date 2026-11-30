@@ -77,6 +77,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         fetches=state.table("source_fetches"),
         careers=settings.careers, company_boards=state.table("company_boards"),
         board_queue=state.table("board_queue"), discover_boards=not dry_run,
+        portfolio_pages=state.table("portfolio_pages"),
     )
     excluded = state.table("excluded")
     if result.jobs is not None:

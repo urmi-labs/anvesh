@@ -43,19 +43,21 @@ def watched_boards(cache, settings, extra=()) -> list[tuple[str, dict]]:
     """(company key, company_boards record) of every board to watch: found boards plus `extra`
     (sources.yaml watch_companies, trusted as the user's own pick). A board listed twice is read once."""
     out = []
-    names = set()
+    names = set()  # "ats:slug" in lower case: Ashby slugs are not case-sensitive (ElevenLabs = elevenlabs)
     for company in extra:
+        if board_source(company.ats, company.slug).lower() in names:
+            continue
         record = {"name": company.name, "ats": company.ats, "slug": company.slug, "verified": True, "pinned": True}
         out.append((company.name.lower(), record))
-        names.add(board_source(company.ats, company.slug))
+        names.add(board_source(company.ats, company.slug).lower())
     for key, record in (cache.records.items() if cache is not None else []):
         if record.get("none") or record.get("ats") not in ATS or not record.get("slug"):
             continue
         if not record.get("verified") and not settings.watch_unverified:
             continue
-        if board_source(record["ats"], record["slug"]) in names:
+        if board_source(record["ats"], record["slug"]).lower() in names:
             continue
-        names.add(board_source(record["ats"], record["slug"]))
+        names.add(board_source(record["ats"], record["slug"]).lower())
         out.append((key, record))
     return out
 

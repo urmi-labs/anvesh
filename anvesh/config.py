@@ -117,11 +117,41 @@ class WatchCompany(BaseModel):
     slug: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
+class Portfolio(BaseModel):
+    """A VC / accelerator job board whose pages link to each portfolio company's own careers board.
+
+    Anvesh reads the board's pages (from its sitemap, or listed by hand), collects the company boards they link
+    to (Ashby, Greenhouse, Lever, ...) and board watch reads those. Only for sites whose robots.txt allows it;
+    sites that block non-browsers (Getro boards answer 403) are never worked around."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(pattern=r"^[a-z0-9_]+$")
+    enabled: bool = True
+    sitemap: str | None = None  # e.g. https://jobs.a16z.com/sitemap.xml
+    page_pattern: str | None = None  # regex: which sitemap pages are company job pages
+    pages: list[str] = []  # pages to read directly (sites without a sitemap); every board linked is kept
+    refresh_days: int = Field(7, ge=1)  # re-read the sitemap and each page this often
+    notes: str = ""
+
+    @model_validator(mode="after")
+    def has_pages(self) -> "Portfolio":
+        if not self.sitemap and not self.pages:
+            raise ValueError(f"portfolio {self.name}: needs a sitemap or pages")
+        if self.page_pattern:
+            try:
+                re.compile(self.page_pattern)
+            except re.error as exc:
+                raise ValueError(f"portfolio {self.name}: page_pattern is not a valid regex: {exc}") from exc
+        return self
+
+
 class SourcesConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sources: list[Source]
     watch_companies: list[WatchCompany] = []  # boards always read by board watch (you checked they are right)
+    portfolios: list[Portfolio] = []  # VC / accelerator boards whose company boards are collected for board watch
 
     @model_validator(mode="after")
     def names_are_unique(self) -> "SourcesConfig":
@@ -230,6 +260,8 @@ class CareersSettings(BaseModel):
     watch_interval_minutes: int = Field(120, ge=0)  # read each board at most this often
     watch_max_boards: int = Field(300, ge=0)  # boards read per run, least recently read first
     watch_seconds: int = Field(120, ge=0)  # stop reading boards after this long in one run (Actions minutes)
+    portfolio_pages_per_run: int = Field(40, ge=0)  # VC portfolio pages read per run; 0 = off
+    portfolio_seconds: int = Field(90, ge=0)  # stop reading portfolio pages after this long in one run
 
 
 class Settings(BaseModel):

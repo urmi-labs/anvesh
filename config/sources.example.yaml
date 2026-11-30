@@ -280,3 +280,17 @@ sources:
 #   - {name: PostHog, ats: ashby, slug: posthog}
 #   - {name: Grafana Labs, ats: greenhouse, slug: grafanalabs}
 watch_companies: []
+
+# VC / accelerator job boards: Anvesh reads their company pages only to find each portfolio company's OWN
+# careers board (Ashby, Greenhouse, Lever ...), which board watch then reads. Jobs are never taken from the VC
+# site. Only sites whose robots.txt allows it; boards that block non-browsers (Getro: Techstars, Accel, Blume
+# answer 403) and Consider boards (Sequoia, Lightspeed, Bessemer: their API needs a browser session) are left out.
+portfolios:
+  - name: a16z
+    sitemap: "https://jobs.a16z.com/sitemap.xml"
+    page_pattern: "^https://jobs\\.a16z\\.com/jobs/[^/?#]+$"   # one page per portfolio company
+    refresh_days: 7
+    notes: "~700 companies (checked 2026-11-30); each /jobs/<company> page links to that company's board"
+  - name: greylock
+    pages: ["https://jobs.greylock.com/jobs"]   # no sitemap: only the boards on its main jobs page
+    refresh_days: 3
