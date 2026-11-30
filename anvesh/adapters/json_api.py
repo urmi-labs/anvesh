@@ -153,7 +153,13 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
     return signals
 
 
-def fetch_json(source: Source, http: Http) -> list[Signal]:
+def _all_older(signals: list[Signal], cutoff: datetime) -> bool:
+    dated = [s.published for s in signals if s.published]
+    return bool(dated) and len(dated) == len(signals) and all(datetime.fromisoformat(d.replace("Z", "+00:00")) < cutoff
+                                                              for d in dated)
+
+
+def fetch_json(source: Source, http: Http, now: datetime | None = None) -> list[Signal]:
     try:
         response = http.get(source.url, conditional=source.conditional)
     except httpx.HTTPError as exc:
@@ -166,8 +172,12 @@ def fetch_json(source: Source, http: Http) -> list[Signal]:
         data = response.json()
     except (json.JSONDecodeError, ValueError) as exc:
         raise SourceError(f"{source.name}: reply is not JSON") from exc
-    signals = parse_records(source, data)
+    page = parse_records(source, data)
+    signals = list(page)
+    cutoff = ((now or datetime.now(UTC)) - timedelta(hours=source.until_hours)) if source.until_hours else None
     for _ in range(source.pages - 1):  # more pages: follow the cursor; a later page failing keeps what we have
+        if cutoff is not None and _all_older(page, cutoff):
+            break  # newest first: every later page is older still
         cursor = dig(data, source.cursor_field) if source.cursor_field else None
         if not cursor or not isinstance(cursor, (str, int)):
             break
@@ -176,7 +186,8 @@ def fetch_json(source: Source, http: Http) -> list[Signal]:
             if response.status_code != 200:
                 break
             data = response.json()
-            signals += parse_records(source, data)
+            page = parse_records(source, data)
+            signals += page
         except (httpx.HTTPError, ValueError, SourceError):
             break
     return signals

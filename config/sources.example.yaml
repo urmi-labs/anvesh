@@ -259,7 +259,8 @@ sources:
     region: REMOTE                # every job is remote; locationRestrictions says where you may live
     kind: job
     status: documented
-    pages: 10                     # 20 jobs a page, newest first; ~170 new jobs per 2 hours (checked 2026-11-30)
+    pages: 50                     # at most; 20 jobs a page, newest first. Posting comes in bursts (live
+    until_hours: 3                # 2026-11-30: 200 jobs in 27 min), so read until jobs are 3 h old, then stop
     cursor_field: nextCursor
     min_interval_minutes: 120
     items: jobs

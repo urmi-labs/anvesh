@@ -69,6 +69,7 @@ class Source(BaseModel):
     pages: int = Field(1, ge=1, le=50)  # json_api: pages read per run, following cursor_field (newest first)
     cursor_field: str | None = None  # json_api: dotted path to the next page's cursor in a reply ("nextCursor")
     cursor_param: str = "cursor"  # json_api: query parameter that takes that cursor
+    until_hours: int | None = Field(None, ge=1)  # json_api paging: stop once a page's jobs are all older than this
     fields: JsonFields | None = None  # json_api: field mapping
     notes: str = ""
 

@@ -44,7 +44,7 @@ def make_http(calls, fail_on="never"):
 def himalayas(**changes):
     example = yaml.safe_load((Path(__file__).parent.parent / "config" / "sources.example.yaml").read_text())
     data = next(s for s in example["sources"] if s["name"] == "himalayas")
-    data.update(changes)
+    data.update({"until_hours": None, **changes})  # test jobs are dated 2025: no age stop unless a test sets it
     return Source.model_validate(data)
 
 
@@ -78,3 +78,21 @@ def test_profile_judges_himalayas_jobs():
     result = filter_jobs(fetch_json(himalayas(), make_http([])), me)
     assert [s.company for s, _ in result.kept] == ["Co1", "Co3"]  # worldwide; India allowed
     assert {s.company: d.gate for s, d in result.dropped} == {"Co2": "location", "Co4": "seniority"}
+
+
+def test_until_hours_stops_paging_once_jobs_are_old():
+    """Himalayas posts in bursts (live 2026-11-30: 200 jobs within 27 minutes, then nothing for 2 hours)."""
+    now = datetime(2025, 11, 30, 12, 0, tzinfo=UTC)
+    fresh, old = 1764500000, 1764480000  # 2025-11-30 10:53 / 05:20 UTC
+    pages = {None: {"jobs": [job(1, when=fresh)], "nextCursor": "c2"},
+             "c2": {"jobs": [job(2, when=old)], "nextCursor": "c3"},
+             "c3": {"jobs": [job(3, when=old)], "nextCursor": "c4"}}
+    calls = []
+
+    def handler(request):
+        cursor = request.url.params.get("cursor")
+        calls.append(cursor)
+        return httpx.Response(200, content=json.dumps(pages[cursor]).encode())
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None)
+    signals = fetch_json(himalayas(pages=50, until_hours=3), http, now)
+    assert [s.company for s in signals] == ["Co1", "Co2"] and calls == [None, "c2"]  # c2 is all older than 3 h: stop

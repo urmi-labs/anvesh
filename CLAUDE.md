@@ -443,6 +443,9 @@ himalayas (https://himalayas.app/jobs/api, docs read 2026-11-30: cursor paging s
 totalCount ~120k with 60-day expiry -> ~170 new jobs per 2 h, so pages 10; fields title, guid (Himalayas page),
 companyName, pubDate (Unix s), description, locationRestrictions (list joined; empty = worldwide); region REMOTE).
 Not mapped yet: seniority array, timezoneRestrictions, salary fields. Private config needs the block. 515 tests.
+Session 32b: live 2026-11-30 05:19Z: 10 pages = 200 jobs spanning only 02:37-03:04Z (bursts; nothing newer for 2 h),
+0 fit. Docs: no search/filter parameters, sorted newest first. Added Source.until_hours (json_api paging): stop when
+every job on a page is older than now - until_hours (all dated). himalayas: pages 50, until_hours 3. 516 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
