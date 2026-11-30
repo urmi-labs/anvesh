@@ -346,6 +346,14 @@ key in title case). Verification: careers.name_words drops trailing legal words 
 "Lupa Labs Inc" matches job texts saying "Lupa Labs". Check live how many found boards are unverified (they are
 not watched); if many real ones, consider treating a board found via the source's own slug / website domain as
 verified. 461 tests.
+Live after 25: "watch: 8 of 8 due boards read (8 first time, recorded silently), 21 jobs"; "discovery: 20 looked up,
+9 boards found, 405 waiting"; company_boards: 18 boards (13 verified), 28 not found; run 1m30s.
+Session 25b (2026-11-30): the 5 unverified boards were all Workable slugs owned by OTHER companies with 0 jobs
+(10x-dental = Cognizant, contrario = Atlas Sourcing; a made-up slug gives 404). They stopped the search, so the
+real board on another ATS was never tried. Fix in find_board: a verified board ends the search; an unverified
+board WITH jobs is only a fallback (used if no verified one is found); an unverified EMPTY board is never a
+result. company_boards records store `jobs` (count); is_fresh treats unverified records without `jobs` (saved
+before this fix) as stale, so those companies are looked up again by discovery. 462 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on

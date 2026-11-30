@@ -347,8 +347,17 @@ def is_fresh(record: dict | None, now: datetime | None, recheck_days: int = 7, n
     """A cached company_boards record that is still good: found boards for recheck_days, not-found for not_found_days."""
     if record is None or now is None:
         return False
+    if not record.get("none") and not record.get("verified") and "jobs" not in record:
+        return False  # unverified board saved before 2026-11-30: may be an empty one of another company, look again
     days = (not_found_days or recheck_days) if record.get("none") else recheck_days
     return now - from_iso(record.get("checked", "1970-01-01T00:00:00Z")) < timedelta(days=days)
+
+
+def _cached(cache, key: str, name: str, board: "Board", now: datetime | None) -> "Board":
+    if cache is not None and now is not None:
+        cache.upsert(key, {"name": name, "ats": board.ats, "slug": board.slug, "verified": board.verified,
+                           "jobs": len(board.jobs), "checked": to_iso(now), "none": False}, now=now)
+    return board
 
 
 def find_board(name: str, http: Http, cache=None, now: datetime | None = None, ats_order: list[str] | None = None,
@@ -369,16 +378,22 @@ def find_board(name: str, http: Http, cache=None, now: datetime | None = None, a
         tries = [(record["ats"], record["slug"])]
     else:
         tries = _tries(slug_candidates(name, min_length, slug, website), ats_order, all_slugs_ats, other_ats_slugs)
+    fallback: Board | None = None
     for ats, candidate in tries:
         try:
             board = ATS[ats](candidate, http, name)
         except httpx.HTTPError:
             return None
-        if board is not None:
-            if cache is not None and now is not None:
-                cache.upsert(key, {"name": name, "ats": ats, "slug": candidate, "verified": board.verified, "checked": to_iso(now),
-                                   "none": False}, now=now)
-            return board
+        if board is None:
+            continue
+        if board.verified:
+            return _cached(cache, key, name, board, now)
+        # An unverified board may be another company's ("10x-dental" on Workable is Cognizant's): keep looking
+        # for a verified one. An empty unverified board says nothing about this company: never a result.
+        if board.jobs and fallback is None:
+            fallback = board
+    if fallback is not None:
+        return _cached(cache, key, name, fallback, now)
     if cache is not None and now is not None and tries:
         cache.upsert(key, {"none": True, "checked": to_iso(now)}, now=now)
     return None

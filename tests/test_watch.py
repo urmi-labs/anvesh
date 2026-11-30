@@ -108,3 +108,30 @@ def test_legal_words_do_not_block_verification():
     job = Signal("ashby:lupa", "Platform Engineer", "https://x/1", "Ashby", None, "GLOBAL", "Lupa Labs builds robots.")
     assert _named_in_jobs("Lupa Labs Inc", [job]) and not _named_in_jobs("Lupa Robotics Inc", [job])
     assert _same_name("Trella Inc", "Trella") and not _same_name("Embo Inc", "Embodied Robotics")
+
+
+def test_unverified_board_does_not_stop_the_search(tmp_path):
+    """Live 2026-11-30: Workable '10x-dental' is Cognizant's (0 jobs) and hid the real board elsewhere."""
+    import json as _json
+
+    from anvesh.careers import find_board, is_fresh
+
+    def handler(request):
+        host, path = request.url.host, request.url.path
+        if host == "apply.workable.com" and path.endswith("/10x-dental"):
+            return httpx.Response(200, content=_json.dumps({"name": "Cognizant Technology Solutions", "jobs": []}))
+        if host == "10x-dental.recruitee.com":
+            return httpx.Response(200, content=_json.dumps({"offers": [
+                {"title": "DevOps Engineer", "careers_url": "https://10x-dental.recruitee.com/o/devops",
+                 "company_name": "10x Dental", "location": "Remote", "published_at": "2026-11-29 10:00:00 UTC"}]}))
+        return httpx.Response(404)
+
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None)
+    cache = State(tmp_path).table("company_boards")
+    board = find_board("10x Dental", http, cache, NOW)
+    assert board is not None and (board.ats, board.verified) == ("recruitee", True)
+    assert cache.get("10x dental")["jobs"] == 1
+    old = {"name": "10x Dental", "ats": "workable", "slug": "10x-dental", "verified": False, "none": False,
+           "checked": to_iso(NOW)}
+    assert not is_fresh(old, NOW)  # saved before this fix: looked up again
+    assert is_fresh({**old, "jobs": 3}, NOW)

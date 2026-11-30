@@ -73,9 +73,10 @@ def test_greenhouse_board_verified_by_name():
     assert board.url == "https://job-boards.greenhouse.io/trella"
 
 
-def test_greenhouse_board_of_another_company_is_unverified():
-    board = find_board("Embo", make_http())
-    assert board.ats == "greenhouse" and not board.verified and board.label == "Greenhouse, unverified match"
+def test_empty_board_of_another_company_is_not_a_result():
+    # "embo" on Greenhouse belongs to Embodied Robotics and has no jobs: it says nothing about Embo
+    assert find_board("Embo", make_http()) is None
+    assert Board("greenhouse", "embo", False).label == "Greenhouse, unverified match"
 
 
 def test_lever_board_verified_when_name_in_jobs():
