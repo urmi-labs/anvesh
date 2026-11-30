@@ -312,6 +312,48 @@ main and in anvesh-data. Start the next session here, in this order:
    hiring.json > 120 days (or any long-lived list item) comes back as "new" once. Fix: when SeenStories.match finds a
    record in a run (not dry-run), touch it (upsert {} to refresh last_seen). (seen_jobs is already refreshed: Freshness
    upserts every job it checks.) Add a test with a fake clock crossing 120 days.
+1b. BOARD WATCH (added 2026-11-30 after comparing with hemant2ai/Freshly-Funded-Startups-Hiring, MIT, a public
+   board doing the same idea without profiles or alerts; its 1,743 roles on 2026-11-29 came almost all from this).
+   Gap: careers boards are looked up only for stories being SENT (max 15/run). The 449 YC companies recorded silently
+   on 2026-11-29, and every company already seen, are never checked again, so their new DevOps/SRE openings are missed.
+   Plan, one step per session:
+   a) Slugs: careers.slug_candidates also takes the source's own slug and the website's domain stem
+      (resend.com -> resend; yc-oss has `slug` and `website`). Order: given slug, domain stem, name slugs. To limit
+      requests, Lever/Workable/Recruitee/SmartRecruiters/Personio try only the first 2 candidates; Greenhouse/Ashby all.
+      json_api fields gain `slug` and `website`, passed on Signal (new optional fields).
+   b) Discovery queue: every company with a name (funding stories, yc_hiring records incl. silenced ones) is queued
+      in state table `board_queue`; each run probes at most settings careers.discover_per_run (default 40) not yet in
+      company_boards, newest first. Found -> company_boards (recheck_days 7); not found -> recheck after
+      careers.not_found_recheck_days (default 30) so we don't hammer 404s. yc_hiring filter like theirs: optional
+      `where` on team_size (yc-oss field `team_size`, e.g. <= 80) via a new numeric where form `{team_size: "<=80"}`.
+   c) Watch source: new adapter `boards` (kind job, no URL): each run re-reads every FOUND board in company_boards
+      (respecting min_interval_minutes per board, default 120, and the per-host gap in http.py), emits its jobs as
+      kind-job Signals with company set. They go through the normal job path: TitleFilter, years, location, 24h
+      freshness (Greenhouse updated_at is NOT the posted date: use first_published if present, else first_seen),
+      seen_jobs, repost check. First run of the watch source silent (19b) so it doesn't dump hundreds of old jobs.
+      settings careers.watch_max_boards (default 300) caps a run; dry-run prints boards read and jobs found per ATS.
+   d) Optional `watch_companies:` list in sources.yaml ({name, ats, slug}) for companies the user always wants watched
+      (seed in the PRIVATE config only, never in code): infra-heavy VC-backed boards from that repo's sources.json —
+      ashby: e2b, firecrawl, composio, triggerdev, resend, sarvam, modal, posthog, supabase, linear, cursor, replit,
+      elevenlabs, cognition; greenhouse: vercel, grafanalabs. Verify each on the maintainer's machine first.
+   e) Extras from the same data: yc-oss team_size shown in the mark/job line ("· team 12"); a "founding" tag when the
+      title says Founding or team <= 10; Ashby compensation (already requested with includeCompensation=true but not
+      parsed: read compensation.compensationTierSummary / summaryComponents) stored on Signal.salary for the salary
+      filter later, shown as stated.
+1c. HN "WHO IS HIRING" ADAPTER (FS9, moved up; that repo uses it for founder contacts). New adapter `hn_thread`:
+   find the latest thread via https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring (title starts
+   "Ask HN: Who is hiring"), read https://hn.algolia.com/api/v1/items/<id>, one kind-job Signal per top-level comment:
+   title = role part of the first line (posts are "Company | Role | Location | Remote/Onsite | ..."; if no role part,
+   title = first 120 chars), company = first part, location/remote parsed from the other parts with locations.py,
+   summary = whole comment (years + visa checks work on it), published = comment created_at (comments arrive all month,
+   so the 24h rule works), link = https://news.ycombinator.com/item?id=<comment id>. Optional source flag
+   funded_only (keep comments mentioning YC/seed/series A/founding, as that repo does). Emails in a comment are kept
+   for enrichment with label "found on <comment link>" (HARD RULE). Thread changes monthly: new thread = new source
+   items, not a first-run silence. Fixture test with a saved thread JSON.
+1d. Later, for open-source users (from the same repo; not needed for the maintainer): optional Slack/Discord webhook
+   and RSS output as other alert channels next to Telegram; a GitHub issue form to suggest a source/company. Skipped
+   on purpose: their web portal/CSV, hand-typed stage labels, equity/dilution simulator, link checker (we alert
+   within 24h). Their funding feeds (TechCrunch, TechFundingNews, Inc42, Sifted, EU-Startups) are all covered already.
 2. VC / accelerator PORTFOLIO JOB BOARDS (biggest new source, researched 2026-11-29): most VCs and accelerators run a
    job board of all their portfolio companies' openings, usually powered by Getro or Consider. Examples:
    jobs.a16z.com (~690 companies, ~18k jobs), jobs.techstars.com (Getro, ~4.3k jobs), jobs.sequoiacap.com,
