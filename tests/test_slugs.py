@@ -9,7 +9,7 @@ from anvesh.careers import _tries, domain_stem, find_board, mark_stories, slug_c
 from anvesh.config import CareersSettings, Settings, Source
 from anvesh.dedupe import Story
 from anvesh.signals import Signal
-from tests.test_careers import ME, make_http
+from test_careers import ME, make_http  # pytest puts tests/ on the import path
 
 NOW = datetime(2026, 11, 30, 4, 0, tzinfo=UTC)
 
