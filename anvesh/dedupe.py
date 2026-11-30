@@ -172,6 +172,17 @@ class SeenStories:
                 return key
         return None
 
+    def check(self, story: Story, now=None) -> str | None:
+        """match(), and refresh last_seen of the record it repeats.
+
+        Without the refresh, a story that stays in the feeds (a YC company on hiring.json) is pruned
+        after state.retention_days and comes back as new once. dry-run never saves, so this is safe there.
+        """
+        key = self.match(story)
+        if key is not None:
+            self.table.upsert(key, {}, now=now)
+        return key
+
     def remember(self, story: Story, now=None) -> None:
         """Call only after the story was really delivered."""
         key = self.match(story) or story_key(story)

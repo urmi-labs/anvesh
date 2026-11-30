@@ -127,7 +127,7 @@ def run_pass(
     filtered = apply_filters(funding, sources.sources, filters, now)
     stories = dedupe(filtered.kept, filters.dedupe)
     sector = filter_sector(stories, filters.sector)
-    new = [s for s in sector.kept if seen is None or seen.match(s) is None]
+    new = [s for s in sector.kept if seen is None or seen.check(s, now) is None]
     new_jobs, reposts = unsent_jobs(jobs, seen_jobs) if jobs is not None else ([], 0)
     first_run = first_run_sources(collected.ok, known_sources, now) if silent_first_run else set()
     silenced_stories = [s for s in new if set(s.sources) <= first_run]

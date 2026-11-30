@@ -303,15 +303,16 @@ as batches go by.
 Live 2026-11-29: first run of yc_hiring recorded 449 companies silently; dry-run careers on YC companies found
 boards for 7 of 15 (YC startups mostly use Ashby/Lever/Greenhouse). 427 tests at end of day 2026-11-29.
 
+Session 22 (2026-11-30): seen memory bug fixed. SeenStories.check(story, now) = match() + refresh last_seen of the
+matched record; pipeline.run_pass uses check() instead of match(). A story still in the feeds (YC company on
+hiring.json) is refreshed every run, so retention_days pruning only removes stories nobody repeats any more.
+dry-run state is read_only, so nothing is saved there. 429 tests.
+
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
 main and in anvesh-data. Start the next session here, in this order:
 
-1. BUG FIRST — seen memory expires: State.save prunes records by last_seen after state.retention_days (120). seen_stories
-   records are only written on delivery, never refreshed when a run sees the story again, so a YC company that stays on
-   hiring.json > 120 days (or any long-lived list item) comes back as "new" once. Fix: when SeenStories.match finds a
-   record in a run (not dry-run), touch it (upsert {} to refresh last_seen). (seen_jobs is already refreshed: Freshness
-   upserts every job it checks.) Add a test with a fake clock crossing 120 days.
+1. [DONE Session 22] seen memory refresh.
 1b. BOARD WATCH (added 2026-11-30 after comparing with hemant2ai/Freshly-Funded-Startups-Hiring, MIT, a public
    board doing the same idea without profiles or alerts; its 1,743 roles on 2026-11-29 came almost all from this).
    Gap: careers boards are looked up only for stories being SENT (max 15/run). The 449 YC companies recorded silently

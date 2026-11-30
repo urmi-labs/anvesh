@@ -138,3 +138,33 @@ def test_record_is_readable_json(tmp_path):
     line = (tmp_path / "seen_stories.jsonl").read_text(encoding="utf-8")
     assert '"title": "Kabeer Biswas’ M Raises $9 Mn Led By RTP Global"' in line
     assert '"amounts": [["usd", 9000000]]' in line
+
+
+def test_story_still_in_the_feeds_is_not_forgotten(tmp_path):
+    """A record refreshed by check() survives retention; one never seen again is pruned."""
+    from datetime import timedelta
+    seen = remembered(tmp_path, sig("Acme raises $5M", "yc", "https://yc.com/acme"),
+                      sig("Zeta raises $7M", "yc", "https://yc.com/zeta"))
+    [acme] = dedupe([sig("Acme raises $5M", "yc", "https://yc.com/acme")], DedupeSettings())
+    state = State(tmp_path)
+    seen = SeenStories(state.table("seen_stories"), DedupeSettings())
+    for day in range(10, 200, 10):  # a run every 10 days for 190 days; acme stays on the list
+        now = NOW + timedelta(days=day)
+        assert seen.check(acme, now) == "https://yc.com/acme"
+        state.table("seen_stories").prune(120, now=now)
+    state.table("seen_stories").save()
+    table = State(tmp_path).table("seen_stories")
+    assert "https://yc.com/acme" in table
+    assert "https://yc.com/zeta" not in table
+
+
+def test_dry_run_check_saves_nothing(tmp_path):
+    from datetime import timedelta
+    remembered(tmp_path, sig("Acme raises $5M", "yc", "https://yc.com/acme"))
+    before = (tmp_path / "seen_stories.jsonl").read_text(encoding="utf-8")
+    state = State(tmp_path, read_only=True)
+    seen = SeenStories(state.table("seen_stories"), DedupeSettings())
+    [acme] = dedupe([sig("Acme raises $5M", "yc", "https://yc.com/acme")], DedupeSettings())
+    assert seen.check(acme, NOW + timedelta(days=5)) is not None
+    state.save()
+    assert (tmp_path / "seen_stories.jsonl").read_text(encoding="utf-8") == before
