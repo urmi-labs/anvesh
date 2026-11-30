@@ -204,6 +204,9 @@ class CareersSettings(BaseModel):
     all_slugs_ats: list[Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]] = [
         "greenhouse", "ashby"]  # these job systems are tried with every slug guess ...
     other_ats_slugs: int = Field(2, ge=1)  # ... the others only with the first N guesses (fewer requests per company)
+    not_found_recheck_days: int = Field(30, ge=1)  # a company with no board found is tried again after this many days
+    discover_per_run: int = Field(20, ge=0)  # queued companies (board_queue) looked up per run; 0 = no discovery
+    discover_seconds: int = Field(120, ge=0)  # stop discovering after this long in one run (Actions minutes)
 
 
 class Settings(BaseModel):

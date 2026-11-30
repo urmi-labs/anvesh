@@ -45,3 +45,8 @@ careers:
   # Slug guesses, best first: the source's slug (yc-oss), the website's domain (resend.com -> resend), then the name.
   all_slugs_ats: [greenhouse, ashby]   # tried with every guess (most startups use these)
   other_ats_slugs: 2                   # the other job systems only with the first 2 guesses (fewer requests)
+  not_found_recheck_days: 30       # no board found: try that company again after this many days
+  # Discovery: every funded startup Anvesh sees (news + YC list, even ones not sent) is queued; each run
+  # looks up a few that were never checked, so their boards are known for later.
+  discover_per_run: 20             # companies looked up per run; 0 = off
+  discover_seconds: 120            # stop after this many seconds per run (saves GitHub Actions minutes)

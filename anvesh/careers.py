@@ -322,16 +322,30 @@ def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:
     return bool(_words(name)) and any(pattern.search(f"{j.title} {j.summary}") for j in jobs)
 
 
+def company_key(name: str) -> str:
+    """Key of a company in the company_boards and board_queue tables: 'Lupa Robotics, Inc.' -> 'lupa robotics inc'."""
+    return " ".join(_words(name))
+
+
+def is_fresh(record: dict | None, now: datetime | None, recheck_days: int = 7, not_found_days: int | None = None) -> bool:
+    """A cached company_boards record that is still good: found boards for recheck_days, not-found for not_found_days."""
+    if record is None or now is None:
+        return False
+    days = (not_found_days or recheck_days) if record.get("none") else recheck_days
+    return now - from_iso(record.get("checked", "1970-01-01T00:00:00Z")) < timedelta(days=days)
+
+
 def find_board(name: str, http: Http, cache=None, now: datetime | None = None, ats_order: list[str] | None = None,
                recheck_days: int = 7, min_length: int = 3, slug: str = "", website: str = "",
-               all_slugs_ats: list[str] | None = None, other_ats_slugs: int | None = None) -> Board | None:
+               all_slugs_ats: list[str] | None = None, other_ats_slugs: int | None = None,
+               not_found_days: int | None = None) -> Board | None:
     """The startup's careers board with its open jobs, or None. Network errors count as not found this run
-    (nothing is cached for them, so the next run tries again)."""
+    (nothing is cached for them, so the next run tries again). A not-found result is reused for
+    not_found_days (default: recheck_days)."""
     ats_order = ats_order or list(ATS)
-    key = " ".join(_words(name))
+    key = company_key(name)
     record = cache.get(key) if cache is not None else None
-    fresh = record is not None and now is not None and (
-        now - from_iso(record.get("checked", "1970-01-01T00:00:00Z")) < timedelta(days=recheck_days))
+    fresh = is_fresh(record, now, recheck_days, not_found_days)
     tries: list[tuple[str, str]]
     if fresh and record.get("none"):
         return None
@@ -387,7 +401,8 @@ def mark_stories(stories, title_filter, http: Http, settings, cache=None, now: d
             continue
         lookups += 1
         board = find_board(name, http, cache, now, list(settings.ats), settings.recheck_days, settings.min_name_length,
-                           slug, website, list(settings.all_slugs_ats), settings.other_ats_slugs)
+                           slug, website, list(settings.all_slugs_ats), settings.other_ats_slugs,
+                           settings.not_found_recheck_days)
         fits = []
         if board is not None:
             for job in board.jobs:

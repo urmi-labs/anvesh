@@ -76,6 +76,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         known_sources=state.table("sources"), silent_first_run=settings.digest.silent_first_run,
         fetches=state.table("source_fetches"),
         careers=settings.careers, company_boards=state.table("company_boards"),
+        board_queue=state.table("board_queue"), discover_boards=not dry_run,
     )
     excluded = state.table("excluded")
     if result.jobs is not None:
@@ -125,6 +126,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         if result.jobs is not None:
             print_jobs(result.jobs)
         print_source_ages(result.new, now)
+        if result.discovery is not None:
+            print(f"[dry-run] discovery skipped (runs only in run): {result.discovery.waiting} companies waiting")
         for story in result.sector.dropped:
             print(f"[dry-run] not tech, dropped: [{story.signal.source}] {story.signal.title}")
         for number, message in enumerate(messages, 1):

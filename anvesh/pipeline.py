@@ -98,6 +98,7 @@ class Pass:
     silenced_stories: list[Story] = field(default_factory=list)  # new stories only from first-run sources
     silenced_jobs: list[Signal] = field(default_factory=list)  # new jobs from first-run sources
     marks: dict = field(default_factory=dict)  # story_key -> careers.Mark: roles that fit at that startup
+    discovery: object = None  # discovery.Discovery: queued companies looked up this run (None = not run)
 
 
 def run_pass(
@@ -114,6 +115,8 @@ def run_pass(
     fetches=None,
     careers: CareersSettings | None = None,
     company_boards=None,
+    board_queue=None,
+    discover_boards: bool = True,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language, now, fetches)
@@ -136,11 +139,21 @@ def run_pass(
     marks = {}
     if profile is not None and careers is not None and careers.enabled:
         marks = mark_stories(to_send, TitleFilter(profile), http, careers, company_boards, now)
-    return Pass(
+    discovery = None
+    if profile is not None and careers is not None and careers.enabled and board_queue is not None:
+        from anvesh.discovery import Discovery, discover, enqueue, pending
+        enqueue(board_queue, funding, sector.kept, now, careers.min_name_length)
+        if discover_boards and careers.discover_per_run:
+            discovery = discover(board_queue, company_boards, http, careers, now)
+        else:  # dry-run: no lookups, only how many are waiting
+            discovery = Discovery(waiting=len(pending(board_queue, company_boards, now, careers)))
+    result = Pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs, marks,
+        discovery,
     )
+    return result
 
 
 def first_run_sources(ok: list[str], known, now: datetime) -> set[str]:
@@ -214,6 +227,10 @@ def summary_line(p: Pass) -> str:
         fitting = [m for m in boards if m.fits]
         jobs_text += (f"; careers: {len(looked)} looked up, {len(boards)} boards, "
                       f"{len(fitting)} with roles that fit")
+    if p.discovery is not None:
+        d = p.discovery
+        timing = ", out of time" if d.out_of_time else ""
+        jobs_text += f"; discovery: {len(d.probed)} looked up, {len(d.found)} boards found, {d.waiting} waiting{timing}"
     return (
         f"fetched {len(collected.signals)} signals from {ok} sources "
         f"({len(collected.failed)} failed, {len(collected.skipped)} skipped); "

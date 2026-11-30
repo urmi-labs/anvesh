@@ -314,7 +314,17 @@ slug / website (yc_hiring maps both). careers.domain_stem(website): www dropped,
 stem, then the name slugs as before; a short name with a usable slug/website is now looked up. careers._tries:
 settings careers.all_slugs_ats (default greenhouse, ashby) get every guess, the other ATS only the first
 careers.other_ats_slugs (default 2). find_board / mark_stories pass slug + website. Cache key unchanged (name).
-Private config: add `slug: slug, website: website` to yc_hiring fields. 447 tests.
+Private config: add `slug: slug, website: website` to yc_hiring fields (done by the maintainer). 447 tests.
+Session 24 (2026-11-30, board watch step b): anvesh/discovery.py. enqueue(): every kind-funding signal with a
+company (yc_hiring, incl. silenced first-run records) and every tech story's company (sector.kept, incl. already
+seen) goes into state table board_queue (key careers.company_key(name); name, slug, website, source); refreshed
+each time it is seen, so it expires with retention_days once no source lists it; names with no usable slug skipped.
+pending(): queued companies without a fresh company_boards record (careers.is_fresh: found recheck_days 7,
+not found careers.not_found_recheck_days 30), never checked first, newest queued first. discover(): at most
+careers.discover_per_run (20) per run within careers.discover_seconds (120, saves Actions minutes; fake clock in
+tests), find_board caches results. run_pass(board_queue, discover_boards): after the marks; dry-run only counts
+("discovery skipped (runs only in run): N companies waiting"). Summary "; discovery: N looked up, B boards found,
+W waiting[, out of time]". Jobs from discovered boards are NOT sent yet (step c). 454 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -330,7 +340,7 @@ main and in anvesh-data. Start the next session here, in this order:
       (resend.com -> resend; yc-oss has `slug` and `website`). Order: given slug, domain stem, name slugs. To limit
       requests, Lever/Workable/Recruitee/SmartRecruiters/Personio try only the first 2 candidates; Greenhouse/Ashby all.
       json_api fields gain `slug` and `website`, passed on Signal (new optional fields).
-   b) Discovery queue: every company with a name (funding stories, yc_hiring records incl. silenced ones) is queued
+   b) [DONE Session 24, defaults 20/run + 120 s, not the 40 planned] Discovery queue: every company with a name (funding stories, yc_hiring records incl. silenced ones) is queued
       in state table `board_queue`; each run probes at most settings careers.discover_per_run (default 40) not yet in
       company_boards, newest first. Found -> company_boards (recheck_days 7); not found -> recheck after
       careers.not_found_recheck_days (default 30) so we don't hammer 404s. yc_hiring filter like theirs: optional
