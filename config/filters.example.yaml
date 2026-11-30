@@ -116,3 +116,16 @@ watchlist:
     - {name: "Index Ventures", words: ["index ventures"], boost: false}
     - {name: "Khosla", words: ["khosla ventures"], boost: false}
     - {name: "Greylock", words: ["greylock"], boost: false}
+
+# Weekly funding roundups ("Indian Startups Raised About $147 Mn This Week"): a matching kept story on one of
+# `hosts` is opened, and each row of its deal table becomes its own story (small deals that never get an
+# article of their own). Only add hosts whose robots.txt allows reading articles and that do not block bots
+# (yourstory.com answers with a Cloudflare challenge). Your title_patterns / hosts lists REPLACE the defaults.
+roundups:
+  enabled: true
+  title_patterns:
+    - 'raised .{0,40}\bthis week\b'
+    - 'weekly funding (roundup|report|rundown)'
+    - 'funding (roundup|galore)'
+  hosts: [inc42.com]
+  max_rows: 60

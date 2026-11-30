@@ -419,6 +419,22 @@ digest: story_line shows up to digest.max_backers (3) names after the headline; 
 stories naming a boosted entry first (before max_stories, so they are never held back); region grouping still
 applies after. Part B (splitting cohort / roundup articles into one story per startup) NOT built: check first how
 often such articles appear and whether the outlets' robots.txt allow reading article pages. 502 tests.
+Live 2026-11-30: watchlist on 6 weekend stories: 1 tagged (Astrobase · Peak XV), no wrong tags.
+Session 31 (2026-11-30, Next 3 part B, roundups). Checked on the maintainer's machine: Google News 30 days ~27
+"weekly funding" + ~16 cohort articles; robots.txt of inc42, entrackr, yourstory, startuptalky do not block
+article pages, BUT yourstory.com answers curl with a Cloudflare "Just a moment..." challenge -> not used. Inc42's
+weekly "Indian Startups Raised About $X This Week" has one deal table (Date, Name, Sector, Subsector, Business
+Model, Funding Round Size, Funding Round Type, Investors, Lead Investor; 15 rows on 2026-11-28 incl. $270K-$550K
+seed deals with no story of their own). anvesh/roundups.py: filters.yaml `roundups` (RoundupSettings: enabled,
+title_patterns regexes, hosts [inc42.com], max_rows 60). expand() runs on funding signals BEFORE apply_filters (the
+default funding exclude drops roundups as one story): a matching signal on an allowed host is fetched once (rows
+cached in state table `roundups`), table_rows() reads every table whose header has a startup-name column (rows with
+a different cell count, like "Source: Inc42", skipped; "–" = empty), each row -> Signal title "Lawvek raises $550K
+(Pre-Seed)", company = name, link = article?startup=<name>, summary = sector/model/investors + roundup title. No
+table or fetch failed -> the article stays one signal. Rows then go through window, funding patterns, dedupe (merges
+with the outlet's own story: same name + amount), tech filter, seen memory, marks and the discovery queue.
+Fixture tests/fixtures/inc42_roundup_2026-11-28.html = the real table, trimmed. Cohort articles ("startups
+selected for ...") NOT parsed yet: none in the feeds on 2026-11-30; add when a sample page exists. 510 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -479,7 +495,8 @@ main and in anvesh-data. Start the next session here, in this order:
    JSON endpoint the page itself calls (no login, no bot-protection bypass); if yes, add a `getro` / `consider` adapter
    and judge jobs with TitleFilter like any job source. If not public, skip — never scrape around protection.
    Indian boards to look for: Peak XV, Accel India, Lightspeed India, Blume, Elevation, Matrix/Z47, Nexus.
-3. [Part A watchlist DONE Session 30; part B splitting not started] ACCELERATOR COHORTS (FS6 + FS7 together): cohorts are announced as one news article listing many startups
+3. [Part A watchlist DONE Session 30; part B: weekly roundup tables DONE Session 31 (Inc42); cohort articles
+   not yet: need a sample page] ACCELERATOR COHORTS (FS6 + FS7 together): cohorts are announced as one news article listing many startups
    (e.g. Peak XV Surge 12: 18 startups, Sep 2026; Google for Startups Accelerator India 2026: 20 startups; Antler India
    cohorts; Accel Atoms; 100X.VC classes; a16z speedrun; Techstars demo days; EF). Plan: watchlist.yaml of accelerator
    names -> a funding story mentioning one is marked/boosted; and a parser that splits "Meet the N startups ..." /

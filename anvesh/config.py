@@ -458,6 +458,28 @@ class Watchlist(BaseModel):
     entries: list[WatchEntry] = Field(default_factory=lambda: list(DEFAULT_WATCHLIST))  # your list replaces this
 
 
+class RoundupSettings(BaseModel):
+    """Weekly funding roundups: one story per startup in the article's deal table (anvesh/roundups.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    # regexes on the headline; a matching kept funding story is opened and its tables read
+    title_patterns: list[str] = [r"raised .{0,40}\bthis week\b", r"weekly funding (roundup|report|rundown)",
+                                 r"funding (roundup|galore)"]
+    hosts: list[str] = ["inc42.com"]  # only sites whose robots.txt allows reading articles and that do not block bots
+    max_rows: int = Field(60, ge=1)  # startups taken from one article at most
+
+    @model_validator(mode="after")
+    def patterns_compile(self) -> "RoundupSettings":
+        for pattern in self.title_patterns:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f"roundups.title_patterns: {pattern!r} is not a valid regex: {exc}") from exc
+        return self
+
+
 class FiltersConfig(BaseModel):
     """filters.yaml: what counts as a match. Every field has a default, so the file is optional."""
 
@@ -469,6 +491,7 @@ class FiltersConfig(BaseModel):
     sector: SectorFilter = Field(default_factory=SectorFilter)
     jobs: JobsWindow = Field(default_factory=JobsWindow)
     watchlist: Watchlist = Field(default_factory=Watchlist)
+    roundups: RoundupSettings = Field(default_factory=RoundupSettings)
 
 
 def _read_yaml(path: Path) -> dict:

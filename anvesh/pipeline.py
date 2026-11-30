@@ -101,6 +101,7 @@ class Pass:
     discovery: object = None  # discovery.Discovery: queued companies looked up this run (None = not run)
     watch: object = None  # watch.Watch: found boards read this run (None = not run)
     harvest: object = None  # portfolio.Harvest: VC portfolio pages read this run (None = no portfolios)
+    roundups: object = None  # roundups.RoundupResult: weekly roundup articles split into one story per startup
 
 
 def run_pass(
@@ -120,6 +121,7 @@ def run_pass(
     board_queue=None,
     discover_boards: bool = True,
     portfolio_pages=None,
+    roundup_cache=None,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language, now, fetches)
@@ -146,7 +148,11 @@ def run_pass(
         freshness = Freshness(now, filters.jobs.hours, {s.name: s.lag_hours for s in sources.sources}, seen_jobs)
         jobs = filter_jobs([s for s in held if s.kind == "job"] + watched, TitleFilter(profile), freshness)
         held = [s for s in held if s.kind != "job"]
-    filtered = apply_filters(funding, sources.sources, filters, now)
+    from anvesh.roundups import expand
+    # split roundups BEFORE the funding filter: its default excludes roundups as one story, while their rows
+    # ("Lawvek raises $550K") are ordinary funding signals that the window and patterns then judge
+    roundups = expand(funding, filters.roundups, http, roundup_cache, now)
+    filtered = apply_filters(roundups.signals, sources.sources, filters, now)
     stories = dedupe(filtered.kept, filters.dedupe)
     sector = filter_sector(stories, filters.sector)
     new = [s for s in sector.kept if seen is None or seen.check(s, now) is None]
@@ -171,7 +177,7 @@ def run_pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs, marks,
-        discovery, watch, harvested,
+        discovery, watch, harvested, roundups,
     )
     return result
 
@@ -247,6 +253,10 @@ def summary_line(p: Pass) -> str:
         fitting = [m for m in boards if m.fits]
         jobs_text += (f"; careers: {len(looked)} looked up, {len(boards)} boards, "
                       f"{len(fitting)} with roles that fit")
+    if p.roundups is not None and (p.roundups.roundups or p.roundups.failed):
+        r = p.roundups
+        failed = f", {r.failed} could not be read" if r.failed else ""
+        jobs_text += f"; roundups: {r.roundups} split into {r.rows} startups{failed}"
     if p.harvest is not None:
         h = p.harvest
         maps = f"sitemap read: {', '.join(h.sitemaps)}, " if h.sitemaps else ""
