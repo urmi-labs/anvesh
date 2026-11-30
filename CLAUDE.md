@@ -435,6 +435,14 @@ table or fetch failed -> the article stays one signal. Rows then go through wind
 with the outlet's own story: same name + amount), tech filter, seen memory, marks and the discovery queue.
 Fixture tests/fixtures/inc42_roundup_2026-11-28.html = the real table, trimmed. Cohort articles ("startups
 selected for ...") NOT parsed yet: none in the feeds on 2026-11-30; add when a sample page exists. 510 tests.
+Live 2026-11-30: expand() on the real page: 1 roundup, 15 startups, 0 failed.
+Session 32 (2026-11-30, Next 4 Himalayas): json_api cursor paging: Source.pages (1..50), cursor_field (dotted path to
+the next cursor), cursor_param ("cursor"); validator: pages > 1 needs cursor_field. Page 1 as before (ETag allowed);
+later pages never conditional; a later page failing keeps what was read; null/missing cursor stops. Example source
+himalayas (https://himalayas.app/jobs/api, docs read 2026-11-30: cursor paging since 2026-08-21, 20 jobs/page,
+totalCount ~120k with 60-day expiry -> ~170 new jobs per 2 h, so pages 10; fields title, guid (Himalayas page),
+companyName, pubDate (Unix s), description, locationRestrictions (list joined; empty = worldwide); region REMOTE).
+Not mapped yet: seniority array, timezoneRestrictions, salary fields. Private config needs the block. 515 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -505,7 +513,7 @@ main and in anvesh-data. Start the next session here, in this order:
    Lightspeed India Ascends, Google for Startups Accelerator India, Venture Catalysts, Indian Angel Network.
    Global: YC (done via yc-oss), Techstars, Antler, Entrepreneur First, 500 Global, Seedcamp, South Park Commons,
    a16z speedrun, Pioneer, Plug and Play, SOSV/HAX, Alchemist, Neo.
-4. More JOB BOARDS: Himalayas (free public no-auth JSON API: https://himalayas.app/jobs/api, 20 per request, refreshed
+4. [Himalayas DONE Session 32] More JOB BOARDS: Himalayas (free public no-auth JSON API: https://himalayas.app/jobs/api, 20 per request, refreshed
    daily, has seniority/timezone/location restrictions; their terms: do not resubmit jobs to other job sites — Anvesh
    only alerts its own user, so OK; credit + link back). Remotive: SKIP (tiny feed ~15 jobs, 24h delay, max 4
    fetches/day, conflicting terms/robots). Working Nomads (check API). India: Cutshort, Instahyre, Hirist — check for

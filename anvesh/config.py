@@ -66,6 +66,9 @@ class Source(BaseModel):
     lag_hours: int = 0  # source publishes late; added to the 24-hour limit
     min_interval_minutes: int = 0  # source's own limit on how often it may be read
     items: str = ""  # json_api: dotted path to the list of records ("jobs", "data", "hits"); "" = top level
+    pages: int = Field(1, ge=1, le=50)  # json_api: pages read per run, following cursor_field (newest first)
+    cursor_field: str | None = None  # json_api: dotted path to the next page's cursor in a reply ("nextCursor")
+    cursor_param: str = "cursor"  # json_api: query parameter that takes that cursor
     fields: JsonFields | None = None  # json_api: field mapping
     notes: str = ""
 
@@ -81,6 +84,8 @@ class Source(BaseModel):
                 re.compile(pattern)
             except re.error as exc:
                 raise ValueError(f"where.{field_name}: {pattern!r} is not a valid regex: {exc}") from exc
+        if self.pages > 1 and not self.cursor_field:
+            raise ValueError("pages > 1 needs cursor_field (where the reply says how to get the next page)")
         if self.adapter == "json_api" and self.enabled and self.fields is None:
             raise ValueError("json_api sources need `fields` (at least title and link or link_template)")
         return self

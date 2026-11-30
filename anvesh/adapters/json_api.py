@@ -166,4 +166,17 @@ def fetch_json(source: Source, http: Http) -> list[Signal]:
         data = response.json()
     except (json.JSONDecodeError, ValueError) as exc:
         raise SourceError(f"{source.name}: reply is not JSON") from exc
-    return parse_records(source, data)
+    signals = parse_records(source, data)
+    for _ in range(source.pages - 1):  # more pages: follow the cursor; a later page failing keeps what we have
+        cursor = dig(data, source.cursor_field) if source.cursor_field else None
+        if not cursor or not isinstance(cursor, (str, int)):
+            break
+        try:
+            response = http.get(source.url, params={source.cursor_param: str(cursor)})
+            if response.status_code != 200:
+                break
+            data = response.json()
+            signals += parse_records(source, data)
+        except (httpx.HTTPError, ValueError, SourceError):
+            break
+    return signals

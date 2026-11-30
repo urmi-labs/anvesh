@@ -253,6 +253,23 @@ sources:
     location_tag: region          # WWR's <region>: "Anywhere in the World", "USA Only", "Europe Only"
     notes: "Example category. Swap the URL for the WWR category that matches your role"
 
+  - name: himalayas
+    adapter: json_api
+    url: "https://himalayas.app/jobs/api"
+    region: REMOTE                # every job is remote; locationRestrictions says where you may live
+    kind: job
+    status: documented
+    pages: 10                     # 20 jobs a page, newest first; ~170 new jobs per 2 hours (checked 2026-11-30)
+    cursor_field: nextCursor
+    min_interval_minutes: 120
+    items: jobs
+    fields: {title: title, link: guid, company: companyName, published: pubDate, summary: description,
+             location: locationRestrictions}
+    notes: >-
+      Himalayas remote jobs, free JSON API (https://himalayas.app/jobs/api, cursor paging). pubDate is the posted
+      time (Unix seconds). An empty locationRestrictions means worldwide. Jobs are only alerted to you, never
+      reposted; the alert links to the Himalayas page.
+
   - name: hn_jobs
     adapter: json_api
     url: "https://hn.algolia.com/api/v1/search_by_date?tags=job"
