@@ -29,6 +29,9 @@ digest:
   send_when_empty: false           # true = send the header even when nothing is new (a heartbeat)
   jobs_header: "New jobs that fit you: {jobs}"   # bold line before the jobs (needs profile.yaml)
   show_job_age: true               # "5h ago" after each job, from its posted date
+  show_salary: true                # pay as the job board states it (Ashby, Lever), never converted
+  show_team_size: true             # "team 12" when the YC list says how big the company is
+  founding_team_max: 10            # "founding" tag: title says Founding, or team of at most 10 (0 = title only)
   silent_first_run: true           # a source you add later: its first run is recorded, not sent
 
 careers:

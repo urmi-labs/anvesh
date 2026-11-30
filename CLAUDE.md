@@ -361,6 +361,16 @@ ats one of the 7, slug URL-safe). watch.watched_boards(extra) puts them first, t
 same ats:slug from company_boards (read once). run_pass watches them even without company_boards. Example file
 ends with an empty list + commented examples; the maintainer's list (from that repo's sources.json, checked on his
 machine first) lives only in anvesh-data. 465 tests.
+Live after 26: maintainer added 16 watch_companies (all answered with jobs, checked 2026-11-30); "watch: 23 of 23
+due boards read (23 first time, recorded silently), 872 jobs"; "discovery: 20 looked up, 9 boards found, 370 waiting".
+Session 27 (2026-11-30, board watch step e): Signal.team_size + Signal.salary. json_api fields team_size (whole
+number > 0, else None); yc_hiring maps team_size; board_queue records keep it; watch_boards(queue=) gives watched
+jobs the company's team_size. Salary as stated, never converted: Ashby compensation.compensationTierSummary (or
+scrapeableCompensationSalarySummary), Lever salaryRange via careers.lever_salary ("USD 90,000–120,000 per year").
+digest.job_line adds salary, "team N", "founding" (digest.is_founding: whole word Founding in the title, or
+team_size <= digest.founding_team_max, default 10, 0 = title only); settings digest.show_salary /
+show_team_size. Salary FILTER (profile min_salary) still later. Private config: add team_size: team_size to
+yc_hiring fields. BOARD WATCH (1b) DONE. 471 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -391,7 +401,7 @@ main and in anvesh-data. Start the next session here, in this order:
       (seed in the PRIVATE config only, never in code): infra-heavy VC-backed boards from that repo's sources.json —
       ashby: e2b, firecrawl, composio, triggerdev, resend, sarvam, modal, posthog, supabase, linear, cursor, replit,
       elevenlabs, cognition; greenhouse: vercel, grafanalabs. Verify each on the maintainer's machine first.
-   e) Extras from the same data: yc-oss team_size shown in the mark/job line ("· team 12"); a "founding" tag when the
+   e) [DONE Session 27] Extras from the same data: yc-oss team_size shown in the mark/job line ("· team 12"); a "founding" tag when the
       title says Founding or team <= 10; Ashby compensation (already requested with includeCompensation=true but not
       parsed: read compensation.compensationTierSummary / summaryComponents) stored on Signal.salary for the salary
       filter later, shown as stated.

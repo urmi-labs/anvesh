@@ -94,6 +94,13 @@ def age_text(published: str | None, now: datetime) -> str:
     return f"{hours}h ago" if hours < 48 else f"{hours // 24}d ago"
 
 
+def is_founding(job: Signal, team_max: int = 10) -> bool:
+    """An early-team role: the title says Founding, or the company is tiny (team_size <= team_max)."""
+    if re.search(r"\bfounding\b", job.title, re.IGNORECASE):
+        return True
+    return bool(team_max) and job.team_size is not None and job.team_size <= team_max
+
+
 def job_line(job: Signal, settings: DigestSettings, now: datetime) -> str:
     """'• <a href="link">DevOps Engineer</a> · Knack · Anywhere · 5h ago · wwr_devops'"""
     link = html.escape(job.link, quote=True)
@@ -102,6 +109,12 @@ def job_line(job: Signal, settings: DigestSettings, now: datetime) -> str:
         parts.append(html.escape(job.company, quote=False))
     if job.location:
         parts.append(html.escape(job.location, quote=False))
+    if settings.show_salary and job.salary:
+        parts.append(html.escape(job.salary, quote=False))
+    if settings.show_team_size and job.team_size:
+        parts.append(f"team {job.team_size}")
+    if is_founding(job, settings.founding_team_max):
+        parts.append("founding")
     age = age_text(job.published, now) if settings.show_job_age else ""
     if age:
         parts.append(age)

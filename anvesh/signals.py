@@ -18,6 +18,8 @@ class Signal:
     remote: bool | None = None  # job sources that say so explicitly (arbeitnow); None = not stated
     slug: str = ""  # the company's own short name at the source (yc-oss slug "trigger-dev"); helps find its careers board
     website: str = ""  # the company's website (yc-oss website); its domain is tried as a careers-board slug
+    team_size: int | None = None  # people at the company, when the source says (yc-oss team_size)
+    salary: str = ""  # pay as the job board states it ("$150K – $200K", "USD 90,000–120,000 per year"); never converted
 
     def to_dict(self) -> dict:
         return asdict(self)

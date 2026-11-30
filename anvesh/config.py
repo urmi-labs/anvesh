@@ -30,6 +30,7 @@ class JsonFields(BaseModel):
     remote: str | None = None  # a true/false field saying the job is remote (arbeitnow: remote)
     slug: str | None = None  # the company's short name at the source (yc-oss: slug), tried as a careers-board slug
     website: str | None = None  # the company's website (yc-oss: website); its domain is tried as a slug
+    team_size: str | None = None  # number of people at the company (yc-oss: team_size)
 
     @model_validator(mode="after")
     def has_a_link(self) -> "JsonFields":
@@ -184,6 +185,9 @@ class DigestSettings(BaseModel):
     send_when_empty: bool = False  # send the header even when there is nothing new
     jobs_header: str = "New jobs that fit you: {jobs}"  # bold line before the jobs; placeholder {jobs}
     show_job_age: bool = True  # "5h ago" after each job (from its posted date; nothing if it has none)
+    show_salary: bool = True  # pay as the job board states it, when it does (Ashby, Lever); never converted
+    show_team_size: bool = True  # "team 12" when the source says how big the company is (YC list)
+    founding_team_max: int = Field(10, ge=0)  # "founding" tag: title says Founding, or team at most this; 0 = title only
     silent_first_run: bool = True  # a newly added source's first run is recorded, not sent (no backlog dump)
 
     @model_validator(mode="after")

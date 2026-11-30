@@ -150,6 +150,18 @@ def _greenhouse(slug: str, http: Http, name: str) -> Board | None:
     return Board("greenhouse", slug, verified, jobs)
 
 
+def lever_salary(pay) -> str:
+    """Lever salaryRange {min, max, currency, interval} -> 'USD 90,000–120,000 per year'; no range -> ''."""
+    if not isinstance(pay, dict):
+        return ""
+    low, high = pay.get("min"), pay.get("max")
+    if not isinstance(low, (int, float)) and not isinstance(high, (int, float)):
+        return ""
+    amounts = "–".join(f"{int(v):,}" for v in (low, high) if isinstance(v, (int, float)))
+    interval = re.sub(r"-(salary|wage)$", "", clean_text(str(pay.get("interval") or ""))).replace("-", " ")
+    return " ".join(p for p in (clean_text(str(pay.get("currency") or "")), amounts, interval) if p)
+
+
 def _lever(slug: str, http: Http, name: str) -> Board | None:
     response = http.get(f"https://api.lever.co/v0/postings/{slug}", params={"mode": "json"})
     if response.status_code != 200:
@@ -172,7 +184,8 @@ def _lever(slug: str, http: Http, name: str) -> Board | None:
         summary = _plain(f"{job.get('descriptionPlain') or ''} {job.get('additionalPlain') or ''}")
         jobs.append(Signal(f"lever:{slug}", title, link, "Lever", parse_date(job.get("createdAt")), "GLOBAL",
                            summary, kind="job", company=name,
-                           location=clean_text((job.get("categories") or {}).get("location")), remote=remote))
+                           location=clean_text((job.get("categories") or {}).get("location")), remote=remote,
+                           salary=lever_salary(job.get("salaryRange"))))
     if not jobs:  # nothing to show or verify; an empty answer may not even be this company's board
         return None
     return Board("lever", slug, _named_in_jobs(name, jobs), jobs)
@@ -197,9 +210,11 @@ def _ashby(slug: str, http: Http, name: str) -> Board | None:
         if not title or not link:
             continue
         remote = job.get("isRemote") if isinstance(job.get("isRemote"), bool) else None
+        comp = job.get("compensation") if isinstance(job.get("compensation"), dict) else {}
+        salary = clean_text(comp.get("compensationTierSummary") or comp.get("scrapeableCompensationSalarySummary"))
         jobs.append(Signal(f"ashby:{slug}", title, link, "Ashby", parse_date(job.get("publishedAt")), "GLOBAL",
                            _plain(job.get("descriptionPlain")), kind="job", company=name,
-                           location=clean_text(job.get("location")), remote=remote))
+                           location=clean_text(job.get("location")), remote=remote, salary=salary))
     if not jobs:
         return None
     return Board("ashby", slug, _named_in_jobs(name, jobs), jobs)

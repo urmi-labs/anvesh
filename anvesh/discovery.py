@@ -35,12 +35,13 @@ def enqueue(queue, signals, stories, now: datetime, min_length: int = 3) -> int:
     for signal in signals:
         if signal.kind == "funding" and signal.company:
             found[company_key(signal.company)] = {"name": signal.company, "slug": signal.slug,
-                                                 "website": signal.website, "source": signal.source}
+                                                 "website": signal.website, "source": signal.source,
+                                                 "team_size": signal.team_size}
     for story in stories:
         name = story.signal.company or story_company([s.title for s in (story.signals or [story.signal])])
         if name and company_key(name) not in found:
             found[company_key(name)] = {"name": name, "slug": story.signal.slug, "website": story.signal.website,
-                                        "source": story.signal.source}
+                                        "source": story.signal.source, "team_size": story.signal.team_size}
     added = 0
     for key, data in found.items():
         if not slug_candidates(data["name"], min_length, data["slug"], data["website"]):

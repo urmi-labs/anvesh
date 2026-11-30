@@ -175,7 +175,7 @@ sources:
     items: ""
     where: {batch: "2025|2026", status: "^Active$"}   # recent batches only; change the years as batches go by
     fields: {title_template: "{name} (YC {batch}): {one_liner}", link: url, company: name, summary: long_description,
-             slug: slug, website: website}   # slug + website: tried first when looking for the careers board
+             slug: slug, website: website, team_size: team_size}   # slug + website: tried first when looking for the careers board
     notes: >-
       yc-oss: an open copy of the YC directory, rebuilt every few days (2026-11-28 to 30: no rebuild) (~1,500 hiring companies). A list, not posts: the
       first run records every company silently, then only companies NEW to the list are sent (seen memory).

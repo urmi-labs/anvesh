@@ -8,12 +8,13 @@ The jobs are ordinary kind-job Signals (source "<ats>:<slug>"), so they go throu
 title, years, location, the 24h rule, seen_jobs and the repost check. The first time a board is read,
 its jobs are recorded silently (like a new source), so a newly found board never floods Telegram.
 Read times live in the state table source_fetches under "board:<ats>:<slug>".
+Jobs get the company's team_size from board_queue (yc-oss), for the "team 12" / founding tag in alerts.
 sources.yaml `watch_companies` adds boards the user picked ({name, ats, slug}); they are read even if
 discovery never found them, and count as verified.
 """
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 import httpx
@@ -59,7 +60,8 @@ def watched_boards(cache, settings, extra=()) -> list[tuple[str, dict]]:
     return out
 
 
-def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time.monotonic, extra=()) -> Watch:
+def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time.monotonic, extra=(),
+                 queue=None) -> Watch:
     """Read the boards that are due (see module docstring)."""
     from anvesh.pipeline import too_soon  # local: pipeline imports this module
 
@@ -90,5 +92,7 @@ def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time
         if not last:
             result.first_time.add(name)
         if board is not None:
-            result.jobs.extend(board.jobs)
+            team = ((queue.get(key) or {}).get("team_size") if queue is not None else None) or record.get("team_size")
+            result.jobs.extend(replace(j, team_size=team) if isinstance(team, int) and not j.team_size else j
+                               for j in board.jobs)
     return result

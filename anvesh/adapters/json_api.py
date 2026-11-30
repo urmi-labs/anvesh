@@ -78,6 +78,12 @@ def _text(record: dict, key: str | None) -> str:
     return clean_text(value if isinstance(value, str) else "" if value is None else str(value))
 
 
+def _count(record: dict, key: str | None) -> int | None:
+    """A whole number field (team_size: 12 or "12"); anything else, 0 or missing = None."""
+    text = _text(record, key)
+    return int(text) if text.isdigit() and int(text) > 0 else None
+
+
 def _template(template: str, record: dict) -> str:
     """'{name} (YC {batch}): {one_liner}' with the record's values; a missing field becomes ''."""
     values = {k: clean_text(str(v)) for k, v in record.items() if v is not None and not isinstance(v, (dict, list))}
@@ -141,6 +147,7 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
                 remote=_flag(record, f.remote),
                 slug=_text(record, f.slug),
                 website=_text(record, f.website),
+                team_size=_count(record, f.team_size),
             )
         )
     return signals
