@@ -265,3 +265,13 @@ sources:
     items: hits
     fields: {title: title, link_template: "https://news.ycombinator.com/item?id={objectID}", published: created_at, summary: story_text}
     notes: "YC startups announcing launch, often near their seed round; a funded-no-job-post signal"
+
+# Careers boards that are always watched (board watch, settings.yaml careers.watch_*), whether or not
+# Anvesh found them itself. New jobs that fit your profile are sent like any other job; the first read of a
+# board is recorded silently. ats: greenhouse | lever | ashby | workable | recruitee | smartrecruiters | personio.
+# slug: the board's name in its URL (jobs.ashbyhq.com/<slug>, job-boards.greenhouse.io/<slug>, jobs.lever.co/<slug>).
+# Check each one opens before adding it. Example:
+# watch_companies:
+#   - {name: PostHog, ats: ashby, slug: posthog}
+#   - {name: Grafana Labs, ats: greenhouse, slug: grafanalabs}
+watch_companies: []

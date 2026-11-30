@@ -105,10 +105,21 @@ class Source(BaseModel):
         ]
 
 
+class WatchCompany(BaseModel):
+    """A company whose careers board is always watched (sources.yaml watch_companies), found or not."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    ats: Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]
+    slug: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
 class SourcesConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sources: list[Source]
+    watch_companies: list[WatchCompany] = []  # boards always read by board watch (you checked they are right)
 
     @model_validator(mode="after")
     def names_are_unique(self) -> "SourcesConfig":

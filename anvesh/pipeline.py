@@ -127,9 +127,10 @@ def run_pass(
     watch = None
     if profile is not None:
         watched = []
-        if careers is not None and careers.enabled and careers.watch_boards and company_boards is not None:
+        if careers is not None and careers.enabled and careers.watch_boards and (
+                company_boards is not None or sources.watch_companies):
             from anvesh.watch import watch_boards
-            watch = watch_boards(company_boards, http, careers, now, fetches)
+            watch = watch_boards(company_boards, http, careers, now, fetches, extra=sources.watch_companies)
             watched = watch.jobs
         freshness = Freshness(now, filters.jobs.hours, {s.name: s.lag_hours for s in sources.sources}, seen_jobs)
         jobs = filter_jobs([s for s in held if s.kind == "job"] + watched, TitleFilter(profile), freshness)

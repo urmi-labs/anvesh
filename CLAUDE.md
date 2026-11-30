@@ -354,6 +354,13 @@ real board on another ATS was never tried. Fix in find_board: a verified board e
 board WITH jobs is only a fallback (used if no verified one is found); an unverified EMPTY board is never a
 result. company_boards records store `jobs` (count); is_fresh treats unverified records without `jobs` (saved
 before this fix) as stale, so those companies are looked up again by discovery. 462 tests.
+Live after 25b: "watch: 5 of 5 due boards read (5 first time), 49 jobs"; "discovery: 20 looked up, 8 boards
+found, 390 waiting" (the 5 Workable records re-queued).
+Session 26 (2026-11-30, board watch step d): sources.yaml `watch_companies: [{name, ats, slug}]` (WatchCompany:
+ats one of the 7, slug URL-safe). watch.watched_boards(extra) puts them first, trusted as verified, and skips the
+same ats:slug from company_boards (read once). run_pass watches them even without company_boards. Example file
+ends with an empty list + commented examples; the maintainer's list (from that repo's sources.json, checked on his
+machine first) lives only in anvesh-data. 465 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -380,7 +387,7 @@ main and in anvesh-data. Start the next session here, in this order:
       freshness (Greenhouse updated_at is NOT the posted date: use first_published if present, else first_seen),
       seen_jobs, repost check. First run of the watch source silent (19b) so it doesn't dump hundreds of old jobs.
       settings careers.watch_max_boards (default 300) caps a run; dry-run prints boards read and jobs found per ATS.
-   d) Optional `watch_companies:` list in sources.yaml ({name, ats, slug}) for companies the user always wants watched
+   d) [DONE Session 26] Optional `watch_companies:` list in sources.yaml ({name, ats, slug}) for companies the user always wants watched
       (seed in the PRIVATE config only, never in code): infra-heavy VC-backed boards from that repo's sources.json —
       ashby: e2b, firecrawl, composio, triggerdev, resend, sarvam, modal, posthog, supabase, linear, cursor, replit,
       elevenlabs, cognition; greenhouse: vercel, grafanalabs. Verify each on the maintainer's machine first.

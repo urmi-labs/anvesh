@@ -8,6 +8,8 @@ The jobs are ordinary kind-job Signals (source "<ats>:<slug>"), so they go throu
 title, years, location, the 24h rule, seen_jobs and the repost check. The first time a board is read,
 its jobs are recorded silently (like a new source), so a newly found board never floods Telegram.
 Read times live in the state table source_fetches under "board:<ats>:<slug>".
+sources.yaml `watch_companies` adds boards the user picked ({name, ats, slug}); they are read even if
+discovery never found them, and count as verified.
 """
 
 import time
@@ -36,25 +38,34 @@ def board_source(ats: str, slug: str) -> str:
     return f"{ats}:{slug}"
 
 
-def watched_boards(cache, settings) -> list[tuple[str, dict]]:
-    """(company key, company_boards record) of every board to watch."""
+def watched_boards(cache, settings, extra=()) -> list[tuple[str, dict]]:
+    """(company key, company_boards record) of every board to watch: found boards plus `extra`
+    (sources.yaml watch_companies, trusted as the user's own pick). A board listed twice is read once."""
     out = []
+    names = set()
+    for company in extra:
+        record = {"name": company.name, "ats": company.ats, "slug": company.slug, "verified": True, "pinned": True}
+        out.append((company.name.lower(), record))
+        names.add(board_source(company.ats, company.slug))
     for key, record in (cache.records.items() if cache is not None else []):
         if record.get("none") or record.get("ats") not in ATS or not record.get("slug"):
             continue
         if not record.get("verified") and not settings.watch_unverified:
             continue
+        if board_source(record["ats"], record["slug"]) in names:
+            continue
+        names.add(board_source(record["ats"], record["slug"]))
         out.append((key, record))
     return out
 
 
-def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time.monotonic) -> Watch:
+def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time.monotonic, extra=()) -> Watch:
     """Read the boards that are due (see module docstring)."""
     from anvesh.pipeline import too_soon  # local: pipeline imports this module
 
     result = Watch()
     due = []
-    for key, record in watched_boards(cache, settings):
+    for key, record in watched_boards(cache, settings, extra):
         name = board_source(record["ats"], record["slug"])
         if fetches is not None and too_soon(f"board:{name}", settings.watch_interval_minutes, fetches, now):
             continue

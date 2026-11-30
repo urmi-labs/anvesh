@@ -135,3 +135,31 @@ def test_unverified_board_does_not_stop_the_search(tmp_path):
            "checked": to_iso(NOW)}
     assert not is_fresh(old, NOW)  # saved before this fix: looked up again
     assert is_fresh({**old, "jobs": 3}, NOW)
+
+
+def test_watch_companies_are_read_once_and_trusted(tmp_path):
+    from anvesh.config import WatchCompany
+    state = State(tmp_path)
+    cache, fetches = boards(state), state.table("source_fetches")
+    extra = [WatchCompany(name="Sooner", ats="lever", slug="sooner"),  # unverified in the cache, but picked by me
+             WatchCompany(name="Lupa", ats="ashby", slug="lupa")]  # also found by discovery: read once
+    w = watch_boards(cache, make_http(), CareersSettings(), NOW, fetches, extra=extra)
+    assert sorted(w.read) == ["ashby:lupa", "lever:sooner"]
+    assert {j.company for j in w.jobs} == {"Sooner", "Lupa"}
+
+
+def test_watch_companies_config():
+    import pytest
+    with pytest.raises(ValueError):
+        SourcesConfig.model_validate({"sources": [], "watch_companies": [{"name": "X", "ats": "taleo", "slug": "x"}]})
+    with pytest.raises(ValueError):
+        SourcesConfig.model_validate({"sources": [], "watch_companies": [{"name": "X", "ats": "ashby", "slug": "a b"}]})
+    ok = SourcesConfig.model_validate({"sources": [], "watch_companies": [{"name": "X", "ats": "ashby", "slug": "x"}]})
+    assert ok.watch_companies[0].slug == "x"
+
+
+def test_run_pass_watches_listed_companies_without_company_boards():
+    sources = SourcesConfig.model_validate({"sources": [], "watch_companies": [
+        {"name": "Lupa", "ats": "ashby", "slug": "lupa"}]})
+    p = run_pass(sources, FiltersConfig(), make_http(), NOW, profile=ME, careers=CareersSettings())
+    assert p.watch.read == ["ashby:lupa"] and [j.title for j in p.silenced_jobs] == ["Platform Engineer"]
