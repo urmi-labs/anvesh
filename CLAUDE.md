@@ -446,11 +446,35 @@ Not mapped yet: seniority array, timezoneRestrictions, salary fields. Private co
 Session 32b: live 2026-11-30 05:19Z: 10 pages = 200 jobs spanning only 02:37-03:04Z (bursts; nothing newer for 2 h),
 0 fit. Docs: no search/filter parameters, sorted newest first. Added Source.until_hours (json_api paging): stop when
 every job on a page is older than now - until_hours (all dated). himalayas: pages 50, until_hours 3. 516 tests.
+Live 2026-11-30 (checked by hand): Himalayas cursor works (120 unique of 120), but pubDate is a batch IMPORT time
+(20 jobs within 1-3 s around 02:38Z; 1000 jobs spanned 29 min). Following bursts costs 50 requests for mostly
+aggregated jobs, so the private config uses pages 10 + until_hours 3 (example file still says 50: lower it next
+time it is touched). seen_jobs (guid) stops re-imported jobs repeating. 0 of 200 fit the maintainer's profile.
+
+End of day 2026-11-30, live state: private settings.yaml careers.discover_per_run 60 / discover_seconds 300 (YC
+backlog ~130 waiting at 10:30 IST, clears in ~2 runs); portfolios a16z (668 pages waiting, ~2 days at 40/run) +
+greylock; ~90 boards watched incl. 16 watch_companies; hn_whoishiring live (December thread 2026-12-01 ~21:30 IST);
+himalayas live; runs take 5-7 min until the backlogs clear (watch GitHub Actions minutes: 2000/month).
 
 ## Next
-Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
-main and in anvesh-data. Start the next session here, in this order:
+Handoff 2026-11-30 (claude.ai chat, patches via git am). Done today: seen refresh, board watch (1b a-e), HN who is
+hiring (1c), VC portfolios (2: a16z + greylock), watchlist + Inc42 roundups (3), Himalayas (4, first part).
+Start the next session here, in this order:
+A. Check how the live state settled: discovery waiting -> 0, portfolios waiting -> 0, run time back to ~4-5 min,
+   Actions minutes used this month (Settings -> Billing). If tight: lower watch_max_boards / cron to every 3 h.
+B. Google News site: queries (finsmes, eu_startups, tech_eu, devops_com) returned 0 items for 1-2 days over the
+   US Thanksgiving weekend; re-check on a weekday (newest item date per site). If still stale, disable them.
+C. Item 4 rest: Indian job boards (Cutshort, Instahyre, Hirist): check from the maintainer's machine for public
+   feeds / JSON (robots.txt, no bot protection), like the VC board check. Wellfound + LinkedIn stay off-limits.
+D. Item 5: more news feeds (Laffaz, NextBillion, MENAbytes, Techpoint Africa, KrASIA, LatamList, Calcalist Ctech,
+   StrictlyVC) with the FS2 feed check.
+E. Cohort articles (item 3 rest): when a "startups selected for <accelerator>" article appears, save its page and
+   build a parser like roundups.py (likely lists, not tables).
+F. Session 20: `anvesh init` (only before open-sourcing).
+G. Later: company enrichment (email HARD RULE), salary filter (Signal.salary is now filled for Ashby/Lever),
+   time-zone limits in job posts, Himalayas seniority/timezone fields, notify_empty, crypto/web3 exclusion words.
 
+Older plan items, kept for reference:
 1. [DONE Session 22] seen memory refresh.
 1b. BOARD WATCH (added 2026-11-30 after comparing with hemant2ai/Freshly-Funded-Startups-Hiring, MIT, a public
    board doing the same idea without profiles or alerts; its 1,743 roles on 2026-11-29 came almost all from this).
