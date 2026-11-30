@@ -45,7 +45,7 @@ class Source(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a typo in a field name is an error, not ignored
 
     name: str = Field(pattern=r"^[a-z0-9_]+$")
-    adapter: Literal["rss", "json_api", "google_news"]
+    adapter: Literal["rss", "json_api", "google_news", "hn_thread"]
     kind: Literal["funding", "job", "launch"] = "funding"  # funding goes to the digest; others held for now
     url: str | None = None  # rss and json_api
     query: str | None = None  # google_news
@@ -61,6 +61,7 @@ class Source(BaseModel):
     all_funded: bool = False  # every item is a newly funded startup (YC directory): skip the "raises" patterns
     conditional: bool = True  # send the saved ETag; "304 unchanged" = no items. false for lists that must be
     # read in full every run (yc_hiring: its companies feed the careers discovery queue even when unchanged)
+    funded_only: bool = False  # hn_thread: keep only posts mentioning YC / seed / Series A / founding / early stage
     company_prefix: bool = False  # rss: titles look like "Company: Job title" (We Work Remotely); split them
     lag_hours: int = 0  # source publishes late; added to the 24-hour limit
     min_interval_minutes: int = 0  # source's own limit on how often it may be read

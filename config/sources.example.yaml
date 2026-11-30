@@ -182,12 +182,17 @@ sources:
       company: name makes the careers check look up the exact company.
 
   - name: hn_whoishiring
-    adapter: json_api
-    url: "https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring"
+    adapter: hn_thread
+    url: "https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=10"
     region: GLOBAL
+    kind: job
     status: documented
-    enabled: false
-    notes: "Finds the monthly thread; the jobs are its comments, which need their own adapter (later phase)"
+    min_interval_minutes: 120     # the thread is one big reply; every 2 hours is plenty
+    funded_only: false            # true = only posts mentioning YC / seed / Series A / founding / early stage
+    notes: >-
+      "Ask HN: Who is hiring?", posted on the 1st weekday of each month; hundreds of startups post openings as
+      comments all month ("Company | Role | Location | Remote | ..."). Each comment is one job, judged by your
+      profile like any job; the 24h rule uses the comment's time. Emails in posts stay in the text (enrichment later).
 
   - name: sec_formd
     adapter: json_api

@@ -371,6 +371,19 @@ digest.job_line adds salary, "team N", "founding" (digest.is_founding: whole wor
 team_size <= digest.founding_team_max, default 10, 0 = title only); settings digest.show_salary /
 show_team_size. Salary FILTER (profile min_salary) still later. Private config: add team_size: team_size to
 yc_hiring fields. BOARD WATCH (1b) DONE. 471 tests.
+Live 2026-11-30: private settings.yaml created (careers.discover_per_run 60, discover_seconds 300 to clear the YC
+backlog): "discovery: 60 looked up, 17 boards found, 310 waiting", run 5m10s; watch 31 boards.
+Session 28 (2026-11-30, HN who is hiring, FS9 / Next 1c): anvesh/adapters/hn_thread.py, adapter `hn_thread`
+(kind job). url = hn.algolia search_by_date tags=story,author_whoishiring; thread_id() = newest hit titled "Who is
+hiring" (skips "Who wants to be hired?" / Freelancer); items/<id> -> one Signal per TOP-LEVEL comment (replies and
+deleted comments skipped). parse_post(first line before <p>): split on "|"; first part = company; parts with
+remote/onsite/hybrid/anywhere words or a known place = location (unknown cities kept as written); role part =
+first non-place part with a role family or ROLE_WORDS; job type / pay / links (JOB_TERMS) are neither; no "|" ->
+title = the whole first line. remote from the whole line (remote -> True unless "no remote"; onsite/hybrid ->
+False). summary = whole comment (years, visa, emails stay in the text; enrichment later). published = comment
+time (24h rule). Both requests never conditional. Source.funded_only (hn_thread): only YC / seed / Series A /
+founding / early stage posts. Example source hn_whoishiring enabled with min_interval_minutes 120. Private config
+needs the same block (was json_api, disabled). 483 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -405,7 +418,7 @@ main and in anvesh-data. Start the next session here, in this order:
       title says Founding or team <= 10; Ashby compensation (already requested with includeCompensation=true but not
       parsed: read compensation.compensationTierSummary / summaryComponents) stored on Signal.salary for the salary
       filter later, shown as stated.
-1c. HN "WHO IS HIRING" ADAPTER (FS9, moved up; that repo uses it for founder contacts). New adapter `hn_thread`:
+1c. [DONE Session 28] HN "WHO IS HIRING" ADAPTER (FS9, moved up; that repo uses it for founder contacts). New adapter `hn_thread`:
    find the latest thread via https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring (title starts
    "Ask HN: Who is hiring"), read https://hn.algolia.com/api/v1/items/<id>, one kind-job Signal per top-level comment:
    title = role part of the first line (posts are "Company | Role | Location | Remote/Onsite | ..."; if no role part,
