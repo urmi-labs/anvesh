@@ -216,6 +216,7 @@ class DigestSettings(BaseModel):
     send_when_empty: bool = False  # send the header even when there is nothing new
     jobs_header: str = "New jobs that fit you: {jobs}"  # bold line before the jobs; placeholder {jobs}
     show_job_age: bool = True  # "5h ago" after each job (from its posted date; nothing if it has none)
+    max_backers: int = Field(3, ge=0)  # watchlist names shown after a story ("· Antler, Accel"); 0 = none
     show_salary: bool = True  # pay as the job board states it, when it does (Ashby, Lever); never converted
     show_team_size: bool = True  # "team 12" when the source says how big the company is (YC list)
     founding_team_max: int = Field(10, ge=0)  # "founding" tag: title says Founding, or team at most this; 0 = title only
@@ -395,6 +396,68 @@ class DedupeSettings(BaseModel):
     ignore_words: list[str] = Field(default_factory=lambda: list(DEFAULT_IGNORE_WORDS))
 
 
+class WatchEntry(BaseModel):
+    """One accelerator or investor to look for in funding stories."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)  # shown in the digest: "· Antler"
+    words: list[str] = Field(min_length=1)  # plain words or phrases, matched as whole words, any case
+    boost: bool = True  # true = stories naming it go first in their region (accelerators); false = tag only
+
+
+def _w(name: str, *words: str, boost: bool = True) -> WatchEntry:
+    return WatchEntry(name=name, words=list(words), boost=boost)
+
+
+DEFAULT_WATCHLIST = [
+    # accelerators: their startups are the earliest, smallest teams -> boosted
+    _w("Y Combinator", "y combinator", "ycombinator", "yc"),
+    _w("Techstars", "techstars"),
+    _w("Antler", "antler"),
+    _w("Entrepreneur First", "entrepreneur first"),
+    _w("500 Global", "500 global", "500 startups"),
+    _w("Seedcamp", "seedcamp"),
+    _w("South Park Commons", "south park commons"),
+    _w("a16z speedrun", "speedrun"),
+    _w("Plug and Play", "plug and play"),
+    _w("SOSV", "sosv"),
+    _w("Alchemist", "alchemist accelerator"),
+    _w("Peak XV Surge", "peak xv surge", "surge by peak xv", "sequoia surge"),
+    _w("Accel Atoms", "accel atoms"),
+    _w("100X.VC", "100x.vc", "100xvc", "100x vc"),
+    _w("100Unicorns", "100unicorns", "100 unicorns"),
+    _w("Google for Startups", "google for startups"),
+    _w("Venture Catalysts", "venture catalysts"),
+    _w("Indian Angel Network", "indian angel network"),
+    # investors: tagged, not boosted
+    _w("a16z", "a16z", "andreessen horowitz", boost=False),
+    _w("Sequoia", "sequoia", boost=False),
+    _w("Peak XV", "peak xv", boost=False),
+    _w("Accel", "accel", boost=False),
+    _w("Lightspeed", "lightspeed", boost=False),
+    _w("Elevation", "elevation capital", boost=False),
+    _w("Blume", "blume ventures", "blume", boost=False),
+    _w("Z47", "z47", "matrix partners india", boost=False),
+    _w("Nexus", "nexus venture partners", "nexus vp", boost=False),
+    _w("General Catalyst", "general catalyst", boost=False),
+    _w("Founders Fund", "founders fund", boost=False),
+    _w("Index Ventures", "index ventures", boost=False),
+    _w("Khosla", "khosla ventures", boost=False),
+    _w("Greylock", "greylock", boost=False),
+]
+
+
+class Watchlist(BaseModel):
+    """Accelerators and investors named in a funding story are shown after its headline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    match_fields: list[Literal["title", "summary"]] = ["title", "summary"]
+    entries: list[WatchEntry] = Field(default_factory=lambda: list(DEFAULT_WATCHLIST))  # your list replaces this
+
+
 class FiltersConfig(BaseModel):
     """filters.yaml: what counts as a match. Every field has a default, so the file is optional."""
 
@@ -405,6 +468,7 @@ class FiltersConfig(BaseModel):
     dedupe: DedupeSettings = Field(default_factory=DedupeSettings)
     sector: SectorFilter = Field(default_factory=SectorFilter)
     jobs: JobsWindow = Field(default_factory=JobsWindow)
+    watchlist: Watchlist = Field(default_factory=Watchlist)
 
 
 def _read_yaml(path: Path) -> dict:

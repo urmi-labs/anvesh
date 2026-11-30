@@ -46,10 +46,13 @@ def story_published(story: Story) -> str | None:
     return min(dates) if dates else None
 
 
-def story_line(story: Story, settings: DigestSettings, now: datetime | None = None) -> str:
-    """'• <a href="link">Headline</a> · 5h ago · inc42 +2'"""
+def story_line(story: Story, settings: DigestSettings, now: datetime | None = None, backers=()) -> str:
+    """'• <a href="link">Headline</a> · Antler, Accel · 5h ago · inc42 +2'"""
     link = html.escape(story.signal.link, quote=True)
     line = f'• <a href="{link}">{html.escape(story.signal.title, quote=False)}</a>'
+    names = [b.name for b in backers][: settings.max_backers]
+    if names:
+        line += " · " + html.escape(", ".join(names), quote=False)
     if settings.show_story_age and now is not None:
         age = age_text(story_published(story), now)
         if age:
@@ -141,12 +144,20 @@ def _region_rank(region: str, order: list[str]) -> tuple[int, str]:
 def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
                    limit: int = MAX_LEN, jobs: list[Signal] | None = None,
                    now: datetime | None = None, marks: dict | None = None,
-                   careers: CareersSettings | None = None) -> tuple[list[Message], int]:
+                   careers: CareersSettings | None = None, watchlist=None) -> tuple[list[Message], int]:
     """Messages to send, and how many stories were held back by max_stories.
 
     jobs: new jobs that fit the profile, sent after the stories under settings.jobs_header.
+    watchlist: filters.yaml watchlist; named accelerators / investors are shown, boosted ones go first.
     """
     jobs = list(jobs or [])
+    backers = {}
+    if watchlist is not None:
+        from anvesh.watchlist import Backers
+        finder = Backers(watchlist)
+        backers = {story_key(s): finder.of(s) for s in stories}
+        # stable: boosted stories first (so max_stories never holds them back), the rest keep their order
+        stories = sorted(stories, key=lambda s: not any(b.boost for b in backers[story_key(s)]))
     shown = stories[: settings.max_stories] if settings.max_stories else list(stories)
     held_back = len(stories) - len(shown)
     if not shown and not jobs and not settings.send_when_empty:
@@ -164,7 +175,7 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
     messages = [Message(header)]
     region = None
     for story in shown:
-        line = story_line(story, settings, now)
+        line = story_line(story, settings, now, backers.get(story_key(story), ()))
         extra = mark_line((marks or {}).get(story_key(story)), careers)
         if extra:
             line += "\n" + extra

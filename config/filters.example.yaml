@@ -76,3 +76,43 @@ jobs:
   # A job with no posted date counts from when Anvesh first saw it, so it is alerted once and then
   # dropped as stale instead of coming back every run.
   hours: 24
+
+# Accelerators and investors: named in a funding story's headlines or summaries -> shown after the headline
+# ("· Antler, Accel"). boost: true (accelerators) also moves the story to the top of its region.
+# Plain words, matched as whole words in any case. Your entries list REPLACES this default list.
+watchlist:
+  enabled: true
+  match_fields: [title, summary]
+  entries:
+    - {name: "Y Combinator", words: ["y combinator", "ycombinator", "yc"]}
+    - {name: "Techstars", words: ["techstars"]}
+    - {name: "Antler", words: ["antler"]}
+    - {name: "Entrepreneur First", words: ["entrepreneur first"]}
+    - {name: "500 Global", words: ["500 global", "500 startups"]}
+    - {name: "Seedcamp", words: ["seedcamp"]}
+    - {name: "South Park Commons", words: ["south park commons"]}
+    - {name: "a16z speedrun", words: ["speedrun"]}
+    - {name: "Plug and Play", words: ["plug and play"]}
+    - {name: "SOSV", words: ["sosv"]}
+    - {name: "Alchemist", words: ["alchemist accelerator"]}
+    - {name: "Peak XV Surge", words: ["peak xv surge", "surge by peak xv", "sequoia surge"]}
+    - {name: "Accel Atoms", words: ["accel atoms"]}
+    - {name: "100X.VC", words: ["100x.vc", "100xvc", "100x vc"]}
+    - {name: "100Unicorns", words: ["100unicorns", "100 unicorns"]}
+    - {name: "Google for Startups", words: ["google for startups"]}
+    - {name: "Venture Catalysts", words: ["venture catalysts"]}
+    - {name: "Indian Angel Network", words: ["indian angel network"]}
+    - {name: "a16z", words: ["a16z", "andreessen horowitz"], boost: false}
+    - {name: "Sequoia", words: ["sequoia"], boost: false}
+    - {name: "Peak XV", words: ["peak xv"], boost: false}
+    - {name: "Accel", words: ["accel"], boost: false}
+    - {name: "Lightspeed", words: ["lightspeed"], boost: false}
+    - {name: "Elevation", words: ["elevation capital"], boost: false}
+    - {name: "Blume", words: ["blume ventures", "blume"], boost: false}
+    - {name: "Z47", words: ["z47", "matrix partners india"], boost: false}
+    - {name: "Nexus", words: ["nexus venture partners", "nexus vp"], boost: false}
+    - {name: "General Catalyst", words: ["general catalyst"], boost: false}
+    - {name: "Founders Fund", words: ["founders fund"], boost: false}
+    - {name: "Index Ventures", words: ["index ventures"], boost: false}
+    - {name: "Khosla", words: ["khosla ventures"], boost: false}
+    - {name: "Greylock", words: ["greylock"], boost: false}

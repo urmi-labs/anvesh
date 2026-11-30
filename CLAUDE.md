@@ -408,6 +408,17 @@ keep all. portfolio_boards() -> WatchCompany list added to board watch's extra (
 watch.watched_boards de-duplicates ats:slug case-insensitively (ElevenLabs = elevenlabs). Jobs are never read
 from the VC site. dry-run reads nothing (counts waiting). Summary "; portfolios: [sitemap read: a16z, ]N pages
 read, B with a board, W waiting". Private config needs the portfolios block. 496 tests.
+Live 2026-11-30: "portfolios: sitemap read: a16z, 40 pages read, 27 with a board, 668 waiting"; watch 38 new boards
+(7052 jobs, silent); run 6m34s (Actions minutes: watch them until both backlogs clear).
+Session 30 (2026-11-30, accelerator watchlist, Next 3 part A): filters.yaml `watchlist` (Watchlist: enabled,
+match_fields [title, summary], entries [{name, words (plain, whole words, any case), boost}]; DEFAULT_WATCHLIST in
+config.py: 18 accelerators boost true, 14 investors boost false; a user list replaces it; filters.example.yaml lists
+the defaults and a test checks they are equal). anvesh/watchlist.py Backers.of(story): entries named across all the
+story's signals; boosted first; a name contained in another found name is dropped (Peak XV inside Peak XV Surge).
+digest: story_line shows up to digest.max_backers (3) names after the headline; build_messages(watchlist=) moves
+stories naming a boosted entry first (before max_stories, so they are never held back); region grouping still
+applies after. Part B (splitting cohort / roundup articles into one story per startup) NOT built: check first how
+often such articles appear and whether the outlets' robots.txt allow reading article pages. 502 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -468,7 +479,7 @@ main and in anvesh-data. Start the next session here, in this order:
    JSON endpoint the page itself calls (no login, no bot-protection bypass); if yes, add a `getro` / `consider` adapter
    and judge jobs with TitleFilter like any job source. If not public, skip — never scrape around protection.
    Indian boards to look for: Peak XV, Accel India, Lightspeed India, Blume, Elevation, Matrix/Z47, Nexus.
-3. ACCELERATOR COHORTS (FS6 + FS7 together): cohorts are announced as one news article listing many startups
+3. [Part A watchlist DONE Session 30; part B splitting not started] ACCELERATOR COHORTS (FS6 + FS7 together): cohorts are announced as one news article listing many startups
    (e.g. Peak XV Surge 12: 18 startups, Sep 2026; Google for Startups Accelerator India 2026: 20 startups; Antler India
    cohorts; Accel Atoms; 100X.VC classes; a16z speedrun; Techstars demo days; EF). Plan: watchlist.yaml of accelerator
    names -> a funding story mentioning one is marked/boosted; and a parser that splits "Meet the N startups ..." /
