@@ -156,3 +156,24 @@ def test_dry_run_only_counts(tmp_path):
                  discover_boards=False)
     assert p.discovery.waiting == 3 and p.discovery.probed == []
     assert calls == ["yc-oss.github.io/api/companies/hiring.json"]
+
+
+def test_unconditional_source_gives_records_when_unchanged(tmp_path):
+    """yc-oss went 2+ days without a rebuild: with ETags every run got 304 and no companies for the queue."""
+    from anvesh.adapters.json_api import fetch_json
+    sent_etag = []
+
+    def handler(request):
+        sent_etag.append(request.headers.get("If-None-Match"))
+        if request.headers.get("If-None-Match") == '"v1"':
+            return httpx.Response(304)
+        return httpx.Response(200, headers={"ETag": '"v1"'}, content=json.dumps(YC).encode())
+
+    state = State(tmp_path)
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None,
+                cache=state.table("http_cache"))
+    conditional = yc_sources().sources[0].model_copy(update={"conditional": True})
+    assert len(fetch_json(conditional, http)) == 3 and fetch_json(conditional, http) == []  # 304: nothing
+    full = yc_sources().sources[0].model_copy(update={"conditional": False})
+    assert len(fetch_json(full, http)) == 3 and len(fetch_json(full, http)) == 3
+    assert sent_etag[-1] is None  # no ETag sent, so never a 304

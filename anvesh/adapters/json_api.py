@@ -148,7 +148,7 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
 
 def fetch_json(source: Source, http: Http) -> list[Signal]:
     try:
-        response = http.get(source.url, conditional=True)
+        response = http.get(source.url, conditional=source.conditional)
     except httpx.HTTPError as exc:
         raise SourceError(f"{source.name}: {type(exc).__name__}") from exc
     if response.status_code == 304:

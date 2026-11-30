@@ -73,7 +73,7 @@ def fetch_feed(source: Source, http: Http, language: str = "en") -> list[Signal]
     signals = []
     for label, url, params in source.requests(language):
         try:
-            response = http.get(url, params=params, conditional=True)
+            response = http.get(url, params=params, conditional=source.conditional)
         except httpx.HTTPError as exc:
             raise SourceError(f"{label}: {type(exc).__name__}") from exc
         if response.status_code == 304:

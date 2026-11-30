@@ -325,6 +325,14 @@ careers.discover_per_run (20) per run within careers.discover_seconds (120, save
 tests), find_board caches results. run_pass(board_queue, discover_boards): after the marks; dry-run only counts
 ("discovery skipped (runs only in run): N companies waiting"). Summary "; discovery: N looked up, B boards found,
 W waiting[, out of time]". Jobs from discovered boards are NOT sent yet (step c). 454 tests.
+Session 24b (2026-11-30): first live run: "discovery: 3 looked up, 1 boards found, 0 waiting", queue only 6 (news).
+Cause: yc-oss had not been rebuilt since 2026-11-28 05:35 GMT (not daily!), so every run sent the saved ETag, got
+304 and no records -> YC companies never reached board_queue. Fix: Source.conditional (default true); false =
+no ETag sent, full body every run (rss + json_api). yc_hiring: conditional false (~2.6 MB per run; seen memory
+still stops repeats). Private config needs `conditional: false` on yc_hiring. Also checked 2026-11-30 09:00 IST:
+finsmes / eu_startups / tech_eu / devops_com google_news 0 items for when:1d and 2d (newest indexed: Fri 27 Nov,
+eu-startups Mon 01:45 UTC but no "raises"); 7d has 13-42. Weekend gap (US Thanksgiving), not a broken query:
+re-check on a weekday before changing their window. 455 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on

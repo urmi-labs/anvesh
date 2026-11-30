@@ -58,6 +58,8 @@ class Source(BaseModel):
     location_tag: str | None = None  # rss: element holding the job's location (We Work Remotely: region)
     where: dict[str, str] = {}  # json_api: keep only records whose field matches this regex, e.g. {batch: "2025|2026"}
     all_funded: bool = False  # every item is a newly funded startup (YC directory): skip the "raises" patterns
+    conditional: bool = True  # send the saved ETag; "304 unchanged" = no items. false for lists that must be
+    # read in full every run (yc_hiring: its companies feed the careers discovery queue even when unchanged)
     company_prefix: bool = False  # rss: titles look like "Company: Job title" (We Work Remotely); split them
     lag_hours: int = 0  # source publishes late; added to the 24-hour limit
     min_interval_minutes: int = 0  # source's own limit on how often it may be read
