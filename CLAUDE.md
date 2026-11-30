@@ -307,6 +307,14 @@ Session 22 (2026-11-30): seen memory bug fixed. SeenStories.check(story, now) = 
 matched record; pipeline.run_pass uses check() instead of match(). A story still in the feeds (YC company on
 hiring.json) is refreshed every run, so retention_days pruning only removes stories nobody repeats any more.
 dry-run state is read_only, so nothing is saved there. 429 tests.
+Session 23 (2026-11-30, board watch step a): better slug guesses. Signal.slug + Signal.website; json_api fields
+slug / website (yc_hiring maps both). careers.domain_stem(website): www dropped, country second level skipped
+(acme.co.in -> acme), label before a SHARED_HOSTS host (acme.vercel.app -> acme), the shared host itself
+(ycombinator.com, linkedin.com ...) -> "". slug_candidates(name, min_length, slug, website): source slug, domain
+stem, then the name slugs as before; a short name with a usable slug/website is now looked up. careers._tries:
+settings careers.all_slugs_ats (default greenhouse, ashby) get every guess, the other ATS only the first
+careers.other_ats_slugs (default 2). find_board / mark_stories pass slug + website. Cache key unchanged (name).
+Private config: add `slug: slug, website: website` to yc_hiring fields. 447 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -318,7 +326,7 @@ main and in anvesh-data. Start the next session here, in this order:
    Gap: careers boards are looked up only for stories being SENT (max 15/run). The 449 YC companies recorded silently
    on 2026-11-29, and every company already seen, are never checked again, so their new DevOps/SRE openings are missed.
    Plan, one step per session:
-   a) Slugs: careers.slug_candidates also takes the source's own slug and the website's domain stem
+   a) [DONE Session 23] Slugs: careers.slug_candidates also takes the source's own slug and the website's domain stem
       (resend.com -> resend; yc-oss has `slug` and `website`). Order: given slug, domain stem, name slugs. To limit
       requests, Lever/Workable/Recruitee/SmartRecruiters/Personio try only the first 2 candidates; Greenhouse/Ashby all.
       json_api fields gain `slug` and `website`, passed on Signal (new optional fields).

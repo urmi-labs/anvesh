@@ -16,6 +16,8 @@ class Signal:
     company: str = ""  # job sources name the company directly; empty for news
     location: str = ""  # job sources: where the job is, as the source wrote it ("Europe", "Berlin, Germany")
     remote: bool | None = None  # job sources that say so explicitly (arbeitnow); None = not stated
+    slug: str = ""  # the company's own short name at the source (yc-oss slug "trigger-dev"); helps find its careers board
+    website: str = ""  # the company's website (yc-oss website); its domain is tried as a careers-board slug
 
     def to_dict(self) -> dict:
         return asdict(self)

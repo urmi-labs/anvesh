@@ -8,7 +8,8 @@ Every ATS here publishes free, keyless data for exactly this (what their careers
   Recruitee        https://<slug>.recruitee.com/api/offers/                                 (has company_name)
   SmartRecruiters  https://api.smartrecruiters.com/v1/companies/<slug>/postings             (has company.name)
   Personio         https://<slug>.jobs.personio.de/xml                                      (XML, no name)
-A board is found by trying slugs made from the startup's name. A slug can belong to another company with
+A board is found by trying slugs: the source's own slug for the company (yc-oss), its website's domain
+(resend.com -> resend), then slugs made from the startup's name. A slug can belong to another company with
 the same name, so every board is checked: where the ATS states the company name it must match (whole
 words); otherwise (Lever, Ashby, Personio) the name must appear in the job texts. A board that cannot be checked is used, but marked "unverified".
 Results are cached in the state table company_boards (see CareersSettings.recheck_days).
@@ -63,18 +64,63 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", (text or "").lower())
 
 
-def slug_candidates(name: str, min_length: int = 3) -> list[str]:
-    """'Lupa Robotics' -> ['luparobotics', 'lupa-robotics', 'lupa']. Too-short names give [] (no lookup)."""
+# Hosts that are not the company's own domain: the label before them is the company's ("acme.vercel.app" -> acme);
+# on the host itself (a YC page, a LinkedIn page) there is no company domain at all.
+SHARED_HOSTS = ("ycombinator.com", "linkedin.com", "github.com", "github.io", "vercel.app", "netlify.app",
+                "notion.site", "webflow.io", "framer.website", "framer.ai", "carrd.co", "substack.com",
+                "medium.com", "wixsite.com", "x.com", "twitter.com", "facebook.com", "instagram.com")
+# Second-level parts of country domains: "acme.co.in" -> acme, not "co".
+SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov", "edu", "ltd", "plc"}
+
+
+def _usable(slug: str, min_length: int) -> bool:
+    return len(slug.replace("-", "")) >= min_length and not slug.replace("-", "").isdigit()
+
+
+def domain_stem(website: str) -> str:
+    """'https://www.resend.com/about' -> 'resend'; 'acme.co.in' -> 'acme'; 'acme.vercel.app' -> 'acme';
+    a shared host itself (ycombinator.com/companies/x) or no website -> ''."""
+    host = re.sub(r"^[a-z]+://", "", (website or "").strip().lower()).split("/")[0].split(":")[0]
+    host = host.removeprefix("www.")
+    if "." not in host:
+        return ""
+    for shared in SHARED_HOSTS:
+        if host == shared:
+            return ""
+        if host.endswith("." + shared):
+            return host[: -len(shared) - 1].split(".")[-1]
+    labels = host.split(".")
+    if len(labels) >= 3 and labels[-2] in SECOND_LEVEL and len(labels[-1]) == 2:
+        return labels[-3]
+    return labels[-2]
+
+
+def slug_candidates(name: str, min_length: int = 3, slug: str = "", website: str = "") -> list[str]:
+    """Slugs to try, best first: the source's slug, the website's domain, then from the name.
+    'Lupa Robotics' -> ['luparobotics', 'lupa-robotics', 'lupa']. Nothing usable (name "M", no slug) -> [] (no lookup)."""
+    out = []
+    given = "-".join(_words(slug))
+    if _usable(given, min_length):
+        out.append(given)
+    stem = domain_stem(website)
+    if _usable(stem, min_length):
+        out.append(stem)
     words = _words(name)
     joined = "".join(words)
-    if len(joined) < min_length or joined.isdigit():
-        return []
-    out = [joined]
-    if len(words) > 1:
-        out.append("-".join(words))
-        if len(words[0]) >= 4:
-            out.append(words[0])
+    if _usable(joined, min_length):
+        out.append(joined)
+        if len(words) > 1:
+            out.append("-".join(words))
+            if len(words[0]) >= 4:
+                out.append(words[0])
     return list(dict.fromkeys(out))
+
+
+def _tries(candidates: list[str], ats_order: list[str], all_slugs_ats=None, other_ats_slugs: int | None = None):
+    """(ats, slug) pairs, slug by slug. ATS outside all_slugs_ats get only the first other_ats_slugs slugs."""
+    wide = set(ats_order if all_slugs_ats is None else all_slugs_ats)
+    limit = len(candidates) if other_ats_slugs is None else other_ats_slugs
+    return [(ats, slug) for i, slug in enumerate(candidates) for ats in ats_order if ats in wide or i < limit]
 
 
 def _plain(text: str) -> str:
@@ -277,7 +323,8 @@ def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:
 
 
 def find_board(name: str, http: Http, cache=None, now: datetime | None = None, ats_order: list[str] | None = None,
-               recheck_days: int = 7, min_length: int = 3) -> Board | None:
+               recheck_days: int = 7, min_length: int = 3, slug: str = "", website: str = "",
+               all_slugs_ats: list[str] | None = None, other_ats_slugs: int | None = None) -> Board | None:
     """The startup's careers board with its open jobs, or None. Network errors count as not found this run
     (nothing is cached for them, so the next run tries again)."""
     ats_order = ats_order or list(ATS)
@@ -291,15 +338,15 @@ def find_board(name: str, http: Http, cache=None, now: datetime | None = None, a
     if fresh and record.get("ats") in ats_order:
         tries = [(record["ats"], record["slug"])]
     else:
-        tries = [(ats, slug) for slug in slug_candidates(name, min_length) for ats in ats_order]
-    for ats, slug in tries:
+        tries = _tries(slug_candidates(name, min_length, slug, website), ats_order, all_slugs_ats, other_ats_slugs)
+    for ats, candidate in tries:
         try:
-            board = ATS[ats](slug, http, name)
+            board = ATS[ats](candidate, http, name)
         except httpx.HTTPError:
             return None
         if board is not None:
             if cache is not None and now is not None:
-                cache.upsert(key, {"ats": ats, "slug": slug, "verified": board.verified, "checked": to_iso(now),
+                cache.upsert(key, {"ats": ats, "slug": candidate, "verified": board.verified, "checked": to_iso(now),
                                    "none": False}, now=now)
             return board
     if cache is not None and now is not None and tries:
@@ -334,11 +381,13 @@ def mark_stories(stories, title_filter, http: Http, settings, cache=None, now: d
         if name is None:
             marks[key] = Mark(None, looked_up=False)
             continue
-        if lookups >= settings.max_companies_per_run or not slug_candidates(name, settings.min_name_length):
+        slug, website = story.signal.slug, story.signal.website
+        if lookups >= settings.max_companies_per_run or not slug_candidates(name, settings.min_name_length, slug, website):
             marks[key] = Mark(name, looked_up=False)
             continue
         lookups += 1
-        board = find_board(name, http, cache, now, list(settings.ats), settings.recheck_days, settings.min_name_length)
+        board = find_board(name, http, cache, now, list(settings.ats), settings.recheck_days, settings.min_name_length,
+                           slug, website, list(settings.all_slugs_ats), settings.other_ats_slugs)
         fits = []
         if board is not None:
             for job in board.jobs:

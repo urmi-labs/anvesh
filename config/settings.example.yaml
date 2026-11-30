@@ -42,3 +42,6 @@ careers:
   min_name_length: 3               # never look up shorter names ("M"): too likely the wrong company
   show_not_found: true             # show "careers page not found"; false = show nothing then
   max_titles: 3                    # job titles listed per story, the rest as "+N more"
+  # Slug guesses, best first: the source's slug (yc-oss), the website's domain (resend.com -> resend), then the name.
+  all_slugs_ats: [greenhouse, ashby]   # tried with every guess (most startups use these)
+  other_ats_slugs: 2                   # the other job systems only with the first 2 guesses (fewer requests)

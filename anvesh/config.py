@@ -28,6 +28,8 @@ class JsonFields(BaseModel):
     summary: str | None = None
     location: str | None = None  # where the job is: jobGeo (jobicy), location (remoteok, arbeitnow)
     remote: str | None = None  # a true/false field saying the job is remote (arbeitnow: remote)
+    slug: str | None = None  # the company's short name at the source (yc-oss: slug), tried as a careers-board slug
+    website: str | None = None  # the company's website (yc-oss: website); its domain is tried as a slug
 
     @model_validator(mode="after")
     def has_a_link(self) -> "JsonFields":
@@ -199,6 +201,9 @@ class CareersSettings(BaseModel):
     min_name_length: int = Field(3, ge=1)  # shorter startup names ("M") are never looked up: too ambiguous
     show_not_found: bool = True  # "careers page not found" line; false = say nothing
     max_titles: int = Field(3, ge=1)  # job titles listed per story; the rest as "+N more"
+    all_slugs_ats: list[Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]] = [
+        "greenhouse", "ashby"]  # these job systems are tried with every slug guess ...
+    other_ats_slugs: int = Field(2, ge=1)  # ... the others only with the first N guesses (fewer requests per company)
 
 
 class Settings(BaseModel):

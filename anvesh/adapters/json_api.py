@@ -139,6 +139,8 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
                 company=_text(record, f.company),
                 location=_text(record, f.location),
                 remote=_flag(record, f.remote),
+                slug=_text(record, f.slug),
+                website=_text(record, f.website),
             )
         )
     return signals
