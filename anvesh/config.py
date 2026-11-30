@@ -209,6 +209,11 @@ class CareersSettings(BaseModel):
     not_found_recheck_days: int = Field(30, ge=1)  # a company with no board found is tried again after this many days
     discover_per_run: int = Field(20, ge=0)  # queued companies (board_queue) looked up per run; 0 = no discovery
     discover_seconds: int = Field(120, ge=0)  # stop discovering after this long in one run (Actions minutes)
+    watch_boards: bool = True  # read every found board each run and send its new jobs that fit (board watch)
+    watch_unverified: bool = False  # also read "unverified match" boards (may be another company's)
+    watch_interval_minutes: int = Field(120, ge=0)  # read each board at most this often
+    watch_max_boards: int = Field(300, ge=0)  # boards read per run, least recently read first
+    watch_seconds: int = Field(120, ge=0)  # stop reading boards after this long in one run (Actions minutes)
 
 
 class Settings(BaseModel):

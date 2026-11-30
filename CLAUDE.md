@@ -333,6 +333,19 @@ still stops repeats). Private config needs `conditional: false` on yc_hiring. Al
 finsmes / eu_startups / tech_eu / devops_com google_news 0 items for when:1d and 2d (newest indexed: Fri 27 Nov,
 eu-startups Mon 01:45 UTC but no "raises"); 7d has 13-42. Weekend gap (US Thanksgiving), not a broken query:
 re-check on a weekday before changing their window. 455 tests.
+Live after 24b: "discovery: 20 looked up, 8 boards found, 425 waiting" (run 1m22s).
+Session 25 (2026-11-30, board watch step c): anvesh/watch.py. watched_boards(): company_boards records with a
+board (verified only unless careers.watch_unverified). watch_boards(): boards not read in the last
+careers.watch_interval_minutes (120; state source_fetches key "board:<ats>:<slug>"), never-read first then least
+recently read, at most watch_max_boards (300) within watch_seconds (120); network error = counted, retried next run.
+run_pass: watched jobs join the other kind-job signals BEFORE filter_jobs (title, years, location, 24h, seen_jobs,
+reposts). A board read for the first time (Watch.first_time) has its new jobs silenced like a first-run source.
+dry-run reads boards too (state not saved). Summary "; watch: R of D due boards read (F first time, recorded
+silently), J jobs[, N failed][, out of time]". company_boards records now store `name` (old ones fall back to the
+key in title case). Verification: careers.name_words drops trailing legal words (Inc, Ltd, LLC, GmbH, Pvt ...) so
+"Lupa Labs Inc" matches job texts saying "Lupa Labs". Check live how many found boards are unverified (they are
+not watched); if many real ones, consider treating a board found via the source's own slug / website domain as
+verified. 461 tests.
 
 ## Next
 Handoff 2026-11-29 (end of a long session in claude.ai chat, patches applied with git am): everything above is live on
@@ -353,7 +366,7 @@ main and in anvesh-data. Start the next session here, in this order:
       company_boards, newest first. Found -> company_boards (recheck_days 7); not found -> recheck after
       careers.not_found_recheck_days (default 30) so we don't hammer 404s. yc_hiring filter like theirs: optional
       `where` on team_size (yc-oss field `team_size`, e.g. <= 80) via a new numeric where form `{team_size: "<=80"}`.
-   c) Watch source: new adapter `boards` (kind job, no URL): each run re-reads every FOUND board in company_boards
+   c) [DONE Session 25 as anvesh/watch.py in run_pass, not a sources.yaml adapter] Watch source: new adapter `boards` (kind job, no URL): each run re-reads every FOUND board in company_boards
       (respecting min_interval_minutes per board, default 120, and the per-host gap in http.py), emits its jobs as
       kind-job Signals with company set. They go through the normal job path: TitleFilter, years, location, 24h
       freshness (Greenhouse updated_at is NOT the posted date: use first_published if present, else first_seen),

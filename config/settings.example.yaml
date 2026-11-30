@@ -50,3 +50,10 @@ careers:
   # looks up a few that were never checked, so their boards are known for later.
   discover_per_run: 20             # companies looked up per run; 0 = off
   discover_seconds: 120            # stop after this many seconds per run (saves GitHub Actions minutes)
+  # Board watch: every board found above is read again each run; its NEW jobs (24h rule) that fit your
+  # profile are sent like any other job. A board read for the first time is recorded silently.
+  watch_boards: true
+  watch_unverified: false          # true = also read "unverified match" boards (may be another company)
+  watch_interval_minutes: 120      # read each board at most this often
+  watch_max_boards: 300            # boards per run, least recently read first
+  watch_seconds: 120               # stop after this many seconds per run (saves GitHub Actions minutes)

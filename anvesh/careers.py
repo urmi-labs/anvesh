@@ -205,9 +205,24 @@ def _ashby(slug: str, http: Http, name: str) -> Board | None:
     return Board("ashby", slug, _named_in_jobs(name, jobs), jobs)
 
 
+# Legal-form words left out when matching names: job texts say "Lupa Labs", rarely "Lupa Labs Inc".
+LEGAL_WORDS = {"inc", "incorporated", "llc", "ltd", "limited", "corp", "corporation", "co", "gmbh", "ag", "sa",
+               "sas", "bv", "pvt", "private", "plc", "oy", "ab", "srl", "pte"}
+
+
+def name_words(name: str) -> list[str]:
+    """'Lupa Labs, Inc.' -> ['lupa', 'labs']; a name that is only legal words keeps them."""
+    words = _words(name)
+    core = list(words)
+    while len(core) > 1 and core[-1] in LEGAL_WORDS:
+        core.pop()
+    return core
+
+
 def _same_name(name: str, other: str) -> bool:
-    """Whole words of `name`, in order, inside `other`: "Trella" ~ "Trella Inc", not "Embodied Robotics"."""
-    mine, theirs = _words(name), _words(other)
+    """Whole words of `name`, in order, inside `other`: "Trella" ~ "Trella Inc", not "Embodied Robotics".
+    Trailing legal words of `name` are ignored ("Trella Inc" ~ "Trella")."""
+    mine, theirs = name_words(name), _words(other)
     n = len(mine)
     return n > 0 and any(theirs[i:i + n] == mine for i in range(len(theirs) - n + 1))
 
@@ -318,8 +333,9 @@ ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby, "workable": 
 
 def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:
     """Lever and Ashby do not state the company name: it must appear in a job's title or text."""
-    pattern = re.compile(r"(?<![a-z0-9])" + r"\W*".join(map(re.escape, _words(name))) + r"(?![a-z0-9])", re.IGNORECASE)
-    return bool(_words(name)) and any(pattern.search(f"{j.title} {j.summary}") for j in jobs)
+    words = name_words(name)
+    pattern = re.compile(r"(?<![a-z0-9])" + r"\W*".join(map(re.escape, words)) + r"(?![a-z0-9])", re.IGNORECASE)
+    return bool(words) and any(pattern.search(f"{j.title} {j.summary}") for j in jobs)
 
 
 def company_key(name: str) -> str:
@@ -360,7 +376,7 @@ def find_board(name: str, http: Http, cache=None, now: datetime | None = None, a
             return None
         if board is not None:
             if cache is not None and now is not None:
-                cache.upsert(key, {"ats": ats, "slug": candidate, "verified": board.verified, "checked": to_iso(now),
+                cache.upsert(key, {"name": name, "ats": ats, "slug": candidate, "verified": board.verified, "checked": to_iso(now),
                                    "none": False}, now=now)
             return board
     if cache is not None and now is not None and tries:

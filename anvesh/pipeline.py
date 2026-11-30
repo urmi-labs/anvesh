@@ -99,6 +99,7 @@ class Pass:
     silenced_jobs: list[Signal] = field(default_factory=list)  # new jobs from first-run sources
     marks: dict = field(default_factory=dict)  # story_key -> careers.Mark: roles that fit at that startup
     discovery: object = None  # discovery.Discovery: queued companies looked up this run (None = not run)
+    watch: object = None  # watch.Watch: found boards read this run (None = not run)
 
 
 def run_pass(
@@ -123,9 +124,15 @@ def run_pass(
     funding = [s for s in collected.signals if s.kind == "funding"]
     held = [s for s in collected.signals if s.kind != "funding"]
     jobs = None
+    watch = None
     if profile is not None:
+        watched = []
+        if careers is not None and careers.enabled and careers.watch_boards and company_boards is not None:
+            from anvesh.watch import watch_boards
+            watch = watch_boards(company_boards, http, careers, now, fetches)
+            watched = watch.jobs
         freshness = Freshness(now, filters.jobs.hours, {s.name: s.lag_hours for s in sources.sources}, seen_jobs)
-        jobs = filter_jobs([s for s in held if s.kind == "job"], TitleFilter(profile), freshness)
+        jobs = filter_jobs([s for s in held if s.kind == "job"] + watched, TitleFilter(profile), freshness)
         held = [s for s in held if s.kind != "job"]
     filtered = apply_filters(funding, sources.sources, filters, now)
     stories = dedupe(filtered.kept, filters.dedupe)
@@ -134,7 +141,8 @@ def run_pass(
     new_jobs, reposts = unsent_jobs(jobs, seen_jobs) if jobs is not None else ([], 0)
     first_run = first_run_sources(collected.ok, known_sources, now) if silent_first_run else set()
     silenced_stories = [s for s in new if set(s.sources) <= first_run]
-    silenced_jobs = [j for j in new_jobs if j.source in first_run]
+    first_boards = watch.first_time if watch is not None else set()
+    silenced_jobs = [j for j in new_jobs if j.source in first_run or j.source in first_boards]
     to_send = [s for s in new if s not in silenced_stories]
     marks = {}
     if profile is not None and careers is not None and careers.enabled:
@@ -151,7 +159,7 @@ def run_pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs, marks,
-        discovery,
+        discovery, watch,
     )
     return result
 
@@ -227,6 +235,11 @@ def summary_line(p: Pass) -> str:
         fitting = [m for m in boards if m.fits]
         jobs_text += (f"; careers: {len(looked)} looked up, {len(boards)} boards, "
                       f"{len(fitting)} with roles that fit")
+    if p.watch is not None:
+        w = p.watch
+        first = f" ({len(w.first_time)} first time, recorded silently)" if w.first_time else ""
+        extra = (f", {len(w.failed)} failed" if w.failed else "") + (", out of time" if w.out_of_time else "")
+        jobs_text += f"; watch: {len(w.read)} of {w.due} due boards read{first}, {len(w.jobs)} jobs{extra}"
     if p.discovery is not None:
         d = p.discovery
         timing = ", out of time" if d.out_of_time else ""

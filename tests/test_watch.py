@@ -1,0 +1,110 @@
+"""Board watch step c: found boards are read each run and their new jobs go the normal job path."""
+
+from datetime import UTC, datetime, timedelta
+
+import httpx
+from test_discovery import make_http, yc_sources  # pytest puts tests/ on the import path
+
+from anvesh.config import CareersSettings, FiltersConfig, SourcesConfig
+from anvesh.http import Http
+from anvesh.pipeline import run_pass, summary_line
+from anvesh.profile import Profile
+from anvesh.state import State, to_iso
+from anvesh.watch import watch_boards, watched_boards
+
+# test_careers ASHBY: board "lupa" has "Platform Engineer", publishedAt 2026-11-28T09:00:00Z, remote
+NOW = datetime(2026, 11, 28, 20, 0, tzinfo=UTC)  # 11 h after the Lupa job was posted
+ME = Profile.model_validate({"roles": ["devops", "sre", "platform"], "experience_years": 1, "based_in": "india",
+                             "locations": ["india", "remote"], "visa": True})
+
+
+def boards(state):
+    cache = state.table("company_boards")
+    cache.upsert("lupa labs inc", {"name": "Lupa Labs Inc", "ats": "ashby", "slug": "lupa", "verified": True,
+                                   "checked": to_iso(NOW), "none": False}, now=NOW)
+    cache.upsert("sooner", {"name": "Sooner", "ats": "lever", "slug": "sooner", "verified": False,
+                            "checked": to_iso(NOW), "none": False}, now=NOW)
+    cache.upsert("nowhere labs", {"none": True, "checked": to_iso(NOW)}, now=NOW)
+    return cache
+
+
+def test_only_verified_boards_are_watched_by_default(tmp_path):
+    cache = boards(State(tmp_path))
+    assert [k for k, _ in watched_boards(cache, CareersSettings())] == ["lupa labs inc"]
+    assert len(watched_boards(cache, CareersSettings(watch_unverified=True))) == 2
+
+
+def test_first_read_then_interval_then_again(tmp_path):
+    state = State(tmp_path)
+    cache, fetches = boards(state), state.table("source_fetches")
+    first = watch_boards(cache, make_http(), CareersSettings(), NOW, fetches)
+    assert first.read == ["ashby:lupa"] and first.first_time == {"ashby:lupa"}
+    assert [j.title for j in first.jobs] == ["Platform Engineer"] and first.jobs[0].company == "Lupa Labs Inc"
+    calls = []
+    soon = watch_boards(cache, make_http(calls), CareersSettings(), NOW + timedelta(minutes=30), fetches)
+    assert soon.read == [] and soon.due == 0 and calls == []  # read 30 min ago, interval 120
+    later = watch_boards(cache, make_http(), CareersSettings(), NOW + timedelta(hours=3), fetches)
+    assert later.read == ["ashby:lupa"] and later.first_time == set()
+
+
+def test_caps_time_and_network_errors(tmp_path):
+    state = State(tmp_path)
+    cache, fetches = boards(state), state.table("source_fetches")
+    settings = CareersSettings(watch_unverified=True)
+    ticks = iter([0, 0, 200])
+    timed = watch_boards(cache, make_http(), settings, NOW, fetches, clock=lambda: next(ticks))
+    assert len(timed.read) == 1 and timed.out_of_time and timed.due == 2
+    broken = Http(client=httpx.Client(transport=httpx.MockTransport(lambda r: (_ for _ in ()).throw(
+        httpx.ConnectError("down")))), user_agent="t", sleep=lambda s: None)
+    failed = watch_boards(cache, broken, settings, NOW + timedelta(hours=3), fetches)
+    assert failed.read == [] and len(failed.failed) == 2
+    assert "board:lever:sooner" not in fetches  # never read: tried first again next run
+
+
+def run(state, now):
+    """Only board watch: no sources (so no marks re-checking boards)."""
+    return run_pass(SourcesConfig(sources=[]), FiltersConfig(), make_http(), now, profile=ME,
+                    known_sources=state.table("sources"),
+                    seen_jobs=state.table("seen_jobs"), fetches=state.table("source_fetches"),
+                    careers=CareersSettings(discover_per_run=0), company_boards=state.table("company_boards"),
+                    seen=None)
+
+
+def test_run_pass_first_read_silent_then_new_jobs_sent(tmp_path):
+    state = State(tmp_path)
+    boards(state)
+    first = run(state, NOW)
+    assert first.new_jobs == [] and [j.title for j in first.silenced_jobs] == ["Platform Engineer"]
+    assert "watch: 1 of 1 due boards read (1 first time, recorded silently), 1 jobs" in summary_line(first)
+    seen_jobs = state.table("seen_jobs")
+    for job in first.silenced_jobs:  # what `anvesh run` does with silenced jobs
+        seen_jobs.upsert(job.link.rstrip("/"), {"sent": to_iso(NOW), "silenced": True}, now=NOW)
+    # a new job appears on the board 3 hours later
+    from test_careers import ASHBY
+    ASHBY["/posting-api/job-board/lupa"]["jobs"].append(
+        {"title": "Site Reliability Engineer", "jobUrl": "https://jobs.ashbyhq.com/lupa/2", "location": "Remote",
+         "isRemote": True, "publishedAt": to_iso(NOW + timedelta(hours=2)), "descriptionPlain": "Keep robots up."})
+    try:
+        second = run(state, NOW + timedelta(hours=3))
+    finally:
+        ASHBY["/posting-api/job-board/lupa"]["jobs"].pop()
+    assert [j.title for j in second.new_jobs] == ["Site Reliability Engineer"]
+    assert second.silenced_jobs == [] and second.new_jobs[0].company == "Lupa Labs Inc"
+
+
+def test_watch_off(tmp_path):
+    state = State(tmp_path)
+    boards(state)
+    p = run_pass(yc_sources(), FiltersConfig(), make_http(), NOW, profile=ME, careers=CareersSettings(
+        watch_boards=False, discover_per_run=0), company_boards=state.table("company_boards"))
+    assert p.watch is None
+
+
+def test_legal_words_do_not_block_verification():
+    from anvesh.careers import _named_in_jobs, _same_name, name_words
+    from anvesh.signals import Signal
+    assert name_words("Lupa Labs, Inc.") == ["lupa", "labs"] and name_words("Acme Pvt Ltd") == ["acme"]
+    assert name_words("Inc") == ["inc"]  # nothing else left: keep it
+    job = Signal("ashby:lupa", "Platform Engineer", "https://x/1", "Ashby", None, "GLOBAL", "Lupa Labs builds robots.")
+    assert _named_in_jobs("Lupa Labs Inc", [job]) and not _named_in_jobs("Lupa Robotics Inc", [job])
+    assert _same_name("Trella Inc", "Trella") and not _same_name("Embo Inc", "Embodied Robotics")
