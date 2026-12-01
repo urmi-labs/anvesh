@@ -8,10 +8,11 @@ Every ATS here publishes free, keyless data for exactly this (what their careers
   Recruitee        https://<slug>.recruitee.com/api/offers/                                 (has company_name)
   SmartRecruiters  https://api.smartrecruiters.com/v1/companies/<slug>/postings             (has company.name)
   Personio         https://<slug>.jobs.personio.de/xml                                      (XML, no name)
+  Gem              https://api.gem.com/job_board/v0/<slug>/job_posts/                        (no name)
 A board is found by trying slugs: the source's own slug for the company (yc-oss), its website's domain
 (resend.com -> resend), then slugs made from the startup's name. A slug can belong to another company with
 the same name, so every board is checked: where the ATS states the company name it must match (whole
-words); otherwise (Lever, Ashby, Personio) the name must appear in the job texts. A board that cannot be checked is used, but marked "unverified".
+words); otherwise (Lever, Ashby, Personio, Gem) the name must appear in the job texts. A board that cannot be checked is used, but marked "unverified".
 Results are cached in the state table company_boards (see CareersSettings.recheck_days).
 """
 
@@ -36,9 +37,11 @@ BOARD_PAGES = {
     "recruitee": "https://{slug}.recruitee.com/",
     "smartrecruiters": "https://careers.smartrecruiters.com/{slug}",
     "personio": "https://{slug}.jobs.personio.de/",
+    "gem": "https://jobs.gem.com/{slug}",
 }
 ATS_NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workable": "Workable",
-             "recruitee": "Recruitee", "smartrecruiters": "SmartRecruiters", "personio": "Personio"}
+             "recruitee": "Recruitee", "smartrecruiters": "SmartRecruiters", "personio": "Personio",
+             "gem": "Gem"}
 MAX_XML_BYTES = 3_000_000  # Personio XML: larger answers are not a startup's job list
 
 
@@ -342,12 +345,37 @@ def _personio(slug: str, http: Http, name: str) -> Board | None:
     return Board("personio", slug, _named_in_jobs(name, jobs), jobs)
 
 
+def _gem(slug: str, http: Http, name: str) -> Board | None:
+    """Gem job board API: a JSON list of posts; unknown boards answer 404 (or an empty list)."""
+    data = _json(http.get(f"https://api.gem.com/job_board/v0/{slug}/job_posts/"))
+    if not isinstance(data, list):
+        return None
+    jobs = []
+    for job in data:
+        if not isinstance(job, dict):
+            continue
+        title, link = clean_text(job.get("title")), job.get("absolute_url") or ""
+        if not title or not link:
+            continue
+        place = clean_text((job.get("location") or {}).get("name")) if isinstance(job.get("location"), dict) else ""
+        kind = job.get("location_type")
+        remote = True if kind == "remote" else False if kind in ("in_office", "hybrid") else None
+        jobs.append(Signal(f"gem:{slug}", title, link, "Gem",
+                           parse_date(job.get("first_published_at") or job.get("created_at")), "GLOBAL",
+                           _plain(job.get("content_plain") or job.get("content")), kind="job", company=name,
+                           location=place, remote=remote))
+    if not jobs:
+        return None
+    return Board("gem", slug, _named_in_jobs(name, jobs), jobs)
+
+
 ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby, "workable": _workable,
-       "recruitee": _recruitee, "smartrecruiters": _smartrecruiters, "personio": _personio}
+       "recruitee": _recruitee, "smartrecruiters": _smartrecruiters, "personio": _personio,
+       "gem": _gem}
 
 
 def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:
-    """Lever and Ashby do not state the company name: it must appear in a job's title or text."""
+    """Lever, Ashby, Personio and Gem do not state the company name: it must appear in a job's title or text."""
     words = name_words(name)
     pattern = re.compile(r"(?<![a-z0-9])" + r"\W*".join(map(re.escape, words)) + r"(?![a-z0-9])", re.IGNORECASE)
     return bool(words) and any(pattern.search(f"{j.title} {j.summary}") for j in jobs)
@@ -358,9 +386,25 @@ def company_key(name: str) -> str:
     return " ".join(_words(name))
 
 
-def is_fresh(record: dict | None, now: datetime | None, recheck_days: int = 7, not_found_days: int | None = None) -> bool:
-    """A cached company_boards record that is still good: found boards for recheck_days, not-found for not_found_days."""
+# Job systems tried for not-found records saved before records listed them (2026-12-01, before Gem).
+FIRST_ATS = ("greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio")
+
+
+def untried(record: dict | None, ats_order: list[str] | None) -> list[str]:
+    """Job systems in ats_order that a not-found record has not tried yet (a job system added since)."""
+    if not record or not record.get("none") or ats_order is None:
+        return []
+    tried = set(record.get("tried") or FIRST_ATS)
+    return [ats for ats in ats_order if ats not in tried]
+
+
+def is_fresh(record: dict | None, now: datetime | None, recheck_days: int = 7, not_found_days: int | None = None,
+             ats_order: list[str] | None = None) -> bool:
+    """A cached company_boards record that is still good: found boards for recheck_days, not-found for not_found_days
+    (a not-found record is stale at once for a job system in ats_order it has not tried)."""
     if record is None or now is None:
+        return False
+    if untried(record, ats_order):
         return False
     if not record.get("none") and not record.get("verified") and "jobs" not in record:
         return False  # unverified board saved before 2026-11-30: may be an empty one of another company, look again
@@ -385,12 +429,18 @@ def find_board(name: str, http: Http, cache=None, now: datetime | None = None, a
     ats_order = ats_order or list(ATS)
     key = company_key(name)
     record = cache.get(key) if cache is not None else None
-    fresh = is_fresh(record, now, recheck_days, not_found_days)
+    fresh = is_fresh(record, now, recheck_days, not_found_days, ats_order)
     tries: list[tuple[str, str]]
     if fresh and record.get("none"):
         return None
+    new_ats = untried(record, ats_order)
+    partial = False  # True: only the newly added job systems are tried this time
     if fresh and record.get("ats") in ats_order:
         tries = [(record["ats"], record["slug"])]
+    elif new_ats and is_fresh(record, now, recheck_days, not_found_days):
+        # Not found recently on the other job systems: try only the ones added since.
+        tries = _tries(slug_candidates(name, min_length, slug, website), new_ats, all_slugs_ats, other_ats_slugs)
+        partial = True
     else:
         tries = _tries(slug_candidates(name, min_length, slug, website), ats_order, all_slugs_ats, other_ats_slugs)
     fallback: Board | None = None
@@ -410,7 +460,10 @@ def find_board(name: str, http: Http, cache=None, now: datetime | None = None, a
     if fallback is not None:
         return _cached(cache, key, name, fallback, now)
     if cache is not None and now is not None and tries:
-        cache.upsert(key, {"none": True, "checked": to_iso(now)}, now=now)
+        # A partial try keeps the old check time: the full re-check stays due on its own schedule.
+        tried = set(ats_order) | (set(record.get("tried") or FIRST_ATS) if partial else set())
+        checked = record["checked"] if partial else to_iso(now)
+        cache.upsert(key, {"none": True, "checked": checked, "tried": sorted(tried)}, now=now)
     return None
 
 

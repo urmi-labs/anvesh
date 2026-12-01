@@ -55,7 +55,7 @@ def pending(queue, cache, now: datetime, settings) -> list[dict]:
     out = []
     for key, record in queue.records.items():
         cached = cache.get(key) if cache is not None else None
-        if is_fresh(cached, now, settings.recheck_days, settings.not_found_recheck_days):
+        if is_fresh(cached, now, settings.recheck_days, settings.not_found_recheck_days, list(settings.ats)):
             continue
         checked = (cached or {}).get("checked", "")
         out.append((checked != "", checked, record.get("first_seen", ""), record))

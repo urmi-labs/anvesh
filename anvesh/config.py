@@ -113,13 +113,17 @@ class Source(BaseModel):
         ]
 
 
+# Job systems (ATS) Anvesh can read careers boards from (anvesh.careers.ATS).
+AtsName = Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio", "gem"]
+
+
 class WatchCompany(BaseModel):
     """A company whose careers board is always watched (sources.yaml watch_companies), found or not."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1)
-    ats: Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]
+    ats: AtsName
     slug: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -249,14 +253,14 @@ class CareersSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = True  # needs profile.yaml; without one, nothing is looked up
-    ats: list[Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]] = [
-        "greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]  # tried in this order
+    ats: list[AtsName] = [
+        "greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio", "gem"]  # tried in this order
     recheck_days: int = Field(7, ge=1)  # a found / not-found result is reused this long (state: company_boards)
     max_companies_per_run: int = Field(15, ge=1)  # stories beyond this are sent without a mark
     min_name_length: int = Field(3, ge=1)  # shorter startup names ("M") are never looked up: too ambiguous
     show_not_found: bool = True  # "careers page not found" line; false = say nothing
     max_titles: int = Field(3, ge=1)  # job titles listed per story; the rest as "+N more"
-    all_slugs_ats: list[Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio"]] = [
+    all_slugs_ats: list[AtsName] = [
         "greenhouse", "ashby"]  # these job systems are tried with every slug guess ...
     other_ats_slugs: int = Field(2, ge=1)  # ... the others only with the first N guesses (fewer requests per company)
     not_found_recheck_days: int = Field(30, ge=1)  # a company with no board found is tried again after this many days

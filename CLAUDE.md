@@ -282,6 +282,12 @@ board). Wildcard subdomains answering an HTML page are not boards. Default caree
 ashby, workable, recruitee, smartrecruiters, personio. Built from documented formats; live-verify each on the
 maintainer's machine (known boards: workable careers, recruitee yourcompany, smartrecruiters smartrecruiters,
 personio personio / dental21).
+FS3 Gem (2026-12-01): 8th ATS — api.gem.com/job_board/v0/<slug>/job_posts/ (keyless JSON list; absolute_url,
+title, content_plain, first_published_at, location.name, location_type remote|in_office|hybrid; no company name ->
+verified by job texts; 404/empty = no board). Live shape checked on jobs.gem.com/nominal (84 roles). Last in
+careers.ats; portfolio.py picks up jobs.gem.com/<slug> links. Not-found records now save "tried" (the ATS list);
+a record missing an ATS in careers.ats (old records = the first 7) is re-tried at once on the missing ATS only,
+keeping its old "checked" time. Private settings.yaml with its own careers.ats list must add gem by hand.
 FS1+FS2 session (2026-11-29): step 1 done — funding story lines show "· 5h ago" from story_published (earliest
 publish time among the story's headlines; settings digest.show_story_age); seen_stories records keep "published";
 dry-run prints "age of new stories by source, median (count)" (the per-source lag log). Step 2 done — 22 candidate

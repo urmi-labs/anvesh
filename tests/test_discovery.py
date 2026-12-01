@@ -81,9 +81,13 @@ def test_pending_order_and_fresh_records(tmp_path):
     queue.upsert("gone", {"name": "Gone"}, now=NOW)
     queue.upsert("stale", {"name": "Stale"}, now=NOW)
     cache.upsert("found", {"ats": "ashby", "slug": "found", "verified": True, "checked": to_iso(NOW - timedelta(days=2)), "none": False})
-    cache.upsert("gone", {"none": True, "checked": to_iso(NOW - timedelta(days=20))})  # not found 20 days ago: wait
+    cache.upsert("gone", {"none": True, "checked": to_iso(NOW - timedelta(days=20)),  # not found 20 days ago: wait
+                          "tried": list(settings.ats)})
     cache.upsert("stale", {"none": True, "checked": to_iso(NOW - timedelta(days=31))})  # 31 days: try again
     assert [r["name"] for r in pending(queue, cache, NOW, settings)] == ["Newer", "Old", "Stale"]
+    queue.upsert("pregem", {"name": "PreGem"}, now=NOW)
+    cache.upsert("pregem", {"none": True, "checked": to_iso(NOW - timedelta(days=20))})  # saved before Gem: try Gem
+    assert [r["name"] for r in pending(queue, cache, NOW, settings)] == ["Newer", "Old", "Stale", "PreGem"]  # oldest check first
 
 
 def test_discover_looks_up_a_few_and_caches(tmp_path):

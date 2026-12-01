@@ -291,7 +291,7 @@ sources:
 
 # Careers boards that are always watched (board watch, settings.yaml careers.watch_*), whether or not
 # Anvesh found them itself. New jobs that fit your profile are sent like any other job; the first read of a
-# board is recorded silently. ats: greenhouse | lever | ashby | workable | recruitee | smartrecruiters | personio.
+# board is recorded silently. ats: greenhouse | lever | ashby | workable | recruitee | smartrecruiters | personio | gem.
 # slug: the board's name in its URL (jobs.ashbyhq.com/<slug>, job-boards.greenhouse.io/<slug>, jobs.lever.co/<slug>).
 # Check each one opens before adding it. Example:
 # watch_companies:
