@@ -115,6 +115,14 @@ def _text(record: dict, key: str | None) -> str:
     return clean_text(value if isinstance(value, str) else "" if value is None else str(value))
 
 
+def _offsets(record: dict, key: str | None) -> tuple[float, ...]:
+    """A list of UTC offsets ([-5, 0, 5.5]) -> tuple; anything else -> () (not stated)."""
+    value = dig(record, key) if key else None
+    if not isinstance(value, list):
+        return ()
+    return tuple(float(v) for v in value if isinstance(v, (int, float)) and not isinstance(v, bool) and -12 <= v <= 14)
+
+
 def _count(record: dict, key: str | None) -> int | None:
     """A whole number field (team_size: 12 or "12"); anything else, 0 or missing = None."""
     text = _text(record, key)
@@ -186,7 +194,8 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
                 company=_text(record, f.company),
                 location=_text(record, f.location),
                 remote=_flag(record, f.remote, f.remote_values),
-                salary=_text(record, f.salary),
+                salary=_template(f.salary_template, record) if f.salary_template else _text(record, f.salary),
+                timezones=_offsets(record, f.timezones),
                 slug=_text(record, f.slug),
                 website=_text(record, f.website),
                 team_size=_count(record, f.team_size),

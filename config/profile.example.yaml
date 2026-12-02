@@ -41,6 +41,11 @@ min_salary: []
 #  - {currency: INR, amount: 1000000, period: year}
 #  - {currency: USD, amount: 4000, period: month}
 
+# Your time zone as hours from UTC (e.g. 5.5). Leave empty to use based_in's; needed when your country has
+# several zones (United States, Canada, Australia, Brazil, Mexico, Indonesia). Remote jobs that state the
+# UTC hours they hire in ("GMT-8 to GMT+2") are dropped when you are outside them.
+utc_offset:
+
 # Power users only: plain words. keep = rescue a title whose role family you did not pick (it cannot
 # rescue a too-senior title); exclude = always drop it.
 advanced:
@@ -48,3 +53,4 @@ advanced:
   exclude: []
   unmatched: drop        # drop | keep: titles with no role family at all, e.g. "Solutions Engineer"
   years_slack: 1         # a job may ask up to this many years more than you have ("3+ years" passes at 2)
+  timezone_slack: 1      # hours you can stretch outside a job's stated time zones

@@ -28,6 +28,8 @@ class JsonFields(BaseModel):
     summary: str | None = None
     summary_template: str | None = None  # several fields: "Experience: {jobFactSummary.experience}. {sanitizedComment}"
     salary: str | None = None  # pay as stated ("₹12L - ₹21L / yr"); shown in alerts, never converted
+    salary_template: str | None = None  # pay from several fields: "{currency} {minSalary} - {maxSalary} {salaryPeriod}"
+    timezones: str | None = None  # list of UTC offsets the job hires in (Himalayas: timezoneRestrictions)
     location: str | None = None  # where the job is: jobGeo (jobicy), location (remoteok, arbeitnow)
     remote: str | None = None  # a true/false field saying the job is remote (arbeitnow: remote)
     remote_values: dict[str, bool] = {}  # remote field holds words, not true/false: {remote_not_okay: false};

@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 
 from anvesh.industries import Avoid
 from anvesh.salary import below_minimum
+from anvesh.timezones import fmt, outside, ranges_in, user_offset
 from anvesh.profile import Profile
 from anvesh.roles import families_in, word_pattern
 from anvesh.dedupe import normalise_link
@@ -48,7 +49,7 @@ SENIORITY: list[tuple[int, list[str]]] = [
 @dataclass(frozen=True)
 class Decision:
     kept: bool
-    gate: str  # avoided | salary | exclude | seniority | keep | role | other_role | no_role | years_asked | location | too_old | stale
+    gate: str  # avoided | timezone | salary | exclude | seniority | keep | role | other_role | no_role | years_asked | location | too_old | stale
     word: str = ""  # the title word that decided it
     family: str = ""  # role family involved, if any
     min_years: int = 0  # seniority / years_asked: years the job implies
@@ -61,7 +62,7 @@ class Decision:
             return f"dropped: your exclude word '{self.word}'"
         if self.gate == "seniority":
             return f"dropped: too senior ('{self.word}' usually means {self.min_years}+ years)"
-        if self.gate in ("location", "avoided", "salary"):
+        if self.gate in ("location", "avoided", "salary", "timezone"):
             return f"dropped: {self.note}"
         if self.gate == "too_old":
             return f"dropped: posted {self.age_hours}h ago, older than {self.word}"
@@ -111,6 +112,15 @@ class TitleFilter:
         """A drop Decision if the job's title or company names an avoided industry or company, else None."""
         reason = self.avoid.job(signal) if self.avoid else None
         return Decision(False, "avoided", note=reason) if reason else None
+
+    def check_timezone(self, signal: "Signal") -> Decision | None:
+        """A drop Decision if the job states the UTC offsets it hires in and the user is clearly outside them."""
+        user = user_offset(self.profile)
+        if user is None or signal.remote is False:
+            return None
+        ranges = ranges_in(" \n ".join((signal.title, signal.location, signal.summary)))
+        reason = outside(user, self.profile.advanced.timezone_slack, ranges, signal.timezones)
+        return Decision(False, "timezone", word=reason, note=f"{reason}, you are {fmt(user)}") if reason else None
 
     def check_salary(self, signal: "Signal") -> Decision | None:
         """A drop Decision if the job states pay below the user's minimum in the same currency, else None."""
@@ -222,7 +232,7 @@ def filter_jobs(
     signals: list["Signal"], title_filter: TitleFilter, freshness: Freshness | None = None
 ) -> JobsResult:
     """Split job signals into kept and dropped, each with the Decision that says why.
-    Order: title, avoided industry/company, years asked, location, salary, then freshness (only jobs that passed the first two are recorded)."""
+    Order: title, avoided industry/company, years asked, location, time zone, salary, then freshness (only jobs that passed the first two are recorded)."""
     result = JobsResult(kept=[], dropped=[])
     for signal in signals:
         decision = title_filter.decide(signal.title)
@@ -232,6 +242,8 @@ def filter_jobs(
             decision = title_filter.check_years(signal.title, signal.summary) or decision
         if decision.kept:
             decision = title_filter.check_location(signal) or decision
+        if decision.kept:
+            decision = title_filter.check_timezone(signal) or decision
         if decision.kept:
             decision = title_filter.check_salary(signal) or decision
         if decision.kept and freshness is not None:

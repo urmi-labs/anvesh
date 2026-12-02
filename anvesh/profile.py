@@ -45,6 +45,7 @@ class Advanced(BaseModel):
     exclude: list[str] = []  # e.g. [salesforce]: dropped even if it matches your roles
     unmatched: Literal["drop", "keep"] = "drop"  # titles with no role family at all ("Solutions Engineer")
     years_slack: int = Field(1, ge=0, le=5)  # jobs may ask up to this many years more than you have
+    timezone_slack: float = Field(1, ge=0, le=12)  # hours you can stretch outside a job's stated time zones
 
     @field_validator("keep", "exclude")
     @classmethod
@@ -71,6 +72,7 @@ class Profile(BaseModel):
     avoid_industries: list[str] = []  # e.g. [crypto, gambling]
     avoid_companies: list[str] = []
     min_salary: list[MinSalary] = []  # one per currency you care about
+    utc_offset: float | None = Field(None, ge=-12, le=14)  # your time zone, e.g. 5.5; empty = from based_in
     advanced: Advanced = Field(default_factory=Advanced)
 
     @field_validator("roles", "locations", "stack", "company_stage", "avoid_industries", "avoid_companies")

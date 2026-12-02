@@ -323,8 +323,10 @@ sources:
     cursor_field: nextCursor
     min_interval_minutes: 120
     items: jobs
+    where: {seniority: "^$|entry|mid"}   # Himalayas' own seniority tags; untagged jobs pass, titles are judged anyway
     fields: {title: title, link: guid, company: companyName, published: pubDate, summary: description,
-             location: locationRestrictions}
+             location: locationRestrictions, timezones: timezoneRestrictions,
+             salary_template: "{currency} {minSalary} - {maxSalary} {salaryPeriod}"}
     notes: >-
       Himalayas remote jobs, free JSON API (https://himalayas.app/jobs/api, cursor paging). pubDate is the posted
       time (Unix seconds). An empty locationRestrictions means worldwide. Jobs are only alerted to you, never

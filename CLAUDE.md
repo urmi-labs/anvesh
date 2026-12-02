@@ -519,6 +519,16 @@ never converted. TitleFilter.check_salary -> gate `salary` after location, befor
 stories do not apply it yet. Display notes from the design ("(no USD minimum set)", "Salary: not stated") not built:
 alerts show salary as stated (digest.show_salary). Maintainer's profile has no min_salary yet (filter off). 566 tests.
 
+Session 38 (2026-12-02, time-zone limits from G): anvesh/timezones.py ranges_in(text): only explicit UTC/GMT offsets —
+ranges ("GMT-8 to GMT+2", "between UTC−3 and UTC+3", "UTC+05:30 - UTC+08:00", "GMT to GMT+3") and plus/minus ("UTC+1 ±
+3"); a single offset or zone names (EST, CET) are NOT read. Signal.timezones (tuple of offsets; json_api field
+`timezones`, Himalayas timezoneRestrictions). Profile utc_offset (optional) else COUNTRY_UTC[based_in] (single-zone
+countries only; US/CA/AU/BR/MX/ID need utc_offset, else no check); advanced.timezone_slack (1 h). TitleFilter.
+check_timezone -> gate `timezone` after location, before salary; skipped for remote False (onsite). Read from title +
+location + summary. json_api salary_template (Himalayas "{currency} {minSalary} - {maxSalary} {salaryPeriod}" ->
+"USD 90000 - 120000 annual", parse_pay reads annual/hourly). Example himalayas: where {seniority: "^$|entry|mid"},
+timezones, salary_template. Private config: add the same 3 lines to himalayas. 579 tests.
+
 ## Next
 Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
 C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-12-02 evening: listing pages are
@@ -568,7 +578,7 @@ E. Cohort articles (item 3 rest): when a "startups selected for <accelerator>" a
    build a parser like roundups.py (likely lists, not tables).
 F. Session 20: `anvesh init` (only before open-sourcing).
 G. Later: company enrichment (email HARD RULE), [salary filter DONE Session 37],
-   time-zone limits in job posts, Himalayas seniority/timezone fields. [notify_empty = digest.send_when_empty;
+   [time zones + Himalayas fields DONE Session 38]. [notify_empty = digest.send_when_empty;
    crypto/web3 exclusion = profile avoid_industries: both done Session 36]
 
 Older plan items, kept for reference:
