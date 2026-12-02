@@ -589,6 +589,11 @@ join/go/hello/with + name, name + hq/app/ai/labs/inc/io; publisher's own host an
 NOT_COMPANY_SITES skipped; "linked from <article host>"); else no website = no site emails and no guessed founder
 emails (names + LinkedIn links still show). RECORD_VERSION 4 drops records made with guesses. No scheduled run had
 E1-E4 before this fix (last run 21:47, E1 pushed ~22:25), so no wrong address reached Telegram. 619 tests.
+Live re-check 22:58: Stilo -> stilo.io and Avra -> avra.ai, both "linked from latamlist.com" (correct), site emails
+contacto@ / careers@ / hello@, founders' guesses at the right domains; no-website companies get names only. Bug:
+"Bruno Alano Researcher (CTO)" from the about page -> people.STOP gained job / page words (Researcher, Engineer,
+Partner, Advisor, Team, About, Senior ...) and rank_people merges a name that extends another ("Bruno Alano" +
+"Bruno Alano Researcher" = one person, shorter name, more specific title). 620 tests.
 Next for enrichment: E3 (org public profile only, see above), contacts for jobs from watched boards. Old plan line
 kept for history: E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).

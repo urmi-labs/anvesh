@@ -52,3 +52,10 @@ def test_rank_founders_first_and_limit():
     people = [Person("Vikram Shah", "CTO", URL), Person("Asha Rao", "co-founder & CEO", URL),
               Person("Asha Rao", "founder", "https://lupalabs.ai/about"), Person("Kiran Das", "COO", URL)]
     assert [(p.name, p.title) for p in rank_people(people, 2)] == [("Asha Rao", "co-founder & CEO"), ("Vikram Shah", "CTO")]
+
+
+def test_job_words_are_not_names_and_longer_names_merge():
+    """avra.ai about page, 2026-12-02: 'Bruno Alano Researcher' next to 'CTO' became a second Bruno."""
+    assert names("Bruno Alano Researcher, CTO") == [("Bruno Alano", "CTO")]
+    people = [Person("Bruno Alano", "co-founder", URL), Person("Bruno Alano Researcher", "CTO", "https://avra.ai/about")]
+    assert [(p.name, p.title) for p in rank_people(people, 3)] == [("Bruno Alano", "CTO")]

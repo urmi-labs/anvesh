@@ -32,7 +32,10 @@ Bengaluru Bangalore Mumbai Delhi Pune Hyderabad Chennai Gurugram Noida London Be
 Africa African Nigeria Kenya Lagos America American Europe European Asia Asian Global New York San Francisco Silicon
 Valley January February March April May June July August September October November December Monday Tuesday
 Wednesday Thursday Friday Saturday Sunday Co Founder Founders Ceo Cto Coo Chief Officer Executive Managing
-Director Head Vice President Said Says Told According Startup Startups Company Platform Read Also Related""".split())
+Director Head Vice President Said Says Told According Startup Startups Company Platform Read Also Related
+Researcher Research Engineer Engineering Scientist Designer Developer Manager Lead Partner Advisor Adviser Investor
+Analyst Consultant Professor Dr Mr Ms Mrs Phd Board Member Members Team About Our Meet Leadership Linkedin Twitter
+Email Contact Product Sales Marketing Operations Growth Data Science Software Senior Principal Staff""".split())
 TITLE_ORDER = ["co-founder & CEO", "founder & CEO", "CEO", "co-founder", "founder", "CTO", "co-founder & CTO", "COO",
                "CPO", "managing director"]
 
@@ -60,6 +63,13 @@ def clean_title(raw: str) -> str:
     t = re.sub(r"\b(ceo|cto|coo|cpo)\b", lambda m: m.group(1).upper(), t)
     parts = [p for p in re.split(r"\s*(?:,|\band\b|&)\s*", t) if p]
     return " & ".join(dict.fromkeys(parts))
+
+
+def _same_person(a: str, b: str) -> bool:
+    """'Bruno Alano' and 'Bruno Alano Researcher': one name starts with the other's words."""
+    x, y = a.split(), b.split()
+    short, long_ = (x, y) if len(x) <= len(y) else (y, x)
+    return long_[: len(short)] == short
 
 
 def _more_specific(new: str, old: str) -> bool:
@@ -115,6 +125,13 @@ def rank_people(people: list[Person], limit: int) -> list[Person]:
     order = {t: i for i, t in enumerate(TITLE_ORDER)}
     unique: dict[str, Person] = {}
     for p in people:  # the same person on two pages: keep the first, unless a later one has a more specific title
-        if p.name not in unique or _more_specific(p.title, unique[p.name].title):
+        same = next((k for k in unique if _same_person(k, p.name)), None)
+        if same is None:
             unique[p.name] = p
+        else:
+            keep = unique[same]
+            title = p.title if _more_specific(p.title, keep.title) else keep.title
+            name = min(same, p.name, key=len)  # "Bruno Alano", not "Bruno Alano Researcher"
+            del unique[same]
+            unique[name] = Person(name, title, keep.found_on if title == keep.title else p.found_on)
     return sorted(unique.values(), key=lambda p: order.get(p.title, len(order)))[:limit]
