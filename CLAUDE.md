@@ -500,9 +500,22 @@ Fixture tests/fixtures/cutshort_devops_2026-12-02.html. Example himalayas pages 
 
 ## Next
 Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
-C1. Cutshort live: add cutshort_devops to the private sources.yaml, check-sources --only it, dry-run; fill
-   remote_values with the remoteType words seen; then add more listing pages for the profile's roles (sre, cloud,
-   platform) from sitemap_listings.xml as more sources (one per page; seen_jobs stops doubles). First run is silent.
+C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-12-02 evening: listing pages are
+   USELESS for the 24h rule: /jobs/devops-jobs shows a fixed 50 of 951 live jobs, posted Oct 5 - Nov 30 (0 in 48 h);
+   queryKey ["jobListData", "devops-jobs"] takes no sort/page parameter. So cutshort_devops is NOT added to the
+   private config (example stays as a format: next_data sample). remoteType words: remote_not_okay, remote_only.
+   sitemap_jobs.xml: 8.4 MB, 45,258 job URLs, lastmod = edits (5,022 "changed" in 24 h), newest lastmod
+   2026-12-01T19:28Z when read 2026-12-02 16:13Z and unchanged 11 min later -> looks rebuilt about once a day.
+   Job pages carry a schema.org JobPosting (ld+json): title, datePosted (= posted), description, skills,
+   experienceRequirements.monthsOfExperience (96 = 8 y), hiringOrganization.name (the POSTER: agency VY Systems,
+   not client Mphasis; identifier.name same), jobLocation.address.addressCountry IN + addressLocality,
+   baseSalary {currency INR, value.minValue/maxValue, unitText YEAR}, employmentType, validThrough.
+   Plan if the yield is real: generic adapter `sitemap_jobposting` (kind job): read the sitemap (ETag), remember
+   every URL in a state table (first run silent: record only), each later run only NEW URLs; guess the title from
+   the URL slug and drop with TitleFilter.decide before any page fetch; fetch at most N pages per run (per-host gap),
+   read JobPosting -> Signal (published datePosted, summary "Experience: N years. " + description, location from
+   addressCountry, remote from jobLocationType TELECOMMUTE, salary as stated). lag_hours ~24 if the sitemap is
+   daily. Probe files on the maintainer's machine: ~/cutshort-probe/urls_now.txt (2026-12-02 21:54 IST).
 C2. Hirist (parked): only if Cutshort is not enough — check whether the page's own job API answers without login
    or bot checks (rules: no bypass, robots allowed).
 D, E, F, G below are unchanged (A, A2, B done 2026-12-02).
