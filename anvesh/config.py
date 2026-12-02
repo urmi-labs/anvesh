@@ -26,8 +26,12 @@ class JsonFields(BaseModel):
     company: str | None = None
     published: str | None = None  # the POSTED / created date; never an updated/modified field
     summary: str | None = None
+    summary_template: str | None = None  # several fields: "Experience: {jobFactSummary.experience}. {sanitizedComment}"
+    salary: str | None = None  # pay as stated ("₹12L - ₹21L / yr"); shown in alerts, never converted
     location: str | None = None  # where the job is: jobGeo (jobicy), location (remoteok, arbeitnow)
     remote: str | None = None  # a true/false field saying the job is remote (arbeitnow: remote)
+    remote_values: dict[str, bool] = {}  # remote field holds words, not true/false: {remote_not_okay: false};
+    # a value not listed = not stated
     slug: str | None = None  # the company's short name at the source (yc-oss: slug), tried as a careers-board slug
     website: str | None = None  # the company's website (yc-oss: website); its domain is tried as a slug
     team_size: str | None = None  # number of people at the company (yc-oss: team_size)
@@ -65,7 +69,10 @@ class Source(BaseModel):
     company_prefix: bool = False  # rss: titles look like "Company: Job title" (We Work Remotely); split them
     lag_hours: int = 0  # source publishes late; added to the 24-hour limit
     min_interval_minutes: int = 0  # source's own limit on how often it may be read
-    items: str = ""  # json_api: dotted path to the list of records ("jobs", "data", "hits"); "" = top level
+    items: str = ""  # json_api: dotted path to the list of records ("jobs", "data", "hits"); "" = top level;
+    # list positions are numbers: "props.pageProps.queries.0.data.jobs"
+    format: Literal["json", "next_data"] = "json"  # json_api: next_data = an HTML page whose data sits in its
+    # <script id="__NEXT_DATA__"> JSON (Next.js sites such as Cutshort); items/fields then read that JSON
     pages: int = Field(1, ge=1, le=50)  # json_api: pages read per run, following cursor_field (newest first)
     cursor_field: str | None = None  # json_api: dotted path to the next page's cursor in a reply ("nextCursor")
     cursor_param: str = "cursor"  # json_api: query parameter that takes that cursor
@@ -85,6 +92,8 @@ class Source(BaseModel):
                 re.compile(pattern)
             except re.error as exc:
                 raise ValueError(f"where.{field_name}: {pattern!r} is not a valid regex: {exc}") from exc
+        if self.format == "next_data" and (self.adapter != "json_api" or self.pages > 1):
+            raise ValueError("format next_data is for json_api sources reading one page (pages: 1)")
         if self.pages > 1 and not self.cursor_field:
             raise ValueError("pages > 1 needs cursor_field (where the reply says how to get the next page)")
         if self.adapter == "json_api" and self.enabled and self.fields is None:

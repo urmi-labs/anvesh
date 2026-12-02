@@ -479,14 +479,33 @@ due boards by job system (ats) and reads the groups in parallel threads, each gr
 different site, so the per-site gap is kept. Results and state writes stay in the main thread, in the old order.
 http.py _wait_for_host is thread-safe (one lock per host: same host takes turns, different hosts never wait).
 watch_workers 1 = old behaviour. 533 tests.
+Live after 34 (2026-12-02): workers alone -> "221 of 346 due boards read, out of time" (~1.85 boards/s). Private
+settings.yaml now careers.watch_seconds 200 + watch_max_boards 450 (300 was below the 340-490 due), discovery
+overrides removed (defaults). Next run: "watch: 127 of 127 due boards read", 2.9 min (catch-up run). Expect ~350
+due per normal run (~190 s), runs ~5 min, ~1,400 Actions min/month. Cheaper fallback: watch_interval_minutes 240.
+Next C research (2026-12-02, from the maintainer's machine, our User-Agent): Instahyre = 403 Cloudflare "Just a
+moment" -> OUT. Hirist (hirist.tech -> hirist.com): robots allows /c/ pages, but /c/devops-sre-jobs embeds no jobs
+in __NEXT_DATA__ (loaded by browser JS later) -> parked. Cutshort: robots allows /jobs/ and /job/ (blocks /view/j/,
+/vj/, /apply/, /profile/); /jobs/devops-jobs = Next.js page, __NEXT_DATA__ ...pageData.jobs = 50 jobs (headline,
+publicUrl, companyDetails.name, expRange, salaryRangeText, locationsText, remoteType, sanitizedComment,
+jobFactSummary.postedDate = the job page's JobPosting datePosted); NOT sorted newest first; sitemap_jobs.xml has
+45,258 jobs (lastmod is a modified time, not used); sitemap_listings.xml lists /jobs/<role>-jobs[-in-<city>] pages.
+Session 35 (2026-12-02, Cutshort): json_api `format: next_data` (Source.format json|next_data; next_data = HTML page,
+data from <script id="__NEXT_DATA__">; only json_api with pages 1). dig() takes list positions ("queries.0").
+Templates take dotted paths ("{jobFactSummary.experience}"; PLACEHOLDER regex replaces str.format; list/object
+values -> ""). JsonFields gain summary_template, salary (-> Signal.salary, shown as stated) and remote_values
+(word -> bool, unlisted word = not stated). check-sources counts next_data records. Example source cutshort_devops
+(region IN: city locations are read as India; summary "Experience: 8 - 15 years. ..." feeds the years rule).
+Fixture tests/fixtures/cutshort_devops_2026-12-02.html. Example himalayas pages 50 -> 10. 542 tests.
 
 ## Next
 Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
-A2. After Session 34 is live: read the "watch:" part of 2-3 run summaries (gh api .../logs zip). Goal: no "out of
-   time", due boards read every run. If still out of time: the biggest group (likely ashby) limits the speed; then
-   raise careers.watch_seconds to 180 in private settings.yaml (~+1 min/run, ~1,450 min/month) and re-check minutes.
-   Also lower private careers.discover_per_run / discover_seconds back to the defaults (20 / 120): backlog is 0.
-C, D, E, F, G below are unchanged (A and B done 2026-12-02).
+C1. Cutshort live: add cutshort_devops to the private sources.yaml, check-sources --only it, dry-run; fill
+   remote_values with the remoteType words seen; then add more listing pages for the profile's roles (sre, cloud,
+   platform) from sitemap_listings.xml as more sources (one per page; seen_jobs stops doubles). First run is silent.
+C2. Hirist (parked): only if Cutshort is not enough — check whether the page's own job API answers without login
+   or bot checks (rules: no bypass, robots allowed).
+D, E, F, G below are unchanged (A, A2, B done 2026-12-02).
 
 Handoff 2026-11-30 (claude.ai chat, patches via git am). Done today: seen refresh, board watch (1b a-e), HN who is
 hiring (1c), VC portfolios (2: a16z + greylock), watchlist + Inc42 roundups (3), Himalayas (4, first part).

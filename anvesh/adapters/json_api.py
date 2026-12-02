@@ -6,9 +6,15 @@
       company: companyName
       link: url                 # or link_template: "https://news.ycombinator.com/item?id={objectID}"
       published: pubDate        # the POSTED date. Never map an updated/modified field here.
-      summary: jobExcerpt
+      summary: jobExcerpt       # or summary_template: "Experience: {expRange.min} years. {description}"
+      salary: salaryText        # pay as stated, never converted
       location: jobGeo          # where the job is, as written ("Europe", "USA, Canada")
       remote: remote            # a true/false field, if the API has one
+      remote_values: {fully_remote: true, remote_not_okay: false}   # when that field holds words instead
+
+format: next_data reads an HTML page instead: the JSON in its <script id="__NEXT_DATA__"> tag (Next.js
+sites put the page's data there), then items / fields as above. Paths may hold list positions ("queries.0").
+Templates take dotted paths too: "{jobFactSummary.experience}".
 
 Records that are not objects or have no title/link are skipped (Remote OK's first record is a
 legal notice). Dates: ISO 8601, RFC 2822, or Unix seconds/milliseconds; read as UTC; a date that
@@ -32,13 +38,44 @@ SUMMARY_CHARS = 4000  # long enough for experience asks and visa sponsorship fur
 FUTURE_TOLERANCE = timedelta(hours=1)
 
 
+NEXT_DATA = re.compile(r'<script[^>]*\bid="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
+
+
 def dig(data, path: str):
-    """Follow a dotted path: dig({"a": {"b": [1]}}, "a.b") -> [1]. "" returns data itself."""
+    """Follow a dotted path: dig({"a": {"b": [1]}}, "a.b") -> [1]; numbers pick list positions ("a.b.0" -> 1).
+    "" returns data itself; anything missing -> None."""
     for part in [p for p in path.split(".") if p]:
-        if not isinstance(data, dict) or part not in data:
+        if isinstance(data, dict) and part in data:
+            data = data[part]
+        elif isinstance(data, list) and part.isdigit() and int(part) < len(data):
+            data = data[int(part)]
+        else:
             return None
-        data = data[part]
     return data
+
+
+def next_data(html: str) -> dict:
+    """The JSON a Next.js page embeds in <script id="__NEXT_DATA__">. SourceError if missing or broken."""
+    match = NEXT_DATA.search(html)
+    if not match:
+        raise SourceError("page has no __NEXT_DATA__ JSON (site changed, or not a Next.js page)")
+    try:
+        return json.loads(match.group(1))
+    except json.JSONDecodeError as exc:
+        raise SourceError("__NEXT_DATA__ is not valid JSON") from exc
+
+
+def read_reply(source: Source, response: httpx.Response):
+    """The reply's data: JSON itself, or (format next_data) the JSON inside the HTML page."""
+    if source.format == "next_data":
+        try:
+            return next_data(response.text)
+        except SourceError as exc:
+            raise SourceError(f"{source.name}: {exc}") from exc
+    try:
+        return response.json()
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise SourceError(f"{source.name}: reply is not JSON") from exc
 
 
 def parse_date(value, now: datetime | None = None) -> str | None:
@@ -84,26 +121,29 @@ def _count(record: dict, key: str | None) -> int | None:
     return int(text) if text.isdigit() and int(text) > 0 else None
 
 
+PLACEHOLDER = re.compile(r"\{([\w.]+)\}")
+
+
 def _template(template: str, record: dict) -> str:
-    """'{name} (YC {batch}): {one_liner}' with the record's values; a missing field becomes ''."""
-    values = {k: clean_text(str(v)) for k, v in record.items() if v is not None and not isinstance(v, (dict, list))}
-    try:
-        text = template.format_map(_Blank(values))
-    except (ValueError, IndexError):
-        return ""
-    return " ".join(text.split()).strip(" :·-")
+    """'{name} (YC {batch}): {one_liner}' with the record's values; dotted paths work ('{a.b}');
+    a missing field, or one holding a list / object, becomes ''."""
+
+    def value(match: re.Match) -> str:
+        found = dig(record, match.group(1))
+        return "" if found is None or isinstance(found, (dict, list)) else clean_text(str(found))
+
+    return " ".join(PLACEHOLDER.sub(value, template).split()).strip(" :·-")
 
 
-class _Blank(dict):
-    def __missing__(self, key: str) -> str:
-        return ""
-
-
-def _flag(record: dict, key: str | None) -> bool | None:
-    """A true/false field -> bool; missing or unreadable -> None (not stated)."""
+def _flag(record: dict, key: str | None, words: dict[str, bool] | None = None) -> bool | None:
+    """A true/false field -> bool; with `words` ({remote_not_okay: false}) a listed word -> its bool.
+    Missing, unlisted or unreadable -> None (not stated)."""
     if not key:
         return None
     value = dig(record, key)
+    if words:
+        lowered = {k.lower(): v for k, v in words.items()}
+        return lowered.get(value.strip().lower()) if isinstance(value, str) else None
     if isinstance(value, bool):
         return value
     if isinstance(value, str) and value.strip().lower() in ("true", "yes", "1", "false", "no", "0"):
@@ -140,11 +180,13 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
                 publisher=source.name,
                 published=parse_date(dig(record, f.published), now) if f.published else None,
                 region=source.region,
-                summary=_text(record, f.summary)[:SUMMARY_CHARS],
+                summary=(_template(f.summary_template, record) if f.summary_template
+                         else _text(record, f.summary))[:SUMMARY_CHARS],
                 kind=source.kind,
                 company=_text(record, f.company),
                 location=_text(record, f.location),
-                remote=_flag(record, f.remote),
+                remote=_flag(record, f.remote, f.remote_values),
+                salary=_text(record, f.salary),
                 slug=_text(record, f.slug),
                 website=_text(record, f.website),
                 team_size=_count(record, f.team_size),
@@ -168,10 +210,7 @@ def fetch_json(source: Source, http: Http, now: datetime | None = None) -> list[
         return []
     if response.status_code != 200:
         raise SourceError(f"{source.name}: HTTP {response.status_code}")
-    try:
-        data = response.json()
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise SourceError(f"{source.name}: reply is not JSON") from exc
+    data = read_reply(source, response)
     page = parse_records(source, data)
     signals = list(page)
     cutoff = ((now or datetime.now(UTC)) - timedelta(hours=source.until_hours)) if source.until_hours else None

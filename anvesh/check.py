@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 import feedparser
 import httpx
 
+from anvesh.adapters.base import SourceError
+from anvesh.adapters.json_api import dig, next_data
 from anvesh.config import Source, SourcesConfig
 from anvesh.http import Http
 
@@ -72,6 +74,14 @@ def judge(source: Source, response: httpx.Response) -> tuple[str, int | None, st
         if items == 0:
             return "WARN", 0, "feed has no items"
         return "OK", items, ""
+    if source.format == "next_data":
+        try:
+            records = dig(next_data(response.text), source.items)
+        except SourceError as exc:
+            return "FAIL", None, str(exc)
+        if not isinstance(records, list):
+            return "FAIL", None, f"no list at items path '{source.items}'"
+        return ("OK", len(records), "") if records else ("WARN", 0, "page lists no records")
     try:
         data = response.json()
     except (json.JSONDecodeError, ValueError):

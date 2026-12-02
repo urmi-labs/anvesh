@@ -260,8 +260,8 @@ sources:
     region: REMOTE                # every job is remote; locationRestrictions says where you may live
     kind: job
     status: documented
-    pages: 50                     # at most; 20 jobs a page, newest first. Posting comes in bursts (live
-    until_hours: 3                # 2026-11-30: 200 jobs in 27 min), so read until jobs are 3 h old, then stop
+    pages: 10                     # at most; 20 jobs a page, newest first. pubDate is a bulk-import time (live
+    until_hours: 3                # 2026-11-30: 1000 jobs in 29 min), so read until jobs are 3 h old, then stop
     cursor_field: nextCursor
     min_interval_minutes: 120
     items: jobs
@@ -271,6 +271,30 @@ sources:
       Himalayas remote jobs, free JSON API (https://himalayas.app/jobs/api, cursor paging). pubDate is the posted
       time (Unix seconds). An empty locationRestrictions means worldwide. Jobs are only alerted to you, never
       reposted; the alert links to the Himalayas page.
+
+  - name: cutshort_devops
+    adapter: json_api
+    format: next_data             # an HTML page (Next.js); the jobs sit in its __NEXT_DATA__ JSON
+    url: "https://cutshort.io/jobs/devops-jobs"
+    region: IN                    # locations are Indian cities, which Anvesh does not use: read as India
+    kind: job
+    status: verified
+    min_interval_minutes: 120
+    items: props.pageProps.dehydratedState.queries.0.state.data.data.pageData.jobs
+    fields:
+      title: headline
+      link: publicUrl
+      company: companyDetails.name          # the hiring company (also for agency posts with hiringForClient)
+      published: jobFactSummary.postedDate  # posted date; equals the job page's datePosted (checked 2026-12-02)
+      summary_template: "Experience: {jobFactSummary.experience}. {sanitizedComment}"   # feeds the years rule
+      salary: salaryRangeText
+      location: locationsText
+      remote: remoteType
+      remote_values: {remote_not_okay: false}   # add the other remoteType words seen in dry-run
+      website: companyDetails.links.website
+    notes: >-
+      Cutshort (India). robots.txt allows /jobs/ and /job/ pages (checked 2026-12-02); 50 jobs per listing page,
+      not sorted newest first. Swap the URL for your role's listing (cutshort.io/sitemap_listings.xml lists them).
 
   - name: hn_jobs
     adapter: json_api
