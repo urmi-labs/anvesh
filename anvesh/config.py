@@ -271,6 +271,7 @@ class CareersSettings(BaseModel):
     watch_interval_minutes: int = Field(120, ge=0)  # read each board at most this often
     watch_max_boards: int = Field(300, ge=0)  # boards read per run, least recently read first
     watch_seconds: int = Field(120, ge=0)  # stop reading boards after this long in one run (Actions minutes)
+    watch_workers: int = Field(4, ge=1, le=8)  # job systems read at the same time (one thread each; 1 = one board at a time)
     portfolio_pages_per_run: int = Field(40, ge=0)  # VC portfolio pages read per run; 0 = off
     portfolio_seconds: int = Field(90, ge=0)  # stop reading portfolio pages after this long in one run
 

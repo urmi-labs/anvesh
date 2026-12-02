@@ -467,8 +467,27 @@ unknown name = exit 2), --window 7d (google_news look-back for this check only; 
 look like 12h / 1d / 7d), and every OK rss / google_news line ends "newest 5h ago" (check.newest_item: newest
 published/updated date via feedparser). Use it for the weekday Google News re-check (B) and new feed checks (D):
 add a candidate as enabled: false in sources.yaml, then check-sources --only <name>. 530 tests.
+Live 2026-12-02 (Next A + B checked from the maintainer's machine): discovery 0 waiting, portfolios 0 waiting (both
+backlogs cleared); runs 3-4 min; December so far 18 runs ~76 billable min -> ~1,180 min/month of 2,000. BUT board
+watch is now the bottleneck: "watch: 146 of 373 due boards read, out of time" (118 of 341, 150 of 490): ~400-490
+boards, ~150 read per 120 s, so each board is read every ~6-8 h instead of 2 h. Google News on a weekday:
+finsmes 27 / eu_startups 7 / tech_eu 13 items in 1d, newest 2m-1h old -> keep (last week's 0 was Thanksgiving);
+devops_com 0 in 1-2 days, 1 in 7 days -> disabled (example + private config). gh run view --log prints nothing for
+these runs; read logs with gh api repos/<owner>/anvesh-data/actions/runs/<id>/logs (zip) instead.
+Session 34 (2026-12-02, board watch speed): settings careers.watch_workers (default 4, 1-8): watch_boards groups the
+due boards by job system (ats) and reads the groups in parallel threads, each group in order; every job system is a
+different site, so the per-site gap is kept. Results and state writes stay in the main thread, in the old order.
+http.py _wait_for_host is thread-safe (one lock per host: same host takes turns, different hosts never wait).
+watch_workers 1 = old behaviour. 533 tests.
 
 ## Next
+Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
+A2. After Session 34 is live: read the "watch:" part of 2-3 run summaries (gh api .../logs zip). Goal: no "out of
+   time", due boards read every run. If still out of time: the biggest group (likely ashby) limits the speed; then
+   raise careers.watch_seconds to 180 in private settings.yaml (~+1 min/run, ~1,450 min/month) and re-check minutes.
+   Also lower private careers.discover_per_run / discover_seconds back to the defaults (20 / 120): backlog is 0.
+C, D, E, F, G below are unchanged (A and B done 2026-12-02).
+
 Handoff 2026-11-30 (claude.ai chat, patches via git am). Done today: seen refresh, board watch (1b a-e), HN who is
 hiring (1c), VC portfolios (2: a16z + greylock), watchlist + Inc42 roundups (3), Himalayas (4, first part).
 Start the next session here, in this order:

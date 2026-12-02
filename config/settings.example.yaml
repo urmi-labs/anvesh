@@ -60,6 +60,7 @@ careers:
   watch_interval_minutes: 120      # read each board at most this often
   watch_max_boards: 300            # boards per run, least recently read first
   watch_seconds: 120               # stop after this many seconds per run (saves GitHub Actions minutes)
+  watch_workers: 4                 # job systems (Greenhouse, Ashby, Lever ...) read at the same time; 1 = one board at a time
   # VC portfolio boards (sources.yaml portfolios): company pages read per run to find each company's board
   portfolio_pages_per_run: 40      # 0 = off
   portfolio_seconds: 90            # stop after this many seconds per run

@@ -101,6 +101,7 @@ sources:
     query: "site:devops.com (raises OR funding OR series)"
     regions: [US]
     region: GLOBAL
+    enabled: false   # 2026-12-02: 0 items in 1-2 days, 1 in 7 days (weekday check); devops.com rarely covers raises
     notes: "Direct feed returns 403 to non-browser clients (checked 2026-11-27); read through Google News"
 
   - name: the_new_stack

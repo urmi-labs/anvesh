@@ -8,12 +8,16 @@ The jobs are ordinary kind-job Signals (source "<ats>:<slug>"), so they go throu
 title, years, location, the 24h rule, seen_jobs and the repost check. The first time a board is read,
 its jobs are recorded silently (like a new source), so a newly found board never floods Telegram.
 Read times live in the state table source_fetches under "board:<ats>:<slug>".
+Boards are read by up to careers.watch_workers threads at once, one thread per job system (Greenhouse, Ashby,
+Lever ...), each reading its boards one after another. Every job system is a different site, so the per-site
+politeness gap in http.py still holds; only the waiting overlaps. watch_workers 1 = one board at a time.
 Jobs get the company's team_size from board_queue (yc-oss), for the "team 12" / founding tag in alerts.
 sources.yaml `watch_companies` adds boards the user picked ({name, ats, slug}); they are read even if
 discovery never found them, and count as verified.
 """
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
@@ -77,15 +81,39 @@ def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time
         due.append((last, key, record))
     due.sort(key=lambda t: t[0])  # never read ("") first, then least recently read
     result.due = len(due)
+    todo = due[: settings.watch_max_boards]
     start = clock()
-    for last, key, record in due[: settings.watch_max_boards]:
-        if clock() - start >= settings.watch_seconds:
-            result.out_of_time = True
-            break
+    outcomes: dict[int, object] = {}  # index in todo -> Board | None | httpx.HTTPError; missing = not reached
+
+    def read_group(indexes: list[int]) -> None:
+        """Read one job system's boards in order until time runs out (runs in a worker thread)."""
+        for i in indexes:
+            if clock() - start >= settings.watch_seconds:
+                return
+            _, key, record = todo[i]
+            try:
+                outcomes[i] = ATS[record["ats"]](record["slug"], http, record.get("name") or key.title())  # old records: no name saved
+            except httpx.HTTPError as exc:
+                outcomes[i] = exc
+
+    groups: dict[str, list[int]] = {}
+    for i, (_, _, record) in enumerate(todo):
+        groups.setdefault(record["ats"], []).append(i)
+    workers = max(1, min(settings.watch_workers, len(groups)))
+    if workers == 1:
+        for indexes in groups.values():
+            read_group(indexes)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(read_group, groups.values()))
+    result.out_of_time = len(outcomes) < len(todo)
+
+    for i, (last, key, record) in enumerate(todo):  # results in the original order, state written here only
+        if i not in outcomes:
+            continue
         name = board_source(record["ats"], record["slug"])
-        try:
-            board = ATS[record["ats"]](record["slug"], http, record.get("name") or key.title())  # old records: no name saved
-        except httpx.HTTPError:
+        board = outcomes[i]
+        if isinstance(board, httpx.HTTPError):
             result.failed.append(name)
             continue
         if fetches is not None:

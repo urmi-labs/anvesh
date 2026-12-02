@@ -1,6 +1,7 @@
 """One HTTP client for every source: polite rate limits, retries, timeouts and ETag caching."""
 
 import os
+import threading
 import time
 from collections.abc import Callable
 from email.utils import parsedate_to_datetime
@@ -59,15 +60,22 @@ class Http:
         self.sleep = sleep
         self.clock = clock
         self._last_request: dict[str, float] = {}
+        self._host_locks: dict[str, threading.Lock] = {}
+        self._locks_lock = threading.Lock()
 
     def _wait_for_host(self, url: str) -> None:
+        """Keep the politeness gap per host. Safe from several threads: two threads asking the same host
+        take turns (the gap still holds); threads on different hosts never wait for each other."""
         host = urlsplit(url).netloc
-        last = self._last_request.get(host)
-        if last is not None:
-            wait = self.settings.min_interval_per_host_seconds - (self.clock() - last)
-            if wait > 0:
-                self.sleep(wait)
-        self._last_request[host] = self.clock()
+        with self._locks_lock:
+            lock = self._host_locks.setdefault(host, threading.Lock())
+        with lock:
+            last = self._last_request.get(host)
+            if last is not None:
+                wait = self.settings.min_interval_per_host_seconds - (self.clock() - last)
+                if wait > 0:
+                    self.sleep(wait)
+            self._last_request[host] = self.clock()
 
     def get(
         self,

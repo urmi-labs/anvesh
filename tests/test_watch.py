@@ -50,7 +50,7 @@ def test_first_read_then_interval_then_again(tmp_path):
 def test_caps_time_and_network_errors(tmp_path):
     state = State(tmp_path)
     cache, fetches = boards(state), state.table("source_fetches")
-    settings = CareersSettings(watch_unverified=True)
+    settings = CareersSettings(watch_unverified=True, watch_workers=1)  # fake clock: one thread, fixed order
     ticks = iter([0, 0, 200])
     timed = watch_boards(cache, make_http(), settings, NOW, fetches, clock=lambda: next(ticks))
     assert len(timed.read) == 1 and timed.out_of_time and timed.due == 2
