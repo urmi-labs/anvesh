@@ -1,6 +1,9 @@
-import httpx
+from datetime import datetime, timedelta, timezone
 
-from anvesh.check import count_json_items, run_check
+import httpx
+import pytest
+
+from anvesh.check import age_text, count_json_items, run_check, select_sources
 from anvesh.config import SourcesConfig
 from anvesh.http import Http
 
@@ -80,3 +83,66 @@ def test_count_json_items():
     assert count_json_items([1, 2]) == 2
     assert count_json_items({"meta": {}, "data": [1, 2, 3]}) == 3
     assert count_json_items({"total": 5}) is None
+
+
+DATED_RSS = (
+    '<?xml version="1.0"?><rss version="2.0"><channel>'
+    "<item><title>a</title><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate></item>"
+    "<item><title>b</title><pubDate>Wed, 02 Dec 2026 07:00:00 GMT</pubDate></item>"
+    "<item><title>c</title></item>"
+    "</channel></rss>"
+)
+NOW = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+
+
+def test_newest_item_age_is_shown_for_feeds():
+    config = make_config({"name": "dated", "adapter": "rss", "url": "https://good.com/feed"})
+    lines = []
+    [result] = run_check(config, make_http({"good.com": (200, DATED_RSS)}), echo=lines.append, now=NOW)
+    assert result.newest == datetime(2026, 12, 2, 7, 0, tzinfo=timezone.utc)
+    assert lines[0].endswith("newest 5h ago")
+
+
+def test_undated_feed_has_no_newest():
+    config = make_config({"name": "plain", "adapter": "rss", "url": "https://good.com/feed"})
+    [result] = run_check(config, make_http({"good.com": (200, RSS)}), echo=lambda s: None, now=NOW)
+    assert result.newest is None
+
+
+def test_age_text():
+    assert age_text(NOW - timedelta(minutes=40), NOW) == "40m ago"
+    assert age_text(NOW - timedelta(hours=30), NOW) == "30h ago"
+    assert age_text(NOW - timedelta(days=5), NOW) == "5d ago"
+    assert age_text(NOW + timedelta(hours=1), NOW) == "0m ago"
+
+
+def test_only_checks_named_sources_even_when_disabled():
+    config = make_config(
+        {"name": "one", "adapter": "rss", "url": "https://good.com/feed"},
+        {"name": "two", "adapter": "rss", "url": "https://good.com/feed", "enabled": False},
+        {"name": "three", "adapter": "rss", "url": "https://good.com/feed"},
+    )
+    assert [s.name for s in select_sources(config, only=["two", "one", "two"])] == ["two", "one"]
+
+
+def test_only_unknown_name_is_an_error():
+    config = make_config({"name": "one", "adapter": "rss", "url": "https://good.com/feed"})
+    with pytest.raises(ValueError, match="no source named nope"):
+        select_sources(config, only=["nope"])
+
+
+def test_window_overrides_google_news_only_for_the_check():
+    config = make_config(
+        {"name": "gn", "adapter": "google_news", "query": "site:x.com raises", "regions": ["US"]},
+        {"name": "feed", "adapter": "rss", "url": "https://good.com/feed"},
+    )
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.params.get("q"))
+        return httpx.Response(200, text=RSS)
+
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None)
+    run_check(config, http, echo=lambda s: None, window="7d")
+    assert seen == ["site:x.com raises when:7d", None]
+    assert config.sources[0].window == "1d"  # config itself unchanged

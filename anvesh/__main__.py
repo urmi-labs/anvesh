@@ -1,6 +1,7 @@
 """Command-line entry point: python -m anvesh <command>."""
 
 import argparse
+import re
 import sys
 
 import httpx
@@ -51,6 +52,16 @@ def build_parser() -> argparse.ArgumentParser:
         commands[name] = cmd
     commands["check-sources"].add_argument(
         "--all", action="store_true", help="also check sources with enabled: false"
+    )
+    commands["check-sources"].add_argument(
+        "--only",
+        metavar="NAMES",
+        help="check only these sources, comma-separated (also when enabled: false), e.g. finsmes,eu_startups",
+    )
+    commands["check-sources"].add_argument(
+        "--window",
+        metavar="PERIOD",
+        help="google_news look-back for this check only, e.g. 1d, 2d, 7d (sources.yaml is not changed)",
     )
     commands["explain"].add_argument("titles", nargs="+", metavar="TITLE", help='job title in quotes, e.g. "Senior SRE"')
     return parser
@@ -207,17 +218,32 @@ def print_jobs(jobs, samples: int = 3, max_kept: int = 50) -> None:
             print(f"[dry-run] job dropped [{signal.source}] {signal.title} · {decision.reason}")
 
 
-def cmd_check_sources(config_dir: str, include_disabled: bool) -> int:
+def cmd_check_sources(
+    config_dir: str, include_disabled: bool, only: str | None = None, window: str | None = None
+) -> int:
     try:
         settings = load_settings(config_dir)
         config = load_sources(config_dir)
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    names = [n.strip() for n in only.split(",") if n.strip()] if only else None
+    if window is not None and not re.fullmatch(r"\d+[hdmy]", window):
+        print(f'error: --window must look like 1d, 7d or 12h, not "{window}"', file=sys.stderr)
+        return 2
     http = Http(settings=settings.http)
-    results = run_check(
-        config, http, include_disabled=include_disabled, language=settings.google_news.language
-    )
+    try:
+        results = run_check(
+            config,
+            http,
+            include_disabled=include_disabled,
+            language=settings.google_news.language,
+            only=names,
+            window=window,
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     return 1 if any(r.verdict == "FAIL" for r in results) else 0
 
 
@@ -258,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command in ("run", "dry-run"):
         return cmd_run(args.config, args.state_dir, dry_run=args.command == "dry-run")
     if args.command == "check-sources":
-        return cmd_check_sources(args.config, args.all)
+        return cmd_check_sources(args.config, args.all, args.only, args.window)
     if args.command == "explain":
         return cmd_explain(args.config, args.titles)
     print(f"{args.command}: not implemented yet (config={args.config}, state-dir={args.state_dir})")

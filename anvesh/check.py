@@ -1,10 +1,13 @@
 """check-sources: call every source once and report whether it works."""
 
+import calendar
 import json
 import os
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
+import feedparser
 import httpx
 
 from anvesh.config import Source, SourcesConfig
@@ -23,6 +26,27 @@ class Result:
     items: int | None = None
     millis: int = 0
     reason: str = ""
+    newest: datetime | None = None  # feeds: publish time of the newest item
+
+
+def newest_item(text: str) -> datetime | None:
+    """Publish (else updated) time of the newest entry in an RSS/Atom feed, UTC; None if no entry is dated."""
+    times = []
+    for entry in feedparser.parse(text).entries:
+        parsed = entry.get("published_parsed") or entry.get("updated_parsed")
+        if parsed:
+            times.append(datetime.fromtimestamp(calendar.timegm(parsed), tz=timezone.utc))
+    return max(times) if times else None
+
+
+def age_text(then: datetime, now: datetime) -> str:
+    """'40m ago', '5h ago', '3d ago' (future times count as 0m)."""
+    minutes = max(0, int((now - then).total_seconds() // 60))
+    if minutes < 60:
+        return f"{minutes}m ago"
+    if minutes < 48 * 60:
+        return f"{minutes // 60}h ago"
+    return f"{minutes // 1440}d ago"
 
 
 def count_json_items(data) -> int | None:
@@ -73,28 +97,58 @@ def check_source(source: Source, http: Http, language: str = "en") -> list[Resul
             continue
         millis = int((time.monotonic() - started) * 1000)
         verdict, items, reason = judge(source, response)
+        newest = newest_item(response.text) if verdict == "OK" and source.adapter in ("rss", "google_news") else None
         results.append(
-            Result(label, source.adapter, verdict, response.status_code, len(response.content), items, millis, reason)
+            Result(
+                label, source.adapter, verdict, response.status_code, len(response.content), items, millis, reason, newest
+            )
         )
     return results
 
 
-def format_result(r: Result) -> str:
+def format_result(r: Result, now: datetime | None = None) -> str:
     status = str(r.http_status) if r.http_status else "-"
     size = f"{r.size_bytes / 1024:.0f} KB" if r.size_bytes else "-"
     items = f"{r.items} items" if r.items is not None else "-"
     line = f"{r.verdict:<5} {r.label:<26} {r.adapter:<12} {status:>4} {size:>7} {items:>11} {r.millis:>6} ms"
-    return f"{line}  {r.reason}" if r.reason else line
+    notes = [r.reason] if r.reason else []
+    if r.newest is not None:
+        notes.append(f"newest {age_text(r.newest, now or datetime.now(timezone.utc))}")
+    return f"{line}  {'; '.join(notes)}" if notes else line
+
+
+def select_sources(
+    config: SourcesConfig, include_disabled: bool = False, only: list[str] | None = None, window: str | None = None
+) -> list[Source]:
+    """Sources to check. `only` names sources (checked even if disabled; unknown name -> ValueError).
+    `window` replaces the google_news window (e.g. "7d") for this check only; config is not changed."""
+    if only:
+        by_name = {s.name: s for s in config.sources}
+        unknown = [name for name in only if name not in by_name]
+        if unknown:
+            raise ValueError(f"no source named {', '.join(unknown)} in sources.yaml")
+        sources = [by_name[name] for name in dict.fromkeys(only)]
+    else:
+        sources = config.sources if include_disabled else config.enabled()
+    if window:
+        sources = [s.model_copy(update={"window": window}) if s.adapter == "google_news" else s for s in sources]
+    return sources
 
 
 def run_check(
-    config: SourcesConfig, http: Http, include_disabled: bool = False, echo=print, language: str = "en"
+    config: SourcesConfig,
+    http: Http,
+    include_disabled: bool = False,
+    echo=print,
+    language: str = "en",
+    only: list[str] | None = None,
+    window: str | None = None,
+    now: datetime | None = None,
 ) -> list[Result]:
-    sources = config.sources if include_disabled else config.enabled()
     results = []
-    for source in sources:
+    for source in select_sources(config, include_disabled, only, window):
         for result in check_source(source, http, language):
-            echo(format_result(result))
+            echo(format_result(result, now))
             results.append(result)
     counts = {v: sum(r.verdict == v for r in results) for v in ("OK", "WARN", "FAIL", "SKIP")}
     echo(

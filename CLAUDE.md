@@ -462,6 +462,12 @@ backlog ~130 waiting at 10:30 IST, clears in ~2 runs); portfolios a16z (668 page
 greylock; ~90 boards watched incl. 16 watch_companies; hn_whoishiring live (December thread 2026-12-01 ~21:30 IST);
 himalayas live; runs take 5-7 min until the backlogs clear (watch GitHub Actions minutes: 2000/month).
 
+Session 33 (2026-12-02, tool for Next A/B/D): check-sources --only a,b (named sources only, also disabled ones;
+unknown name = exit 2), --window 7d (google_news look-back for this check only; sources.yaml unchanged; must
+look like 12h / 1d / 7d), and every OK rss / google_news line ends "newest 5h ago" (check.newest_item: newest
+published/updated date via feedparser). Use it for the weekday Google News re-check (B) and new feed checks (D):
+add a candidate as enabled: false in sources.yaml, then check-sources --only <name>. 530 tests.
+
 ## Next
 Handoff 2026-11-30 (claude.ai chat, patches via git am). Done today: seen refresh, board watch (1b a-e), HN who is
 hiring (1c), VC portfolios (2: a16z + greylock), watchlist + Inc42 roundups (3), Himalayas (4, first part).
