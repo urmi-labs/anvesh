@@ -137,6 +137,27 @@ sources:
     region: MENA
     status: verified
 
+  - name: indianstartupnews
+    adapter: google_news
+    query: "site:indianstartupnews.com (raises OR funding)"
+    regions: [IN]
+    region: IN
+    notes: "/feed is 404; Google News 32 items in 7 days, e.g. Baaz $5M (2026-12-02)"
+
+  - name: business_standard
+    adapter: google_news
+    query: "site:business-standard.com startup (raises OR funding)"
+    regions: [IN]
+    region: IN
+    notes: "Direct RSS 403 to non-browsers; Google News 20 items in 7 days, 8 funding (2026-12-02)"
+
+  - name: livemint
+    adapter: google_news
+    query: "site:livemint.com startup (raises OR funding)"
+    regions: [IN]
+    region: IN
+    notes: "Mint's direct companies/technology feeds carry almost no funding news; Google News 75 items in 7 days (2026-12-02)"
+
   - name: latamlist
     adapter: rss
     url: "https://latamlist.com/feed/"

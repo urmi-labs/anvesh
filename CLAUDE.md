@@ -525,8 +525,12 @@ D. News feeds, checked 2026-12-02 22:00 IST from the maintainer's machine (/tmp/
    Note: check-sources on the code repo needs --config with sources.yaml; the example is sources.example.yaml.
    Skipped: laffaz (fresh but 1/50 funding), strictlyvc (feed stale since 2020), nextbillion (not funding news),
    disrupt_africa (stale, as in FS2), techcrunch startups category (inside techcrunch/feed already).
-   Still to check: Mint / Business Standard startup RSS, PitchBook news.
-E, F, G below are unchanged (A, A2, B done 2026-12-02).
+   Part 2 (2026-12-02 22:05, /tmp/feedcheck2.py): startuptalky was already a source (fresh, 2/15 funding). ADDED
+   indianstartupnews (/feed 404 -> google_news, 32 items/7d), business_standard (RSS 403 -> google_news, 20/7d),
+   livemint (direct feeds ~0 funding -> google_news, 75/7d). Skipped: PitchBook (RSS 403 bot check; Google News 8/7d,
+   mostly fund closes, which the funding filter drops anyway). Many Indian raises appear in 4-6 outlets (Astrobase):
+   dedupe merges them, the extra outlets mainly add small deals and earlier publish times. D DONE.
+E, F, G below are unchanged (A, A2, B, D done 2026-12-02).
 
 Handoff 2026-11-30 (claude.ai chat, patches via git am). Done today: seen refresh, board watch (1b a-e), HN who is
 hiring (1c), VC portfolios (2: a16z + greylock), watchlist + Inc42 roundups (3), Himalayas (4, first part).
