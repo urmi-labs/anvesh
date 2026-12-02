@@ -569,7 +569,19 @@ title counts only for this startup — a capitalised word / possessive right bef
 Said ...) skips the match; "Name, title" now needs the comma; a sentence end before the title is no company.
 companies.DESCRIPTORS gained brand(s), label, app, chain, marketplace, player, manufacturer ("D2C Perfume Brand Secret
 Alchemist Raises" -> Secret Alchemist). 611 tests.
-Next for enrichment: E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
+Session 41 (2026-12-02, enrichment E4 guesses): anvesh/guess.py. name_parts ("Asha K. Rao" -> asha, rao; non a-z
+-> no guess), PATTERNS (first, first.last, firstlast, f.last, flast, first_last, first.l, last), learn_pattern from a
+found address matching a known person, DEFAULT_PATTERN first ("first (common pattern)"), has_mx via Cloudflare DoH
+JSON (type 15; Status != 0 -> False; failed lookup -> None = no guesses). person_emails: a person's own FOUND address
+beats a guess; guesses only with mx True. company_info people entries carry "email" {address, how, where|pattern};
+RECORD_VERSION 3. settings enrich.guess_emails (true; false keeps found ones). digest.people_line adds "✉️ address
+(<email_label>)" per person; the HARD RULE test now covers every address occurrence incl. the people line.
+E3 CHANGED 2026-12-02 (agreed): GitHub's Acceptable Use Policies (section 7) forbid using GitHub information,
+API included, to send unsolicited emails to users -> commit emails are NEVER read (maintainer asked for a loophole;
+none will be built; doing it by hand for one company is his own call). E3 now = a GitHub org's own public profile
+(contact email, blog = website) for the company, labelled "found on github.com/<org>". 616 tests.
+Next for enrichment: E3 (org public profile only, see above), contacts for jobs from watched boards. Old plan line
+kept for history: E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).
 
 ## Next

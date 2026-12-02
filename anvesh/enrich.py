@@ -27,11 +27,12 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 from anvesh.careers import _same_name, company_key, name_words
+from anvesh.guess import has_mx, person_emails
 from anvesh.http import Http
 from anvesh.people import Person, page_text, people_in, rank_people
 from anvesh.state import from_iso, to_iso
 
-RECORD_VERSION = 2  # company_info records older than this are looked up again (v2 added people)
+RECORD_VERSION = 3  # company_info records older than this are looked up again (v2 people, v3 people's emails)
 
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])")
 MAILTO = re.compile(r'href=["\']mailto:([^"\'?]+)', re.IGNORECASE)
@@ -89,6 +90,7 @@ class Contact:
     emails: list[Email] = field(default_factory=list)
     linkedin: list[tuple[str, str]] = field(default_factory=list)  # (label, people-search URL)
     people: list[Person] = field(default_factory=list)  # E2: founders / leaders named in the article or on the site
+    person_emails: dict[str, Email] = field(default_factory=dict)  # E4: name -> found or GUESSED (labelled) email
 
 
 def short_url(url: str) -> str:
@@ -239,19 +241,39 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
                 page = _get_html(http, page_url)
                 if page is not None and registered_host(page[0]) == domain:
                     pages.append(page)
+        all_found: list[tuple[str, str]] = []
         for page_url, html in pages:
             for address in emails_in(html, domain):
-                if address not in seen:
-                    seen.add(address)
-                    emails.append(Email(address, "found", page_url))
+                if address not in [a for a, _ in all_found]:
+                    all_found.append((address, page_url))
             people += people_in(page_text(html), name, page_url)
+        for address, page_url in all_found:
+            if address not in seen:
+                seen.add(address)
+                emails.append(Email(address, "found", page_url))
         rank = {word: i for i, word in enumerate(RANK)}
         emails.sort(key=lambda e: rank.get(e.address.split("@")[0], len(RANK)))
         record.update({"website": url, "website_how": f"from {source}" if how == "given" else how,
                        "emails": [{"address": e.address, "found_on": e.where} for e in emails[: settings.max_emails]]})
     record["people"] = [{"name": p.name, "title": p.title, "found_on": p.found_on}
                         for p in rank_people(people, settings.max_people)]
+    if record["people"] and not record.get("none"):  # found addresses always; guesses only with guess_emails
+        domain = registered_host(record["website"])
+        mx = has_mx(domain, http) if settings.guess_emails else False
+        emails_of = person_emails(record["people"], domain, all_found, mx)
+        for person in record["people"]:
+            if person["name"] in emails_of:
+                person["email"] = emails_of[person["name"]]
+        record["mx"] = mx
     return record
+
+
+def _email(data: dict) -> Email:
+    """A stored person email -> Email. Only 'found' carries a page; anything else is a guess (never 'verified'
+    without a service, which E4 does not use)."""
+    if data.get("how") == "found":
+        return Email(data["address"], "found", data.get("where", ""))
+    return Email(data["address"], "guessed")
 
 
 def _fresh(record: dict | None, now: datetime, days: int) -> bool:
@@ -298,5 +320,6 @@ def enrich_stories(stories, marks: dict, http: Http, settings, cache=None, now: 
             contact.emails = [Email(e["address"], "found", e["found_on"]) for e in record.get("emails", [])]
         if record:
             contact.people = [Person(p["name"], p["title"], p["found_on"]) for p in record.get("people", [])]
+            contact.person_emails = {p["name"]: _email(p["email"]) for p in record.get("people", []) if p.get("email")}
         contacts[key] = contact
     return contacts

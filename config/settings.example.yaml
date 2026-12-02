@@ -79,6 +79,9 @@ enrich:
   paths: [/contact, /about, /team, /careers]
   max_emails: 2                    # best first: founders@, careers@, jobs@, hello@ ...
   max_people: 3                    # founders / leaders named in the funding article or on the site; 0 = off
+  guess_emails: true               # an address per person, ALWAYS shown as "⚠️ guessed, not verified": only for a
+                                   # company domain that receives mail (MX), pattern learned from a found address
+                                   # (asha.rao@ -> first.last) else first name; a found address beats a guess
   show_linkedin: true
   linkedin:                        # label: words searched together with the company name
     founder: founder OR CEO

@@ -300,6 +300,7 @@ class EnrichSettings(BaseModel):
     paths: list[str] = ["/contact", "/about", "/team", "/careers"]  # pages read besides the homepage
     max_emails: int = Field(2, ge=0)  # emails shown per company, best first (founders@, careers@, hello@ ...)
     max_people: int = Field(3, ge=0)  # founders / leaders named in the article or on the site; 0 = off
+    guess_emails: bool = True  # E4: a "⚠️ guessed, not verified" address per person (domain must have MX records)
     show_linkedin: bool = True  # people-search links; LinkedIn itself is never fetched
     linkedin: dict[str, str] = {"founder": "founder OR CEO", "hiring": "recruiter OR talent",
                                 "tech": "CTO OR engineering"}  # label -> search words added to the company name

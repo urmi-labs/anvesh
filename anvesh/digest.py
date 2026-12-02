@@ -114,7 +114,7 @@ def people_line(contact) -> str:
     people search for that name and the company (LinkedIn itself is never fetched)."""
     from urllib.parse import quote
 
-    from anvesh.enrich import registered_host
+    from anvesh.enrich import email_label, registered_host
 
     if contact is None or not contact.people:
         return ""
@@ -122,8 +122,12 @@ def people_line(contact) -> str:
     for person in contact.people:
         url = ("https://www.linkedin.com/search/results/people/?keywords="
                + quote(f"{person.name} {contact.company}"))
-        parts.append(f'<a href="{html.escape(url, quote=True)}">{html.escape(person.name, quote=False)}</a> '
-                     f"{html.escape(person.title, quote=False)}")
+        part = (f'<a href="{html.escape(url, quote=True)}">{html.escape(person.name, quote=False)}</a> '
+                f"{html.escape(person.title, quote=False)}")
+        email = getattr(contact, "person_emails", {}).get(person.name)
+        if email is not None:  # HARD RULE: the address always with its label
+            part += f" ✉️ {html.escape(email.address, quote=False)} ({html.escape(email_label(email), quote=False)})"
+        parts.append(part)
         host = registered_host(person.found_on)
         if host not in hosts:
             hosts.append(host)

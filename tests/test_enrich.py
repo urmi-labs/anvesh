@@ -151,14 +151,21 @@ def test_hard_rule_no_email_in_a_message_without_its_label():
         Email("founders@lupalabs.ai", "found", "https://lupalabs.ai/careers"),
         Email("anna@lupalabs.ai", "verified", "Hunter"),
         Email("ravi@lupalabs.ai", "guessed")])
+    from anvesh.people import Person
+    contact.people = [Person("Asha Rao", "co-founder & CEO", "https://inc42.com/x"),
+                      Person("Vikram Shah", "CTO", "https://inc42.com/x")]
+    contact.person_emails = {"Asha Rao": Email("asha@lupalabs.ai", "guessed"),
+                             "Vikram Shah": Email("vikram@lupalabs.ai", "found", "https://lupalabs.ai/team")}
     messages, _ = build_messages([s], {"new": 1, "stories": 1, "fetched": 1, "sources": 1}, DigestSettings(),
                                  contacts={story_key(s): contact})
     text = "\n".join(m.text for m in messages)
     addresses = EMAIL.findall(text)
-    assert sorted(addresses) == ["anna@lupalabs.ai", "founders@lupalabs.ai", "ravi@lupalabs.ai"]
-    for address in addresses:
-        after = text[text.index(address) + len(address):]
-        assert LABELLED.match(after.lstrip()), f"{address} shown without its label"
+    assert sorted(addresses) == ["anna@lupalabs.ai", "asha@lupalabs.ai", "founders@lupalabs.ai",
+                                 "ravi@lupalabs.ai", "vikram@lupalabs.ai"]
+    assert "asha@lupalabs.ai (⚠️ guessed, not verified)" in text
+    for match in EMAIL.finditer(text):  # every occurrence, in the contact line and the people line
+        after = text[match.end():]
+        assert LABELLED.match(after.lstrip()), f"{match.group()} shown without its label"
 
 
 ARTICLE = """<html><body><h1>Lupa Labs raises $4M</h1><p>The startup, founded by Asha Rao and Vikram Shah, builds
@@ -194,4 +201,35 @@ def test_old_records_are_looked_up_again(tmp_path):
                                "checked": "2026-12-02T10:00:00Z"}, now=NOW)  # E1 record: no "v"
     calls = []
     enrich_stories([story()], {}, http_with(SITE, calls), EnrichSettings(tlds=["ai"], paths=[]), cache, NOW)
-    assert calls and cache.get("lupa labs")["v"] == 2
+    assert calls and cache.get("lupa labs")["v"] == 3
+
+
+def test_people_get_guesses_only_for_mail_domains(tmp_path):
+    """End to end: article names the founders, site has a first.last address, DoH says the domain has MX."""
+    team = "<html><title>Team | Lupa Labs</title><p>Write to vikram.shah@lupalabs.ai</p></html>"
+    pages = {**SITE, "https://inc42.com/robots.txt": (200, ""), "https://inc42.com/buzz/lupa": (200, ARTICLE),
+             "https://lupalabs.ai/about": (200, team)}
+
+    def handler(request):
+        if request.url.host == "cloudflare-dns.com":
+            return httpx.Response(200, json={"Status": 0, "Answer": [{"type": 15, "data": "1 mx.lupalabs.ai."}]})
+        url = str(request.url)
+        if url in pages:
+            return httpx.Response(pages[url][0], text=pages[url][1], headers={"content-type": "text/html"})
+        if request.url.host in {urlhost(u) for u in pages}:
+            return httpx.Response(404, text="", headers={"content-type": "text/html"})
+        raise httpx.ConnectError("no such host")
+
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None)
+    s = story()
+    direct = Signal(source="inc42", title="Lupa Labs raises $4M seed", link="https://inc42.com/buzz/lupa",
+                    publisher="inc42", published=None, region="IN")
+    s.signals = [direct, s.signal]
+    contact = enrich_stories([s], {}, http, EnrichSettings(tlds=["ai"], paths=["/about"]), None, NOW)[story_key(s)]
+    assert contact.person_emails["Vikram Shah"] == Email("vikram.shah@lupalabs.ai", "found", "https://lupalabs.ai/about")
+    assert contact.person_emails["Asha Rao"] == Email("asha.rao@lupalabs.ai", "guessed")  # learned first.last
+    from anvesh.digest import people_line
+    assert "asha.rao@lupalabs.ai (⚠️ guessed, not verified)" in people_line(contact)
+    off = enrich_stories([s], {}, http, EnrichSettings(tlds=["ai"], paths=["/about"], guess_emails=False), None, NOW)
+    assert "Asha Rao" not in off[story_key(s)].person_emails  # guesses off; found ones stay
+    assert "Vikram Shah" in off[story_key(s)].person_emails
