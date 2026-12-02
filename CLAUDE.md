@@ -510,6 +510,15 @@ double-encoded UTF-8 (fix_mojibake: cp1252 then latin-1, only if the WHOLE text 
 the Remote OK "â" titles. (3) notify_empty needs no code: settings digest.send_when_empty: true already sends the
 header line (counts) when nothing is new. 549 tests.
 
+Session 37 (2026-12-02, salary filter from G): anvesh/salary.py parse_pay(text) -> Pay(currency, top, period,
+period_stated): symbols (CA$/A$/S$/US$ before $, ₹ € £ ¥), ISO codes, Rs/LPA/lakh/crore words; amounts with K/M/L/LPA/
+lakh/Cr units, top of the range; period from /yr, per year, a year, p.a., LPA, CTC | /mo, per month | /hr, hourly. No
+period stated = yearly (Ashby summaries; monthly/hourly pay is labelled). No currency or no amount -> None (passes).
+below_minimum(text, profile.min_salary): only a minimum in the SAME currency; job top x (1|12|2080) vs minimum x (1|12);
+never converted. TitleFilter.check_salary -> gate `salary` after location, before freshness. Careers marks under
+stories do not apply it yet. Display notes from the design ("(no USD minimum set)", "Salary: not stated") not built:
+alerts show salary as stated (digest.show_salary). Maintainer's profile has no min_salary yet (filter off). 566 tests.
+
 ## Next
 Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
 C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-12-02 evening: listing pages are
@@ -558,7 +567,7 @@ D. Item 5: more news feeds (Laffaz, NextBillion, MENAbytes, Techpoint Africa, Kr
 E. Cohort articles (item 3 rest): when a "startups selected for <accelerator>" article appears, save its page and
    build a parser like roundups.py (likely lists, not tables).
 F. Session 20: `anvesh init` (only before open-sourcing).
-G. Later: company enrichment (email HARD RULE), salary filter (Signal.salary is now filled for Ashby/Lever),
+G. Later: company enrichment (email HARD RULE), [salary filter DONE Session 37],
    time-zone limits in job posts, Himalayas seniority/timezone fields. [notify_empty = digest.send_when_empty;
    crypto/web3 exclusion = profile avoid_industries: both done Session 36]
 
