@@ -137,6 +137,47 @@ sources:
     region: MENA
     status: verified
 
+  - name: latamlist
+    adapter: rss
+    url: "https://latamlist.com/feed/"
+    region: LATAM
+    status: verified
+    notes: "Latin America startup news; 9 of 10 items were funding headlines (checked 2026-12-02)"
+
+  # Candidates from 2026-12-02: direct feeds 403 / 404 / stale, read through Google News instead.
+  # enabled: false until `anvesh check-sources --only <name> --window 7d` shows fresh funding items.
+  - name: menabytes
+    adapter: google_news
+    query: "site:menabytes.com (raises OR funding OR secures)"
+    regions: [AE]
+    region: MENA
+    enabled: false
+    notes: "Direct feed stale (newest item 2025, checked 2026-12-02) though the site is active"
+
+  - name: techpoint_africa
+    adapter: google_news
+    query: "site:techpoint.africa (raises OR funding OR secures)"
+    regions: [NG]
+    region: AFRICA
+    enabled: false
+    notes: "Direct feed 403 to non-browsers (2026-12-02)"
+
+  - name: kr_asia
+    adapter: google_news
+    query: "site:kr-asia.com (raises OR funding OR secures)"
+    regions: [SG]
+    region: ASIA
+    enabled: false
+    notes: "kr-asia.com/feed is 404 (2026-12-02)"
+
+  - name: ctech
+    adapter: google_news
+    query: "site:calcalistech.com (raises OR funding OR secures)"
+    regions: [US]
+    region: IL
+    enabled: false
+    notes: "Calcalist Ctech (Israel); /ctechnews/rss is 404 (2026-12-02)"
+
   - name: betakit
     adapter: rss
     url: "https://betakit.com/feed/"

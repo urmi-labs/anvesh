@@ -505,7 +505,7 @@ C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-1
    queryKey ["jobListData", "devops-jobs"] takes no sort/page parameter. So cutshort_devops is NOT added to the
    private config (example stays as a format: next_data sample). remoteType words: remote_not_okay, remote_only.
    sitemap_jobs.xml: 8.4 MB, 45,258 job URLs, lastmod = edits (5,022 "changed" in 24 h), newest lastmod
-   2026-12-01T19:28Z when read 2026-12-02 16:13Z and unchanged 11 min later -> looks rebuilt about once a day.
+   2026-12-01T23:29Z when read 2026-12-02 16:25Z and unchanged 11 min later -> looks rebuilt about once a day.
    Job pages carry a schema.org JobPosting (ld+json): title, datePosted (= posted), description, skills,
    experienceRequirements.monthsOfExperience (96 = 8 y), hiringOrganization.name (the POSTER: agency VY Systems,
    not client Mphasis; identifier.name same), jobLocation.address.addressCountry IN + addressLocality,
@@ -518,7 +518,14 @@ C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-1
    daily. Probe files on the maintainer's machine: ~/cutshort-probe/urls_now.txt (2026-12-02 21:54 IST).
 C2. Hirist (parked): only if Cutshort is not enough — check whether the page's own job API answers without login
    or bot checks (rules: no bypass, robots allowed).
-D, E, F, G below are unchanged (A, A2, B done 2026-12-02).
+D. News feeds, checked 2026-12-02 22:00 IST from the maintainer's machine (/tmp/feedcheck.py: status, items, newest
+   age, funding-looking titles): latamlist 200, newest 17h, 9/10 funding -> ADDED (rss, region LATAM). Via google_news,
+   added to the example as enabled: false until check-sources --only ... --window 7d shows fresh funding items:
+   menabytes (direct feed newest item 2025), techpoint_africa (403), kr_asia (/feed 404), ctech (/ctechnews/rss 404).
+   Skipped: laffaz (fresh but 1/50 funding), strictlyvc (feed stale since 2020), nextbillion (not funding news),
+   disrupt_africa (stale, as in FS2), techcrunch startups category (inside techcrunch/feed already).
+   Still to check: Mint / Business Standard startup RSS, PitchBook news.
+E, F, G below are unchanged (A, A2, B done 2026-12-02).
 
 Handoff 2026-11-30 (claude.ai chat, patches via git am). Done today: seen refresh, board watch (1b a-e), HN who is
 hiring (1c), VC portfolios (2: a16z + greylock), watchlist + Inc42 roundups (3), Himalayas (4, first part).
