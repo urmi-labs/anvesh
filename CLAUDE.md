@@ -543,6 +543,12 @@ company_info (per company_key). digest.contact_line under the mark line: "â†³ ðŸ
 per-call retries/timeout (guesses: 0 retries, 8 s). HARD RULE test tests/test_enrich.py builds a digest with all 3
 email kinds and fails if any address lacks its label. README "Contacts and emails". dry-run looks up too (state
 not saved). 587 tests.
+Session 39b (live check 2026-12-02 22:30 on the maintainer's machine): Resend (given site) support@ + zeno@ (about
+page); PostHog sales@; Chowdeck hello@ plus a broken "u003ehello@" (JSON-escaped text) -> emails_in decodes \uXXXX
+first. Astrobase -> astrobase.com and Lute -> lute.co were "matched by name" only, likely OTHER companies -> a guessed
+website now also needs a TOPIC word on its page: topic_words(news, name) = headline/summary words minus name words
+and GENERIC funding/place words; mentions_topic() checks the page text (singular/plural). No topic words = no guess.
+Given websites (yc-oss) skip the check. 589 tests.
 Next for enrichment: E2 people (founders' names + titles: yc-oss/YC company page if allowed, the site's team/about
 page, the funding article), E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).

@@ -6,7 +6,9 @@ contact database. LinkedIn is never fetched: Anvesh only builds people-search li
 
 For each funding story being sent (at most enrich.per_run per run, within enrich.seconds):
 1. Website: the source's own website field (yc-oss), else a guess from the name (<name>.com, .ai ...) that is
-   kept only if the page's title or site name contains the company's name and is not a parked domain.
+   kept only if the page's title or site name contains the company's name, it is not a parked domain, AND the
+   page mentions something the news says the startup does (a topic word: "rockets", "commerce" ...). One-word
+   names ("Lute", "Astrobase") are common, so the name alone never proves it is the same company.
 2. Pages: the homepage and a few usual paths (/contact, /about, /team ...), each only if robots.txt allows it.
 3. Emails: mailto: links and plain-text addresses AT THE COMPANY'S DOMAIN, best first (founders@, careers@,
    jobs@, hello@ ...), at most enrich.max_emails. Hidden or obfuscated addresses (e.g. Cloudflare email
@@ -34,6 +36,16 @@ TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.S)
 SITE_NAME = re.compile(r'<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']+)', re.IGNORECASE)
 PARKED = re.compile(r"for sale|buy this domain|domain (is )?parked|parked domain|hugedomains|sedo|dan\.com|"
                     r"godaddy|this domain|coming soon|under construction", re.IGNORECASE)
+JSON_ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})")  # "\u003e" inside script text = ">"
+WORD = re.compile(r"[a-z][a-z0-9-]{3,}")
+# words in funding headlines that say nothing about what a startup does
+GENERIC = set("""raises raised raise raising funding funds fund round seed series pre-seed million billion crore lakh
+startup startups company firm based backed led from with investors investor capital ventures venture partners
+participation including others amid after more than about first year years this that their its into help helps build
+builds launch launches expand expands growth global india indian bengaluru bangalore mumbai delhi pune hyderabad
+chennai london york francisco american european africa african asia asian news announces announced secures secured
+bags lands closes closed valuation extension bridge strategic investment investments total pre-series plans plan
+aims aim uses using backs back over also week today report reports""".split())
 NOT_EMAILS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")
 # best first: who a job seeker should write to
 RANK = ["founders", "founder", "ceo", "cto", "careers", "jobs", "hiring", "talent", "recruiting", "hr", "people",
@@ -92,6 +104,7 @@ def linkedin_links(name: str, searches: dict[str, str]) -> list[tuple[str, str]]
 
 def emails_in(html: str, domain: str) -> list[str]:
     """Addresses at `domain` (or a subdomain of it) written on the page, best first, no repeats."""
+    html = JSON_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), html)
     found: list[str] = []
     for address in MAILTO.findall(html) + EMAIL.findall(re.sub(r"<[^>]+>", " ", html)):
         address = address.strip().lower()
@@ -147,14 +160,32 @@ def _get_html(http: Http, url: str) -> tuple[str, str] | None:
     return str(response.url), response.text
 
 
-def find_website(name: str, given: str, http: Http, robots: Robots, tlds: list[str]) -> tuple[str, str, str] | None:
-    """(url, how, homepage html) for the company, or None. A given website is trusted; a guess must name it."""
+def topic_words(text: str, name: str) -> set[str]:
+    """What the news says the startup does: headline/summary words minus the name and generic funding words."""
+    skip = set(name_words(name)) | GENERIC
+    return {w for w in WORD.findall(text.lower()) if w not in skip and not w.isdigit()}
+
+
+def mentions_topic(html: str, topics: set[str]) -> str | None:
+    """The first topic word (or its singular / plural) found in the page's visible text, else None."""
+    text = " " + re.sub(r"[^a-z0-9-]+", " ", re.sub(r"<[^>]+>", " ", html).lower()) + " "
+    for word in sorted(topics):
+        stem = word[:-1] if word.endswith("s") and len(word) > 4 else word
+        if f" {stem} " in text or f" {stem}s " in text:
+            return word
+    return None
+
+
+def find_website(name: str, given: str, http: Http, robots: Robots, tlds: list[str],
+                 topics: set[str] = frozenset()) -> tuple[str, str, str] | None:
+    """(url, how, homepage html) for the company, or None. A given website is trusted. A guess must name the
+    company in its title AND mention something the news says it does (a topic word); no topics = no guess."""
     if given:
         url = given if "://" in given else f"https://{given}"
         page = _get_html(http, url) if robots.allowed(url) else None
         return (page[0] if page else url), "given", (page[1] if page else "")
     words = name_words(name)
-    if not words or len("".join(words)) < 3:
+    if not words or len("".join(words)) < 3 or not topics:
         return None
     stems = list(dict.fromkeys(["".join(words), "-".join(words)]))
     for stem in stems:
@@ -166,14 +197,16 @@ def find_website(name: str, given: str, http: Http, robots: Robots, tlds: list[s
             if page is None:
                 continue
             names = page_names(page[1])
-            if names and _same_name(name, names) and not PARKED.search(names):
+            if names and _same_name(name, names) and not PARKED.search(names) and mentions_topic(page[1], topics):
                 return page[0], "matched by name", page[1]
     return None
 
 
-def enrich_company(name: str, website: str, source: str, http: Http, settings, robots: Robots) -> dict:
-    """Look the company up (no cache). Returns the company_info record."""
-    site = find_website(name, website, http, robots, list(settings.tlds))
+def enrich_company(name: str, website: str, source: str, http: Http, settings, robots: Robots,
+                   news: str = "") -> dict:
+    """Look the company up (no cache). `news`: the story's headlines and summaries (topic words for a guessed
+    website). Returns the company_info record."""
+    site = find_website(name, website, http, robots, list(settings.tlds), topic_words(news, name))
     if site is None:
         return {"name": name, "none": True}
     url, how, home = site
@@ -230,7 +263,8 @@ def enrich_stories(stories, marks: dict, http: Http, settings, cache=None, now: 
                 contacts[key] = contact
                 continue
             looked += 1
-            record = enrich_company(name, story.signal.website, story.signal.source, http, settings, robots)
+            news = " ".join(f"{s.title} {s.summary}" for s in (story.signals or [story.signal]))
+            record = enrich_company(name, story.signal.website, story.signal.source, http, settings, robots, news)
             if cache is not None:
                 cache.upsert(ckey, {**record, "checked": to_iso(now)}, now=now)
         if record and not record.get("none"):

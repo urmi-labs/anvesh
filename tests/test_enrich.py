@@ -10,13 +10,14 @@ from anvesh.config import DigestSettings, EnrichSettings
 from anvesh.dedupe import Story, story_key
 from anvesh.digest import build_messages, contact_line
 from anvesh.enrich import (EMAIL, GUESSED_LABEL, Contact, Email, email_label, emails_in, enrich_stories,
-                           find_website, linkedin_links, Robots)
+                           find_website, linkedin_links, mentions_topic, Robots, topic_words)
 from anvesh.http import Http
 from anvesh.signals import Signal
 from anvesh.state import State
 
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 HOME = """<html><head><title>Lupa Labs — robots that sort parcels</title></head><body>
+<p>Warehouse robotics for parcel sorting.</p>
 <a href="mailto:hello@lupalabs.ai">Say hi</a> <a href="mailto:press@othermail.com">press</a>
 <img src="logo@2x.png"> Contact: privacy@lupalabs.ai</body></html>"""
 CAREERS = """<html><head><title>Careers | Lupa Labs</title></head><body>Write to careers@lupalabs.ai or
@@ -57,7 +58,7 @@ SITE = {
 }
 
 
-def story(title="Lupa Labs raises $4M seed", website=""):
+def story(title="Lupa Labs raises $4M seed for parcel-sorting robots", website=""):
     signal = Signal(source="techcrunch", title=title, link="https://n.example/lupa", publisher="tc",
                     published=None, region="US", website=website)
     return Story(signal, ["techcrunch"], signals=[signal])
@@ -74,9 +75,24 @@ def test_protected_addresses_are_not_decoded():
 
 def test_guessed_website_must_name_the_company_and_not_be_parked():
     http = http_with(SITE)
-    url, how, _ = find_website("Lupa Labs", "", http, Robots(http), ["com", "ai"])
+    topics = topic_words("Lupa Labs raises $4M seed for parcel-sorting robots", "Lupa Labs")
+    assert topics == {"parcel-sorting", "robots"}
+    url, how, _ = find_website("Lupa Labs", "", http, Robots(http), ["com", "ai"], topics)
     assert (url, how) == ("https://lupalabs.ai/", "matched by name")  # .com is parked
-    assert find_website("Trella", "", http, Robots(http), ["com", "ai"]) is None  # no such domains
+    assert find_website("Trella", "", http, Robots(http), ["com", "ai"], {"trucks"}) is None  # no such domains
+
+
+def test_guess_needs_a_topic_word_on_the_page():
+    """Same name, different company: the name in the title is not enough."""
+    http = http_with(SITE)
+    assert find_website("Lupa Labs", "", http, Robots(http), ["ai"], {"rockets", "reusable"}) is None
+    assert find_website("Lupa Labs", "", http, Robots(http), ["ai"], set()) is None  # no topics: no guess
+    assert mentions_topic("<p>We sort parcels with robot arms</p>", {"robots"}) == "robots"  # plural / singular
+
+
+def test_json_escaped_addresses_are_read_cleanly():
+    page = '<script>{"text":"Mail \\u003ehello@chowdeck.com\\u003c/a\\u003e"}</script>'
+    assert emails_in(page, "chowdeck.com") == ["hello@chowdeck.com"]
 
 
 def test_enrich_reads_allowed_pages_and_labels_every_email(tmp_path):
