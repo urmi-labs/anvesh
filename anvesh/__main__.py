@@ -142,6 +142,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
             print(f"[dry-run] discovery skipped (runs only in run): {result.discovery.waiting} companies waiting")
         for story in result.sector.dropped:
             print(f"[dry-run] not tech, dropped: [{story.signal.source}] {story.signal.title}")
+        for story, reason in result.avoided:
+            print(f"[dry-run] avoided ({reason}): [{story.signal.source}] {story.signal.title}")
         for number, message in enumerate(messages, 1):
             print(f"\n[dry-run] message {number}/{len(messages)} ({visible_length(message.text)} chars, "
                   f"{len(message.stories)} stories, {len(message.jobs)} jobs) would be sent:\n{message.text}")

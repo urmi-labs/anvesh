@@ -30,8 +30,10 @@ visa: false
 stack: []               # tools you know, e.g. [python, postgres, aws]
 work_mode: any          # any | remote | hybrid | onsite
 company_stage: []       # e.g. [seed, series-a]
-avoid_industries: []    # e.g. [crypto, gambling]
-avoid_companies: []
+avoid_industries: []    # e.g. [crypto, gambling]. Known: crypto, gambling, gaming, defense, adtech, tobacco,
+                        # alcohol, fintech, healthtech, biotech, edtech, ecommerce, proptech. Drops funding stories
+                        # naming one (headlines + summaries) and jobs naming one in the title or company name.
+avoid_companies: []     # e.g. [binance]: whole-word match on story text and job company names
 
 # One minimum per currency, in whole units, never converted. Jobs paying in a currency you did not
 # list pass and show their salary as stated; jobs that do not state a salary pass too.

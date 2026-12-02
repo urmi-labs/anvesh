@@ -102,6 +102,7 @@ class Pass:
     watch: object = None  # watch.Watch: found boards read this run (None = not run)
     harvest: object = None  # portfolio.Harvest: VC portfolio pages read this run (None = no portfolios)
     roundups: object = None  # roundups.RoundupResult: weekly roundup articles split into one story per startup
+    avoided: list = field(default_factory=list)  # (story, reason): tech stories naming an avoided industry/company
 
 
 def run_pass(
@@ -155,6 +156,14 @@ def run_pass(
     filtered = apply_filters(roundups.signals, sources.sources, filters, now)
     stories = dedupe(filtered.kept, filters.dedupe)
     sector = filter_sector(stories, filters.sector)
+    avoided: list[tuple[Story, str]] = []
+    if profile is not None and (profile.avoid_industries or profile.avoid_companies):
+        from anvesh.industries import Avoid
+        avoid, kept = Avoid(profile.avoid_industries, profile.avoid_companies), []
+        for story in sector.kept:  # avoided stories are not sent, marked, or queued for board discovery
+            reason = avoid.story(story)
+            (avoided.append((story, reason)) if reason else kept.append(story))
+        sector.kept = kept
     new = [s for s in sector.kept if seen is None or seen.check(s, now) is None]
     new_jobs, reposts = unsent_jobs(jobs, seen_jobs) if jobs is not None else ([], 0)
     first_run = first_run_sources(collected.ok, known_sources, now) if silent_first_run else set()
@@ -177,7 +186,7 @@ def run_pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs, marks,
-        discovery, watch, harvested, roundups,
+        discovery, watch, harvested, roundups, avoided,
     )
     return result
 
@@ -271,10 +280,11 @@ def summary_line(p: Pass) -> str:
         d = p.discovery
         timing = ", out of time" if d.out_of_time else ""
         jobs_text += f"; discovery: {len(d.probed)} looked up, {len(d.found)} boards found, {d.waiting} waiting{timing}"
+    avoided_text = f", {len(p.avoided)} avoided" if p.avoided else ""
     return (
         f"fetched {len(collected.signals)} signals from {ok} sources "
         f"({len(collected.failed)} failed, {len(collected.skipped)} skipped); "
         f"kept {len(result.kept)}; dropped {drops}; "
-        f"{len(p.stories)} stories, {len(p.sector.dropped)} not tech "
+        f"{len(p.stories)} stories, {len(p.sector.dropped)} not tech{avoided_text} "
         f"({len(p.new)} new, {p.already_seen} already seen){jobs_text}{held_text}{first_text}"
     )

@@ -498,6 +498,18 @@ values -> ""). JsonFields gain summary_template, salary (-> Signal.salary, shown
 (region IN: city locations are read as India; summary "Experience: 8 - 15 years. ..." feeds the years rule).
 Fixture tests/fixtures/cutshort_devops_2026-12-02.html. Example himalayas pages 50 -> 10. 542 tests.
 
+Session 36 (2026-12-02, quick wins from G): (1) profile avoid_industries / avoid_companies now work (they were
+parsed but unused). anvesh/industries.py: INDUSTRIES (13: crypto, gambling, gaming, defense, adtech, tobacco, alcohol,
+fintech, healthtech, biotech, edtech, ecommerce, proptech -> plain words, roles.word_pattern), ALIASES + "did you mean"
+(profile error for unknown names), Avoid.hit/story/job. Stories: after the tech filter, any merged headline/summary/
+company naming one -> Pass.avoided (story, reason), not sent, not marked, not queued for discovery; summary "N avoided";
+dry-run prints "avoided (<reason>)". Jobs: gate `avoided` after the title, BEFORE years; title + company name only
+(descriptions mention "blockchain a plus" / "fintech clients"). Not covered: a job at an avoided-industry company whose
+title and name say nothing (e.g. DevOps at CoinDCX) unless the company is in avoid_companies. (2) clean_text repairs
+double-encoded UTF-8 (fix_mojibake: cp1252 then latin-1, only if the WHOLE text re-decodes; "SÃO PAULO" untouched):
+the Remote OK "â" titles. (3) notify_empty needs no code: settings digest.send_when_empty: true already sends the
+header line (counts) when nothing is new. 549 tests.
+
 ## Next
 Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
 C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-12-02 evening: listing pages are
@@ -547,7 +559,8 @@ E. Cohort articles (item 3 rest): when a "startups selected for <accelerator>" a
    build a parser like roundups.py (likely lists, not tables).
 F. Session 20: `anvesh init` (only before open-sourcing).
 G. Later: company enrichment (email HARD RULE), salary filter (Signal.salary is now filled for Ashby/Lever),
-   time-zone limits in job posts, Himalayas seniority/timezone fields, notify_empty, crypto/web3 exclusion words.
+   time-zone limits in job posts, Himalayas seniority/timezone fields. [notify_empty = digest.send_when_empty;
+   crypto/web3 exclusion = profile avoid_industries: both done Session 36]
 
 Older plan items, kept for reference:
 1. [DONE Session 22] seen memory refresh.
@@ -627,8 +640,7 @@ Older plan items, kept for reference:
 7. Later: company enrichment (people to contact, email labels HARD RULE), salary filter, SEC Form D (FS5, 403 so far),
    Companies House (FS8), HN who-is-hiring (FS9), optional digest.only_with_matching_roles, notify_empty,
    funding exclusion words (crypto/web3) in config, `where` years for yc_hiring to bump each new year.
-Watch: remoteok titles show mojibake ("Senior Account Manager â Environmental": a dash double-encoded, likely at the
-source); fix in json_api text cleaning later. Region per story (Indian raises via gnews_funding show as GLOBAL).
+Watch: [mojibake FIXED Session 36]. Region per story (Indian raises via gnews_funding show as GLOBAL).
 Scheduled runs with many new YC/news startups can take a few minutes (careers lookups); check run times.
 
 ## Backlog — sources & alert quality (after Session 18a)

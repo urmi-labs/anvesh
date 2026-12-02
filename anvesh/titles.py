@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+from anvesh.industries import Avoid
 from anvesh.profile import Profile
 from anvesh.roles import families_in, word_pattern
 from anvesh.dedupe import normalise_link
@@ -46,7 +47,7 @@ SENIORITY: list[tuple[int, list[str]]] = [
 @dataclass(frozen=True)
 class Decision:
     kept: bool
-    gate: str  # exclude | seniority | keep | role | other_role | no_role | years_asked | location | too_old | stale
+    gate: str  # avoided | exclude | seniority | keep | role | other_role | no_role | years_asked | location | too_old | stale
     word: str = ""  # the title word that decided it
     family: str = ""  # role family involved, if any
     min_years: int = 0  # seniority / years_asked: years the job implies
@@ -59,7 +60,7 @@ class Decision:
             return f"dropped: your exclude word '{self.word}'"
         if self.gate == "seniority":
             return f"dropped: too senior ('{self.word}' usually means {self.min_years}+ years)"
-        if self.gate == "location":
+        if self.gate in ("location", "avoided"):
             return f"dropped: {self.note}"
         if self.gate == "too_old":
             return f"dropped: posted {self.age_hours}h ago, older than {self.word}"
@@ -92,6 +93,7 @@ class TitleFilter:
         ]
         self.exclude = [(w, re.compile(word_pattern(w), re.IGNORECASE)) for w in profile.advanced.exclude]
         self.keep = [(w, re.compile(word_pattern(w), re.IGNORECASE)) for w in profile.advanced.keep]
+        self.avoid = Avoid(profile.avoid_industries, profile.avoid_companies)
         self.countries: set[str] = set()  # every country the user will work in (regions expanded)
         for place in profile.locations:
             if place != "remote":
@@ -103,6 +105,11 @@ class TitleFilter:
             if item[-1].search(title):
                 return item
         return None
+
+    def check_avoid(self, signal: "Signal") -> Decision | None:
+        """A drop Decision if the job's title or company names an avoided industry or company, else None."""
+        reason = self.avoid.job(signal) if self.avoid else None
+        return Decision(False, "avoided", note=reason) if reason else None
 
     def check_years(self, title: str, summary: str = "") -> Decision | None:
         """A drop Decision if the job asks for more years than allowed, else None. keep words do not rescue it."""
@@ -207,10 +214,12 @@ def filter_jobs(
     signals: list["Signal"], title_filter: TitleFilter, freshness: Freshness | None = None
 ) -> JobsResult:
     """Split job signals into kept and dropped, each with the Decision that says why.
-    Order: title, then years asked, then freshness (only jobs that passed the first two are recorded)."""
+    Order: title, avoided industry/company, years asked, location, then freshness (only jobs that passed the first two are recorded)."""
     result = JobsResult(kept=[], dropped=[])
     for signal in signals:
         decision = title_filter.decide(signal.title)
+        if decision.kept:
+            decision = title_filter.check_avoid(signal) or decision
         if decision.kept:
             decision = title_filter.check_years(signal.title, signal.summary) or decision
         if decision.kept:
