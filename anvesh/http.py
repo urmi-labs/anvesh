@@ -83,6 +83,8 @@ class Http:
         params: dict | None = None,
         headers: dict | None = None,
         conditional: bool = False,
+        retries: int | None = None,
+        timeout: float | None = None,
     ) -> httpx.Response:
         """GET a URL. With conditional=True, a 304 response means "unchanged since last run".
 
@@ -97,12 +99,13 @@ class Http:
             if saved.get("last_modified"):
                 headers["If-Modified-Since"] = saved["last_modified"]
 
-        retries = self.settings.retries
+        retries = self.settings.retries if retries is None else retries  # 0 for guesses that may not exist
+        extra = {"timeout": timeout} if timeout is not None else {}
         backoff = self.settings.backoff_seconds
         for attempt in range(retries + 1):
             self._wait_for_host(url)
             try:
-                response = self.client.get(url, params=params, headers=headers)
+                response = self.client.get(url, params=params, headers=headers, **extra)
             except httpx.TransportError:
                 if attempt == retries:
                     raise

@@ -87,6 +87,28 @@ def mark_line(mark, careers: CareersSettings | None = None) -> str:
     return f"  ↳ ✓ {count} role{'s' if count != 1 else ''} fit you ({label}): {titles}{more}"
 
 
+def contact_line(contact) -> str:
+    """'  ↳ 🌐 acme.ai · ✉️ careers@acme.ai (found on acme.ai/careers) · LinkedIn: founder, hiring, tech'.
+    Every email goes through enrich.email_label (HARD RULE: no email without how it was found)."""
+    from anvesh.enrich import email_label, short_url
+
+    if contact is None:
+        return ""
+    parts = []
+    if contact.website:
+        site = f'🌐 <a href="{html.escape(contact.website, quote=True)}">{html.escape(short_url(contact.website), quote=False)}</a>'
+        if contact.website_how == "matched by name":
+            site += " (matched by name)"
+        parts.append(site)
+    for email in contact.emails:
+        parts.append(f"✉️ {html.escape(email.address, quote=False)} ({html.escape(email_label(email), quote=False)})")
+    if contact.linkedin:
+        links = ", ".join(f'<a href="{html.escape(url, quote=True)}">{html.escape(label, quote=False)}</a>'
+                          for label, url in contact.linkedin)
+        parts.append(f"LinkedIn: {links}")
+    return "  ↳ " + " · ".join(parts) if parts else ""
+
+
 def age_text(published: str | None, now: datetime) -> str:
     """'5h ago', '2d ago', 'just now'; '' when the job has no posted date."""
     if published is None:
@@ -144,7 +166,8 @@ def _region_rank(region: str, order: list[str]) -> tuple[int, str]:
 def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
                    limit: int = MAX_LEN, jobs: list[Signal] | None = None,
                    now: datetime | None = None, marks: dict | None = None,
-                   careers: CareersSettings | None = None, watchlist=None) -> tuple[list[Message], int]:
+                   careers: CareersSettings | None = None, watchlist=None,
+                   contacts: dict | None = None) -> tuple[list[Message], int]:
     """Messages to send, and how many stories were held back by max_stories.
 
     jobs: new jobs that fit the profile, sent after the stories under settings.jobs_header.
@@ -179,6 +202,9 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
         extra = mark_line((marks or {}).get(story_key(story)), careers)
         if extra:
             line += "\n" + extra
+        people = contact_line((contacts or {}).get(story_key(story)))
+        if people:
+            line += "\n" + people
         heading = f"<b>{html.escape(story.signal.region, quote=False)}</b>" if settings.group_by_region else ""
         new_region = settings.group_by_region and story.signal.region != region
         region = story.signal.region

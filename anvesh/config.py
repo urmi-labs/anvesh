@@ -287,6 +287,23 @@ class CareersSettings(BaseModel):
     portfolio_seconds: int = Field(90, ge=0)  # stop reading portfolio pages after this long in one run
 
 
+class EnrichSettings(BaseModel):
+    """Company enrichment (E1): website, emails found on the company's own pages, LinkedIn search links."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True  # needs profile.yaml, like the careers marks
+    per_run: int = Field(10, ge=0)  # companies looked up per run (cached ones are free)
+    seconds: int = Field(60, ge=0)  # stop looking up after this long in one run (Actions minutes)
+    recheck_days: int = Field(30, ge=1)  # a company's result is reused this long (state: company_info)
+    tlds: list[str] = ["com", "ai", "io", "co", "in"]  # tried for <name>.<tld> when no website is known
+    paths: list[str] = ["/contact", "/about", "/team", "/careers"]  # pages read besides the homepage
+    max_emails: int = Field(2, ge=0)  # emails shown per company, best first (founders@, careers@, hello@ ...)
+    show_linkedin: bool = True  # people-search links; LinkedIn itself is never fetched
+    linkedin: dict[str, str] = {"founder": "founder OR CEO", "hiring": "recruiter OR talent",
+                                "tech": "CTO OR engineering"}  # label -> search words added to the company name
+
+
 class Settings(BaseModel):
     """settings.yaml: how Anvesh behaves. Every field has a default, so the file is optional."""
 
@@ -297,6 +314,7 @@ class Settings(BaseModel):
     google_news: GoogleNewsSettings = Field(default_factory=GoogleNewsSettings)
     digest: DigestSettings = Field(default_factory=DigestSettings)
     careers: CareersSettings = Field(default_factory=CareersSettings)
+    enrich: EnrichSettings = Field(default_factory=EnrichSettings)
 
 
 # Default funding patterns. Case-insensitive Python regexes, matched against the title.

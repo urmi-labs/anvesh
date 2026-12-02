@@ -89,6 +89,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         careers=settings.careers, company_boards=state.table("company_boards"),
         board_queue=state.table("board_queue"), discover_boards=not dry_run,
         portfolio_pages=state.table("portfolio_pages"), roundup_cache=state.table("roundups"),
+        enrich=settings.enrich, company_info=state.table("company_info"),
     )
     excluded = state.table("excluded")
     if result.jobs is not None:
@@ -124,7 +125,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         "sources": len({s.source for s in result.collected.signals}),
     }
     messages, held_back = build_messages(result.new, counts, settings.digest, jobs=result.new_jobs, now=now,
-                                         marks=result.marks, careers=settings.careers, watchlist=filters.watchlist)
+                                         marks=result.marks, careers=settings.careers, watchlist=filters.watchlist,
+                                         contacts=result.contacts)
     if dry_run:
         shown: dict[str, int] = {}
         for signal in result.held:  # 3 samples per held source, to check the field mapping

@@ -102,6 +102,7 @@ class Pass:
     watch: object = None  # watch.Watch: found boards read this run (None = not run)
     harvest: object = None  # portfolio.Harvest: VC portfolio pages read this run (None = no portfolios)
     roundups: object = None  # roundups.RoundupResult: weekly roundup articles split into one story per startup
+    contacts: dict = field(default_factory=dict)  # story_key -> enrich.Contact (website, found emails, LinkedIn links)
     avoided: list = field(default_factory=list)  # (story, reason): tech stories naming an avoided industry/company
 
 
@@ -123,6 +124,8 @@ def run_pass(
     discover_boards: bool = True,
     portfolio_pages=None,
     roundup_cache=None,
+    enrich=None,
+    company_info=None,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language, now, fetches)
@@ -174,6 +177,10 @@ def run_pass(
     marks = {}
     if profile is not None and careers is not None and careers.enabled:
         marks = mark_stories(to_send, TitleFilter(profile), http, careers, company_boards, now)
+    contacts = {}
+    if profile is not None and enrich is not None and enrich.enabled:
+        from anvesh.enrich import enrich_stories
+        contacts = enrich_stories(to_send, marks, http, enrich, company_info, now)
     discovery = None
     if profile is not None and careers is not None and careers.enabled and board_queue is not None:
         from anvesh.discovery import Discovery, discover, enqueue, pending
@@ -186,7 +193,7 @@ def run_pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs, marks,
-        discovery, watch, harvested, roundups, avoided,
+        discovery, watch, harvested, roundups, contacts, avoided,
     )
     return result
 

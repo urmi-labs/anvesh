@@ -35,6 +35,14 @@ anvesh --help
 anvesh check-sources --config config   # after copying config/sources.example.yaml to config/sources.yaml
 ```
 
+## Contacts and emails
+
+Under each newly funded startup, Anvesh can show its website, emails written on the startup's own pages,
+and LinkedIn people-search links (LinkedIn is never fetched; you open the links yourself). Anvesh has no
+contact database. Every email it shows says how it was found: "found on <page>", "verified by <service>"
+(only with your own key for such a service), or "⚠️ guessed, not verified". Pages are read only where the
+site's robots.txt allows it, and addresses a site hides on purpose are not decoded.
+
 ## License
 
 MIT

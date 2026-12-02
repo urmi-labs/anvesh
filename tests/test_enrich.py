@@ -1,0 +1,143 @@
+"""Company enrichment E1: website, emails found on the company's own pages, LinkedIn search links.
+HARD RULE: no email is ever shown without how it was found."""
+
+import re
+from datetime import UTC, datetime, timedelta
+
+import httpx
+
+from anvesh.config import DigestSettings, EnrichSettings
+from anvesh.dedupe import Story, story_key
+from anvesh.digest import build_messages, contact_line
+from anvesh.enrich import (EMAIL, GUESSED_LABEL, Contact, Email, email_label, emails_in, enrich_stories,
+                           find_website, linkedin_links, Robots)
+from anvesh.http import Http
+from anvesh.signals import Signal
+from anvesh.state import State
+
+NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+HOME = """<html><head><title>Lupa Labs — robots that sort parcels</title></head><body>
+<a href="mailto:hello@lupalabs.ai">Say hi</a> <a href="mailto:press@othermail.com">press</a>
+<img src="logo@2x.png"> Contact: privacy@lupalabs.ai</body></html>"""
+CAREERS = """<html><head><title>Careers | Lupa Labs</title></head><body>Write to careers@lupalabs.ai or
+founders@lupalabs.ai. <a href="/cdn-cgi/l/email-protection#4a2b">[email&#160;protected]</a></body></html>"""
+PARKED = "<html><head><title>lupalabs.com is for sale | HugeDomains</title></head></html>"
+ROBOTS = "User-agent: *\nDisallow: /team\n"
+
+
+def http_with(pages: dict, calls: list | None = None):
+    """pages: URL -> (status, body). Unknown hosts raise ConnectError (domain does not exist)."""
+
+    def handler(request):
+        url = str(request.url)
+        if calls is not None:
+            calls.append(url)
+        if url in pages:
+            status, body = pages[url]
+            return httpx.Response(status, text=body, headers={"content-type": "text/html"})
+        if request.url.host in {urlhost(u) for u in pages}:
+            return httpx.Response(404, text="nope", headers={"content-type": "text/html"})
+        raise httpx.ConnectError("no such host")
+
+    return Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="anvesh-test",
+                sleep=lambda s: None)
+
+
+def urlhost(url):
+    return httpx.URL(url).host
+
+
+SITE = {
+    "https://lupalabs.com/robots.txt": (200, ""),
+    "https://lupalabs.com/": (200, PARKED),
+    "https://lupalabs.ai/robots.txt": (200, ROBOTS),
+    "https://lupalabs.ai/": (200, HOME),
+    "https://lupalabs.ai/careers": (200, CAREERS),
+    "https://lupalabs.ai/team": (200, "<html>founders: anna@lupalabs.ai</html>"),  # robots says no
+}
+
+
+def story(title="Lupa Labs raises $4M seed", website=""):
+    signal = Signal(source="techcrunch", title=title, link="https://n.example/lupa", publisher="tc",
+                    published=None, region="US", website=website)
+    return Story(signal, ["techcrunch"], signals=[signal])
+
+
+def test_emails_only_at_the_company_domain_best_first():
+    assert emails_in(HOME + CAREERS, "lupalabs.ai") == ["founders@lupalabs.ai", "careers@lupalabs.ai",
+                                                        "hello@lupalabs.ai"]  # privacy@, other domains, images out
+
+
+def test_protected_addresses_are_not_decoded():
+    assert emails_in('<a href="/cdn-cgi/l/email-protection#4a2b">[email&#160;protected]</a>', "lupalabs.ai") == []
+
+
+def test_guessed_website_must_name_the_company_and_not_be_parked():
+    http = http_with(SITE)
+    url, how, _ = find_website("Lupa Labs", "", http, Robots(http), ["com", "ai"])
+    assert (url, how) == ("https://lupalabs.ai/", "matched by name")  # .com is parked
+    assert find_website("Trella", "", http, Robots(http), ["com", "ai"]) is None  # no such domains
+
+
+def test_enrich_reads_allowed_pages_and_labels_every_email(tmp_path):
+    calls = []
+    http = http_with(SITE, calls)
+    cache = State(tmp_path).table("company_info")
+    settings = EnrichSettings(tlds=["com", "ai"], paths=["/contact", "/team", "/careers"])
+    s = story()
+    contacts = enrich_stories([s], {}, http, settings, cache, NOW)
+    contact = contacts[story_key(s)]
+    assert contact.website == "https://lupalabs.ai/" and contact.website_how == "matched by name"
+    assert [(e.address, e.where) for e in contact.emails] == [
+        ("founders@lupalabs.ai", "https://lupalabs.ai/careers"), ("careers@lupalabs.ai", "https://lupalabs.ai/careers")]
+    assert "https://lupalabs.ai/team" not in calls  # robots.txt disallows /team
+    line = contact_line(contact)
+    assert "✉️ founders@lupalabs.ai (found on lupalabs.ai/careers)" in line
+    assert "(matched by name)" in line and "LinkedIn: " in line
+    # cached: the next run makes no requests for this company
+    calls.clear()
+    again = enrich_stories([s], {}, http, settings, cache, NOW + timedelta(days=1))
+    assert calls == [] and again[story_key(s)].emails == contact.emails
+
+
+def test_given_website_is_used_and_per_run_cap():
+    http = http_with(SITE)
+    settings = EnrichSettings(per_run=1, paths=["/careers"])
+    first, second = story(website="lupalabs.ai"), story("Sooner raises $20M", website="")
+    second.signal = Signal(source="x", title="Sooner raises $20M", link="https://n.example/sooner", publisher="x",
+                           published=None, region="US")
+    contacts = enrich_stories([first, second], {}, http, settings, None, NOW)
+    assert contacts[story_key(first)].website_how == "from techcrunch"
+    assert contacts[story_key(second)].website == "" and contacts[story_key(second)].linkedin  # over the cap
+
+
+def test_linkedin_links_are_search_urls():
+    [(label, url)] = linkedin_links("Lupa Labs", {"founder": "founder OR CEO"})
+    assert label == "founder"
+    assert url == "https://www.linkedin.com/search/results/people/?keywords=%22Lupa%20Labs%22%20founder%20OR%20CEO"
+
+
+def test_every_label_kind():
+    assert email_label(Email("a@x.ai", "found", "https://www.x.ai/contact/")) == "found on x.ai/contact"
+    assert email_label(Email("a@x.ai", "verified", "Hunter")) == "verified by Hunter"
+    assert email_label(Email("a@x.ai", "guessed")) == GUESSED_LABEL == "⚠️ guessed, not verified"
+
+
+LABELLED = re.compile(r"\((found on [^)]+|verified by [^)]+|⚠️ guessed, not verified)\)")
+
+
+def test_hard_rule_no_email_in_a_message_without_its_label():
+    """Build a real digest with every kind of email; each address must be followed by its label."""
+    s = story()
+    contact = Contact("Lupa Labs", website="https://lupalabs.ai", website_how="from yc_hiring", emails=[
+        Email("founders@lupalabs.ai", "found", "https://lupalabs.ai/careers"),
+        Email("anna@lupalabs.ai", "verified", "Hunter"),
+        Email("ravi@lupalabs.ai", "guessed")])
+    messages, _ = build_messages([s], {"new": 1, "stories": 1, "fetched": 1, "sources": 1}, DigestSettings(),
+                                 contacts={story_key(s): contact})
+    text = "\n".join(m.text for m in messages)
+    addresses = EMAIL.findall(text)
+    assert sorted(addresses) == ["anna@lupalabs.ai", "founders@lupalabs.ai", "ravi@lupalabs.ai"]
+    for address in addresses:
+        after = text[text.index(address) + len(address):]
+        assert LABELLED.match(after.lstrip()), f"{address} shown without its label"

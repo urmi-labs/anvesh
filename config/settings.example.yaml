@@ -64,3 +64,21 @@ careers:
   # VC portfolio boards (sources.yaml portfolios): company pages read per run to find each company's board
   portfolio_pages_per_run: 40      # 0 = off
   portfolio_seconds: 90            # stop after this many seconds per run
+
+# Company enrichment, step E1 (needs profile.yaml). Under each funding story sent: the startup's website, up to
+# max_emails addresses FOUND on its own pages (each shown with the page it was found on), and LinkedIn
+# people-search links. Pages are read only where robots.txt allows; LinkedIn is never fetched.
+enrich:
+  enabled: true
+  per_run: 10                      # companies looked up per run (cached ones cost nothing)
+  seconds: 60                      # stop looking up after this long in one run
+  recheck_days: 30                 # reuse a company's result this long
+  tlds: [com, ai, io, co, in]      # tried as <name>.<tld> when the source gives no website; kept only if
+                                   # the page title names the company and the domain is not parked
+  paths: [/contact, /about, /team, /careers]
+  max_emails: 2                    # best first: founders@, careers@, jobs@, hello@ ...
+  show_linkedin: true
+  linkedin:                        # label: words searched together with the company name
+    founder: founder OR CEO
+    hiring: recruiter OR talent
+    tech: CTO OR engineering

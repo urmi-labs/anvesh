@@ -529,6 +529,24 @@ location + summary. json_api salary_template (Himalayas "{currency} {minSalary} 
 "USD 90000 - 120000 annual", parse_pay reads annual/hourly). Example himalayas: where {seniority: "^$|entry|mid"},
 timezones, salary_template. Private config: add the same 3 lines to himalayas. 579 tests.
 
+Session 39 (2026-12-02, enrichment E1 of E1-E4): anvesh/enrich.py + settings `enrich:` (EnrichSettings: enabled,
+per_run 10, seconds 60, recheck_days 30, tlds [com, ai, io, co, in], paths [/contact, /about, /team, /careers],
+max_emails 2, show_linkedin, linkedin {label: search words}). For each story SENT (after marks): company name (mark /
+Signal.company / story_company) -> website: Signal.website ("from <source>", trusted) else <name>.<tld> guesses kept
+only if <title>/og:site_name contains the name (careers._same_name) and is not parked ("matched by name");
+homepage + paths, each only if robots.txt allows (Robots: robots.txt via Http; 404 = allowed, unreachable host =
+skip); emails_in(): mailto + text addresses AT the company domain, SKIP (privacy@, noreply@ ...), images out, ranked
+founders@ > careers@ > jobs@ > hello@ ...; Cloudflare-protected addresses NOT decoded. enrich.Email(address, how
+found|verified|guessed, where); email_label() is the only renderer (GUESSED_LABEL fixed text). State table
+company_info (per company_key). digest.contact_line under the mark line: "↳ 🌐 site (matched by name) · ✉️ a@x
+(found on x/careers) · LinkedIn: founder, hiring, tech" (people-search URLs, never fetched). Http.get gained
+per-call retries/timeout (guesses: 0 retries, 8 s). HARD RULE test tests/test_enrich.py builds a digest with all 3
+email kinds and fails if any address lacks its label. README "Contacts and emails". dry-run looks up too (state
+not saved). 587 tests.
+Next for enrichment: E2 people (founders' names + titles: yc-oss/YC company page if allowed, the site's team/about
+page, the funding article), E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
+(GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).
+
 ## Next
 Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
 C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-12-02 evening: listing pages are
