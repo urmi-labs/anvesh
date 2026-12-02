@@ -580,6 +580,15 @@ E3 CHANGED 2026-12-02 (agreed): GitHub's Acceptable Use Policies (section 7) for
 API included, to send unsolicited emails to users -> commit emails are NEVER read (maintainer asked for a loophole;
 none will be built; doing it by hand for one company is his own call). E3 now = a GitHub org's own public profile
 (contact email, blog = website) for the company, labelled "found on github.com/<org>". 616 tests.
+Session 41b (2026-12-02 22:55, live check on LatAm List): name guesses avra.com (a Dubai coal trader) and stilo.com
+(Ottawa XML software) passed the name + topic-word check for a Brazilian AI startup and a Mexican startup -> their
+founders got guessed addresses at the WRONG companies. Name-guessing is now OFF (enrich.tlds default []; opt-in,
+documented as unreliable). Website evidence, strongest first: the source's own field ("from <source>"); a link IN the
+funding article whose domain is the company name (enrich.linked_website: <name>, <name-with-dashes>, get/try/use/
+join/go/hello/with + name, name + hq/app/ai/labs/inc/io; publisher's own host and social/news/database hosts
+NOT_COMPANY_SITES skipped; "linked from <article host>"); else no website = no site emails and no guessed founder
+emails (names + LinkedIn links still show). RECORD_VERSION 4 drops records made with guesses. No scheduled run had
+E1-E4 before this fix (last run 21:47, E1 pushed ~22:25), so no wrong address reached Telegram. 619 tests.
 Next for enrichment: E3 (org public profile only, see above), contacts for jobs from watched boards. Old plan line
 kept for history: E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).

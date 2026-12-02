@@ -201,7 +201,7 @@ def test_old_records_are_looked_up_again(tmp_path):
                                "checked": "2026-12-02T10:00:00Z"}, now=NOW)  # E1 record: no "v"
     calls = []
     enrich_stories([story()], {}, http_with(SITE, calls), EnrichSettings(tlds=["ai"], paths=[]), cache, NOW)
-    assert calls and cache.get("lupa labs")["v"] == 3
+    assert calls and cache.get("lupa labs")["v"] == 4
 
 
 def test_people_get_guesses_only_for_mail_domains(tmp_path):
@@ -233,3 +233,45 @@ def test_people_get_guesses_only_for_mail_domains(tmp_path):
     off = enrich_stories([s], {}, http, EnrichSettings(tlds=["ai"], paths=["/about"], guess_emails=False), None, NOW)
     assert "Asha Rao" not in off[story_key(s)].person_emails  # guesses off; found ones stay
     assert "Vikram Shah" in off[story_key(s)].person_emails
+
+
+def test_website_linked_from_the_article():
+    from anvesh.enrich import linked_website
+    page = """<a href="https://latamlist.com/tag/ai">AI</a> <a href="https://www.linkedin.com/company/avra">LI</a>
+    <a href="https://twitter.com/avra">X</a> <a href="https://www.avra.ai/?utm=x">Avra</a>"""
+    assert linked_website(page, "Avra", "https://latamlist.com/avra-raises") == "https://www.avra.ai/"
+    assert linked_website('<a href="https://getavra.com/">site</a>', "Avra", "https://x.com/a") == "https://getavra.com/"
+    assert linked_website('<a href="https://avraham.com/">x</a>', "Avra", "https://latamlist.com/a") is None
+    assert linked_website('<a href="https://latamlist.com/avra">x</a>', "Avra", "https://latamlist.com/a") is None
+
+
+def test_no_name_guessing_by_default():
+    """2026-12-02: avra.com (coal trader) and stilo.com (XML software) were not the funded startups."""
+    calls = []
+    http = http_with(SITE, calls)
+    contacts = enrich_stories([story()], {}, http, EnrichSettings(), None, NOW)
+    assert not any("lupalabs.ai" in c or "lupalabs.com" in c for c in calls)
+    assert contacts[story_key(story())].website == ""
+
+
+def test_article_link_gives_the_website_and_founder_guesses(tmp_path):
+    article = ARTICLE.replace("builds\nparcel-sorting robots.", 'builds <a href="https://lupalabs.ai/">parcel-sorting robots</a>.')
+    pages = {**SITE, "https://inc42.com/robots.txt": (200, ""), "https://inc42.com/buzz/lupa": (200, article)}
+
+    def handler(request):
+        if request.url.host == "cloudflare-dns.com":
+            return httpx.Response(200, json={"Status": 0, "Answer": [{"type": 15, "data": "1 mx."}]})
+        url = str(request.url)
+        if url in pages:
+            return httpx.Response(pages[url][0], text=pages[url][1], headers={"content-type": "text/html"})
+        if request.url.host in {urlhost(u) for u in pages}:
+            return httpx.Response(404, text="", headers={"content-type": "text/html"})
+        raise httpx.ConnectError("no such host")
+
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None)
+    s = story()
+    s.signals = [Signal(source="inc42", title="Lupa Labs raises $4M seed", link="https://inc42.com/buzz/lupa",
+                        publisher="inc42", published=None, region="IN"), s.signal]
+    contact = enrich_stories([s], {}, http, EnrichSettings(paths=["/careers"]), None, NOW)[story_key(s)]
+    assert (contact.website, contact.website_how) == ("https://lupalabs.ai/", "linked from inc42.com")
+    assert contact.person_emails["Asha Rao"].how == "guessed"

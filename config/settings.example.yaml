@@ -74,8 +74,9 @@ enrich:
   per_run: 10                      # companies looked up per run (cached ones cost nothing)
   seconds: 60                      # stop looking up after this long in one run
   recheck_days: 30                 # reuse a company's result this long
-  tlds: [com, ai, io, co, in]      # tried as <name>.<tld> when the source gives no website; kept only if
-                                   # the page title names the company and the domain is not parked
+  tlds: []                         # website = the source's own field, else a link in the funding article.
+                                   # [com, ai] would also GUESS <name>.com: unreliable (avra.com was a coal
+                                   # trader, not the funded Avra), so it is off
   paths: [/contact, /about, /team, /careers]
   max_emails: 2                    # best first: founders@, careers@, jobs@, hello@ ...
   max_people: 3                    # founders / leaders named in the funding article or on the site; 0 = off

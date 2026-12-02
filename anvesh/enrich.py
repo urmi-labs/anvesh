@@ -5,10 +5,11 @@ finds emails written on the company's own pages, so every email here is "found o
 contact database. LinkedIn is never fetched: Anvesh only builds people-search links the user opens.
 
 For each funding story being sent (at most enrich.per_run per run, within enrich.seconds):
-1. Website: the source's own website field (yc-oss), else a guess from the name (<name>.com, .ai ...) that is
-   kept only if the page's title or site name contains the company's name, it is not a parked domain, AND the
-   page mentions something the news says the startup does (a topic word: "rockets", "commerce" ...). One-word
-   names ("Lute", "Astrobase") are common, so the name alone never proves it is the same company.
+1. Website, only with evidence: the source's own website field (yc-oss), else a link IN the funding article
+   whose domain is the company's name (avra.ai, getavra.com), else none. Guessing <name>.com from the name is
+   off by default (enrich.tlds: []): on 2026-12-02 avra.com (a coal trader) and stilo.com (XML software) passed
+   a name + topic-word check for two unrelated startups. With no website there are no site emails and no
+   guessed founder emails; founders' names and LinkedIn links still show.
 2. Pages: the homepage and a few usual paths (/contact, /about, /team ...), each only if robots.txt allows it.
 3. Emails: mailto: links and plain-text addresses AT THE COMPANY'S DOMAIN, best first (founders@, careers@,
    jobs@, hello@ ...), at most enrich.max_emails. Hidden or obfuscated addresses (e.g. Cloudflare email
@@ -26,13 +27,14 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
-from anvesh.careers import _same_name, company_key, name_words
+from anvesh.careers import _same_name, company_key, domain_stem, name_words
 from anvesh.guess import has_mx, person_emails
 from anvesh.http import Http
 from anvesh.people import Person, page_text, people_in, rank_people
 from anvesh.state import from_iso, to_iso
 
-RECORD_VERSION = 3  # company_info records older than this are looked up again (v2 people, v3 people's emails)
+RECORD_VERSION = 4  # older company_info records are looked up again (v2 people, v3 people's emails,
+# v4 no more name-guessed websites: avra.com / stilo.com were other companies, 2026-12-02)
 
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])")
 MAILTO = re.compile(r'href=["\']mailto:([^"\'?]+)', re.IGNORECASE)
@@ -184,6 +186,34 @@ def mentions_topic(html: str, topics: set[str]) -> str | None:
     return None
 
 
+HREF = re.compile(r'href=["\'](https?://[^"\'#?]+)', re.IGNORECASE)
+NOT_COMPANY_SITES = ("linkedin.com", "twitter.com", "x.com", "facebook.com", "instagram.com", "youtube.com",
+                     "youtu.be", "crunchbase.com", "tracxn.com", "pitchbook.com", "wikipedia.org", "google.com",
+                     "apple.com", "medium.com", "substack.com", "github.com", "t.me", "whatsapp.com", "bit.ly",
+                     "ycombinator.com", "producthunt.com", "angel.co", "wellfound.com", "dealroom.co")
+PREFIXES, SUFFIXES = ("get", "try", "use", "join", "go", "hello", "with"), ("hq", "app", "ai", "labs", "inc", "io")
+
+
+def linked_website(html: str, name: str, publisher: str) -> str | None:
+    """The startup's site as LINKED in the funding article: a link whose domain is the company's name
+    (avra.ai, getavra.com, avrahq.com), not the publisher's own, not a social / news / database site."""
+    words = name_words(name)
+    if not words:
+        return None
+    joined = "".join(words)
+    wanted = {joined, "-".join(words)} | {p + joined for p in PREFIXES} | {joined + x for x in SUFFIXES}
+    publisher_host = registered_host(publisher)
+    for url in HREF.findall(html):
+        host = registered_host(url)
+        if not host or host == publisher_host or host.endswith("." + publisher_host):
+            continue
+        if any(host == bad or host.endswith("." + bad) for bad in NOT_COMPANY_SITES):
+            continue
+        if domain_stem(url).replace("_", "-") in wanted:
+            return f"https://{urlsplit(url).netloc}/"
+    return None
+
+
 def find_website(name: str, given: str, http: Http, robots: Robots, tlds: list[str],
                  topics: set[str] = frozenset()) -> tuple[str, str, str] | None:
     """(url, how, homepage html) for the company, or None. A given website is trusted. A guess must name the
@@ -221,12 +251,18 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
     for link, text in articles:
         people += people_in(text, name, link)
     article = next((link for link, _ in articles if link.startswith("http") and "news.google.com" not in link), None)
-    if article and settings.max_people and robots.allowed(article):
+    linked = None
+    if article and robots.allowed(article):
         page = _get_html(http, article)
         if page is not None:
             people += people_in(page_text(page[1]), name, page[0])
+            if not website:
+                linked = linked_website(page[1], name, page[0])
 
-    site = find_website(name, website, http, robots, list(settings.tlds), topic_words(news, name))
+    # website evidence, strongest first: given by the source; linked from the article; opt-in name guess
+    site = find_website(name, website or linked or "", http, robots, list(settings.tlds), topic_words(news, name))
+    if site is not None and linked and not website:
+        site = (site[0], "linked", site[2])
     if site is None:
         record["none"] = True
     else:
@@ -253,7 +289,8 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
                 emails.append(Email(address, "found", page_url))
         rank = {word: i for i, word in enumerate(RANK)}
         emails.sort(key=lambda e: rank.get(e.address.split("@")[0], len(RANK)))
-        record.update({"website": url, "website_how": f"from {source}" if how == "given" else how,
+        how = {"given": f"from {source}", "linked": f"linked from {registered_host(article)}"}.get(how, how)
+        record.update({"website": url, "website_how": how,
                        "emails": [{"address": e.address, "found_on": e.where} for e in emails[: settings.max_emails]]})
     record["people"] = [{"name": p.name, "title": p.title, "found_on": p.found_on}
                         for p in rank_people(people, settings.max_people)]

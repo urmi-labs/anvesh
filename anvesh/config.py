@@ -296,7 +296,7 @@ class EnrichSettings(BaseModel):
     per_run: int = Field(10, ge=0)  # companies looked up per run (cached ones are free)
     seconds: int = Field(60, ge=0)  # stop looking up after this long in one run (Actions minutes)
     recheck_days: int = Field(30, ge=1)  # a company's result is reused this long (state: company_info)
-    tlds: list[str] = ["com", "ai", "io", "co", "in"]  # tried for <name>.<tld> when no website is known
+    tlds: list[str] = []  # OPT-IN, unreliable: <name>.<tld> guesses (matched other companies in testing)
     paths: list[str] = ["/contact", "/about", "/team", "/careers"]  # pages read besides the homepage
     max_emails: int = Field(2, ge=0)  # emails shown per company, best first (founders@, careers@, hello@ ...)
     max_people: int = Field(3, ge=0)  # founders / leaders named in the article or on the site; 0 = off
