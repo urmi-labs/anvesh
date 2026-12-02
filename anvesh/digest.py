@@ -243,6 +243,8 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
         else:
             current.text += "\n" + block
         current.stories.append(story)
+    if settings.jobs_first and jobs:  # timing is the point: a job gets its own message and notification, first
+        return _jobs_section([], jobs, settings, limit, now) + messages, held_back
     return _jobs_section(messages, jobs, settings, limit, now), held_back
 
 

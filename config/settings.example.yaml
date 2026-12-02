@@ -28,6 +28,7 @@ digest:
   max_stories: null                # null = send all; a number holds the rest back for the next run
   send_when_empty: false           # true = send the header even when nothing is new (a heartbeat)
   jobs_header: "New jobs that fit you: {jobs}"   # bold line before the jobs (needs profile.yaml)
+  jobs_first: true                 # jobs in their own message, sent before the funding news (own notification)
   show_job_age: true               # "5h ago" after each job, from its posted date
   show_salary: true                # pay as the job board states it (Ashby, Lever), never converted
   show_team_size: true             # "team 12" when the YC list says how big the company is

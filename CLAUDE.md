@@ -598,6 +598,14 @@ Next for enrichment: E3 (org public profile only, see above), contacts for jobs 
 kept for history: E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).
 
+Jobs reality check (2026-12-02 23:05, state branch): 61 runs, 5 jobs ever SENT (Nebius, Glimpse, Supabase Storage
+Platform, LMArena, Pythian), each one line at the end of a digest -> the maintainer never noticed them. 132 jobs passed
+title/years/location; 127 were older than 24h when first seen (Sarvam, Supabase, GitLab roles on boards first read
+Nov 30). DECIDED 2026-12-02 by the maintainer: TIMING IS THE USP — the 24h rule stays everywhere, careers-board jobs
+included ("I need jobs as soon as they are posted"). Do not propose longer windows or catch-ups again.
+Session 42: settings digest.jobs_first (true): jobs go in their own message(s), sent BEFORE the funding news, so each
+job run notifies by itself (false = old place at the end). 621 tests.
+
 ## Next
 Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
 C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-12-02 evening: listing pages are

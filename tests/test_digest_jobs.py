@@ -41,8 +41,17 @@ def test_job_line():
     assert bare == '• <a href="https://j.example/SRE">SRE</a>'
 
 
-def test_jobs_follow_stories_under_their_heading():
-    [message], _ = build_messages([story("Acme raises $5M")], COUNTS, DigestSettings(),
+def test_jobs_come_first_in_their_own_message():
+    """Timing is the point (2026-12-02): a job gets its own message, and so its own notification, before the news."""
+    jobs_msg, news_msg = build_messages([story("Acme raises $5M")], COUNTS, DigestSettings(),
+                                        jobs=[job("DevOps Engineer", 2), job("SRE", 3)], now=NOW)[0]
+    assert jobs_msg.text.startswith("<b>New jobs that fit you: 2</b>\n• ")
+    assert [j.title for j in jobs_msg.jobs] == ["DevOps Engineer", "SRE"] and jobs_msg.stories == []
+    assert "Acme raises" in news_msg.text and news_msg.jobs == [] and len(news_msg.stories) == 1
+
+
+def test_jobs_follow_stories_when_jobs_first_is_off():
+    [message], _ = build_messages([story("Acme raises $5M")], COUNTS, DigestSettings(jobs_first=False),
                                   jobs=[job("DevOps Engineer", 2), job("SRE", 3)], now=NOW)
     text = message.text
     assert text.index("Acme raises") < text.index("<b>New jobs that fit you: 2</b>") < text.index("DevOps Engineer")

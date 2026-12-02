@@ -236,6 +236,8 @@ class DigestSettings(BaseModel):
     max_stories: int | None = Field(None, ge=1)  # None = all; extra stories wait for the next run
     send_when_empty: bool = False  # send the header even when there is nothing new
     jobs_header: str = "New jobs that fit you: {jobs}"  # bold line before the jobs; placeholder {jobs}
+    jobs_first: bool = True  # jobs in their own message(s), sent BEFORE the funding news (own notification);
+    # false = at the end of the digest
     show_job_age: bool = True  # "5h ago" after each job (from its posted date; nothing if it has none)
     max_backers: int = Field(3, ge=0)  # watchlist names shown after a story ("· Antler, Accel"); 0 = none
     show_salary: bool = True  # pay as the job board states it, when it does (Ashby, Lever); never converted
