@@ -552,8 +552,17 @@ Given websites (yc-oss) skip the check. 589 tests.
 Live re-check 22:35: Astrobase -> astrobase.in (the rocket startup; .com skipped), Chowdeck clean hello@, Lute (no
 topic words) -> no guess, PostHog + Resend unchanged. GENERIC gained platform/product/solution/service, compass
 words, co-founder/founder/ceo/former/team (seen as weak topics). 589 tests.
-Next for enrichment: E2 people (founders' names + titles: yc-oss/YC company page if allowed, the site's team/about
-page, the funding article), E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
+Session 40 (2026-12-02, enrichment E2 people): anvesh/people.py people_in(text, company, found_on): sentence patterns
+only — "founded (in YYYY) by A and B" (co-founder each; one name = founder), "<titles> Name" ("co-founder and CEO
+Rohit Sharma"), "Name, (the|its) (company's) <titles>"; names = 2-3 capitalised words, STOP words (funding, places,
+months, titles, said) trimmed from the ends, company-name words never part of a name; clean_title ("Co-Founder and
+Chief Executive Officer" -> "co-founder & CEO"); a later specific title replaces a plain founder title; rank_people:
+CEO/founders first, then CTO/COO/CPO, settings enrich.max_people (3). Text searched: every merged headline+summary,
+the first DIRECT publisher link's page (never news.google.com; robots.txt checked), and the startup's own pages from
+E1 (page_text drops scripts/styles). People found even when no website is found. company_info records now carry
+"v": 2 (RECORD_VERSION); older records are looked up again. digest.people_line under the contact line: "↳ 👤 <a
+LinkedIn search 'Name Company'>Name</a> title · ... (named on inc42.com)". 604 tests.
+Next for enrichment: E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).
 
 ## Next

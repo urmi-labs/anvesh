@@ -28,7 +28,10 @@ import httpx
 
 from anvesh.careers import _same_name, company_key, name_words
 from anvesh.http import Http
+from anvesh.people import Person, page_text, people_in, rank_people
 from anvesh.state import from_iso, to_iso
+
+RECORD_VERSION = 2  # company_info records older than this are looked up again (v2 added people)
 
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])")
 MAILTO = re.compile(r'href=["\']mailto:([^"\'?]+)', re.IGNORECASE)
@@ -85,6 +88,7 @@ class Contact:
     website_how: str = ""  # "from yc_hiring" | "matched by name" | ""
     emails: list[Email] = field(default_factory=list)
     linkedin: list[tuple[str, str]] = field(default_factory=list)  # (label, people-search URL)
+    people: list[Person] = field(default_factory=list)  # E2: founders / leaders named in the article or on the site
 
 
 def short_url(url: str) -> str:
@@ -205,37 +209,54 @@ def find_website(name: str, given: str, http: Http, robots: Robots, tlds: list[s
 
 
 def enrich_company(name: str, website: str, source: str, http: Http, settings, robots: Robots,
-                   news: str = "") -> dict:
-    """Look the company up (no cache). `news`: the story's headlines and summaries (topic words for a guessed
-    website). Returns the company_info record."""
+                   news: str = "", articles: list[tuple[str, str]] = ()) -> dict:
+    """Look the company up (no cache). Returns the company_info record.
+    news: the story's headlines and summaries (topic words for a guessed website).
+    articles: (link, headline + summary) of each merged signal: their text is searched for people, and the first
+    direct publisher link (not news.google.com) is read when robots.txt allows."""
+    record: dict = {"name": name, "v": RECORD_VERSION}
+    people: list[Person] = []
+    for link, text in articles:
+        people += people_in(text, name, link)
+    article = next((link for link, _ in articles if link.startswith("http") and "news.google.com" not in link), None)
+    if article and settings.max_people and robots.allowed(article):
+        page = _get_html(http, article)
+        if page is not None:
+            people += people_in(page_text(page[1]), name, page[0])
+
     site = find_website(name, website, http, robots, list(settings.tlds), topic_words(news, name))
     if site is None:
-        return {"name": name, "none": True}
-    url, how, home = site
-    domain = registered_host(url)
-    how = f"from {source}" if how == "given" else how
-    emails: list[Email] = []
-    seen: set[str] = set()
-    pages = [(url, home)] if home else []
-    for path in settings.paths:
-        page_url = urljoin(url, path)
-        if robots.allowed(page_url):
-            page = _get_html(http, page_url)
-            if page is not None and registered_host(page[0]) == domain:
-                pages.append(page)
-    for page_url, html in pages:
-        for address in emails_in(html, domain):
-            if address not in seen:
-                seen.add(address)
-                emails.append(Email(address, "found", page_url))
-    rank = {word: i for i, word in enumerate(RANK)}
-    emails.sort(key=lambda e: rank.get(e.address.split("@")[0], len(RANK)))
-    return {"name": name, "website": url, "website_how": how,
-            "emails": [{"address": e.address, "found_on": e.where} for e in emails[: settings.max_emails]]}
+        record["none"] = True
+    else:
+        url, how, home = site
+        domain = registered_host(url)
+        emails: list[Email] = []
+        seen: set[str] = set()
+        pages = [(url, home)] if home else []
+        for path in settings.paths:
+            page_url = urljoin(url, path)
+            if robots.allowed(page_url):
+                page = _get_html(http, page_url)
+                if page is not None and registered_host(page[0]) == domain:
+                    pages.append(page)
+        for page_url, html in pages:
+            for address in emails_in(html, domain):
+                if address not in seen:
+                    seen.add(address)
+                    emails.append(Email(address, "found", page_url))
+            people += people_in(page_text(html), name, page_url)
+        rank = {word: i for i, word in enumerate(RANK)}
+        emails.sort(key=lambda e: rank.get(e.address.split("@")[0], len(RANK)))
+        record.update({"website": url, "website_how": f"from {source}" if how == "given" else how,
+                       "emails": [{"address": e.address, "found_on": e.where} for e in emails[: settings.max_emails]]})
+    record["people"] = [{"name": p.name, "title": p.title, "found_on": p.found_on}
+                        for p in rank_people(people, settings.max_people)]
+    return record
 
 
 def _fresh(record: dict | None, now: datetime, days: int) -> bool:
-    return bool(record) and now - from_iso(record["checked"]) < timedelta(days=days)
+    return (bool(record) and record.get("v") == RECORD_VERSION
+            and now - from_iso(record["checked"]) < timedelta(days=days))
 
 
 def enrich_stories(stories, marks: dict, http: Http, settings, cache=None, now: datetime | None = None,
@@ -265,12 +286,17 @@ def enrich_stories(stories, marks: dict, http: Http, settings, cache=None, now: 
                 contacts[key] = contact
                 continue
             looked += 1
-            news = " ".join(f"{s.title} {s.summary}" for s in (story.signals or [story.signal]))
-            record = enrich_company(name, story.signal.website, story.signal.source, http, settings, robots, news)
+            signals = story.signals or [story.signal]
+            news = " ".join(f"{s.title} {s.summary}" for s in signals)
+            articles = [(s.link, f"{s.title}. {s.summary}") for s in signals]
+            record = enrich_company(name, story.signal.website, story.signal.source, http, settings, robots, news,
+                                    articles)
             if cache is not None:
                 cache.upsert(ckey, {**record, "checked": to_iso(now)}, now=now)
         if record and not record.get("none"):
             contact.website, contact.website_how = record.get("website", ""), record.get("website_how", "")
             contact.emails = [Email(e["address"], "found", e["found_on"]) for e in record.get("emails", [])]
+        if record:
+            contact.people = [Person(p["name"], p["title"], p["found_on"]) for p in record.get("people", [])]
         contacts[key] = contact
     return contacts

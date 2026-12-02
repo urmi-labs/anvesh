@@ -159,3 +159,39 @@ def test_hard_rule_no_email_in_a_message_without_its_label():
     for address in addresses:
         after = text[text.index(address) + len(address):]
         assert LABELLED.match(after.lstrip()), f"{address} shown without its label"
+
+
+ARTICLE = """<html><body><h1>Lupa Labs raises $4M</h1><p>The startup, founded by Asha Rao and Vikram Shah, builds
+parcel-sorting robots.</p><p>"We will hire," said Asha Rao, co-founder and CEO.</p>
+<script>var x = "CTO Fake Person";</script></body></html>"""
+
+
+def test_people_from_the_article_and_people_line(tmp_path):
+    from anvesh.digest import people_line
+
+    pages = {**SITE, "https://inc42.com/robots.txt": (200, ""), "https://inc42.com/buzz/lupa": (200, ARTICLE)}
+    calls = []
+    http = http_with(pages, calls)
+    s = story()
+    gnews = Signal(source="gnews", title="Lupa Labs raises $4M", link="https://news.google.com/rss/articles/x",
+                   publisher="g", published=None, region="US")
+    direct = Signal(source="inc42", title="Lupa Labs raises $4M seed", link="https://inc42.com/buzz/lupa",
+                    publisher="inc42", published=None, region="IN")
+    s.signals = [gnews, direct, s.signal]
+    contact = enrich_stories([s], {}, http, EnrichSettings(tlds=["ai"], paths=[]), None, NOW)[story_key(s)]
+    assert [(p.name, p.title, p.found_on) for p in contact.people] == [
+        ("Asha Rao", "co-founder & CEO", "https://inc42.com/buzz/lupa"),  # "said Asha Rao, co-founder and CEO"
+        ("Vikram Shah", "co-founder", "https://inc42.com/buzz/lupa")]
+    assert not any("news.google.com" in c for c in calls)  # Google News redirect links are not read
+    line = people_line(contact)
+    assert line.startswith('  ↳ 👤 <a href="https://www.linkedin.com/search/results/people/?keywords=Asha%20Rao%20Lupa%20Labs">Asha Rao</a> co-founder &amp; CEO')
+    assert line.endswith("(named on inc42.com)")
+
+
+def test_old_records_are_looked_up_again(tmp_path):
+    cache = State(tmp_path).table("company_info")
+    cache.upsert("lupa labs", {"name": "Lupa Labs", "website": "https://lupalabs.ai/", "emails": [],
+                               "checked": "2026-12-02T10:00:00Z"}, now=NOW)  # E1 record: no "v"
+    calls = []
+    enrich_stories([story()], {}, http_with(SITE, calls), EnrichSettings(tlds=["ai"], paths=[]), cache, NOW)
+    assert calls and cache.get("lupa labs")["v"] == 2

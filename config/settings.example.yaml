@@ -65,9 +65,10 @@ careers:
   portfolio_pages_per_run: 40      # 0 = off
   portfolio_seconds: 90            # stop after this many seconds per run
 
-# Company enrichment, step E1 (needs profile.yaml). Under each funding story sent: the startup's website, up to
-# max_emails addresses FOUND on its own pages (each shown with the page it was found on), and LinkedIn
-# people-search links. Pages are read only where robots.txt allows; LinkedIn is never fetched.
+# Company enrichment (needs profile.yaml). Under each funding story sent: the startup's website, up to
+# max_emails addresses FOUND on its own pages (each shown with the page it was found on), LinkedIn
+# people-search links, and up to max_people founders / leaders named in the funding article or on the site
+# (each name links to a LinkedIn search). Pages are read only where robots.txt allows; LinkedIn is never fetched.
 enrich:
   enabled: true
   per_run: 10                      # companies looked up per run (cached ones cost nothing)
@@ -77,6 +78,7 @@ enrich:
                                    # the page title names the company and the domain is not parked
   paths: [/contact, /about, /team, /careers]
   max_emails: 2                    # best first: founders@, careers@, jobs@, hello@ ...
+  max_people: 3                    # founders / leaders named in the funding article or on the site; 0 = off
   show_linkedin: true
   linkedin:                        # label: words searched together with the company name
     founder: founder OR CEO

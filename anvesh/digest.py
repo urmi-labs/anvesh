@@ -109,6 +109,27 @@ def contact_line(contact) -> str:
     return "  ↳ " + " · ".join(parts) if parts else ""
 
 
+def people_line(contact) -> str:
+    """'  ↳ 👤 Asha Rao co-founder & CEO · Vikram Shah CTO (named on inc42.com)': each name links to a LinkedIn
+    people search for that name and the company (LinkedIn itself is never fetched)."""
+    from urllib.parse import quote
+
+    from anvesh.enrich import registered_host
+
+    if contact is None or not contact.people:
+        return ""
+    parts, hosts = [], []
+    for person in contact.people:
+        url = ("https://www.linkedin.com/search/results/people/?keywords="
+               + quote(f"{person.name} {contact.company}"))
+        parts.append(f'<a href="{html.escape(url, quote=True)}">{html.escape(person.name, quote=False)}</a> '
+                     f"{html.escape(person.title, quote=False)}")
+        host = registered_host(person.found_on)
+        if host not in hosts:
+            hosts.append(host)
+    return "  ↳ 👤 " + " · ".join(parts) + f" (named on {html.escape(', '.join(hosts), quote=False)})"
+
+
 def age_text(published: str | None, now: datetime) -> str:
     """'5h ago', '2d ago', 'just now'; '' when the job has no posted date."""
     if published is None:
@@ -202,9 +223,10 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
         extra = mark_line((marks or {}).get(story_key(story)), careers)
         if extra:
             line += "\n" + extra
-        people = contact_line((contacts or {}).get(story_key(story)))
-        if people:
-            line += "\n" + people
+        contact = (contacts or {}).get(story_key(story))
+        for extra_line in (contact_line(contact), people_line(contact)):
+            if extra_line:
+                line += "\n" + extra_line
         heading = f"<b>{html.escape(story.signal.region, quote=False)}</b>" if settings.group_by_region else ""
         new_region = settings.group_by_region and story.signal.region != region
         region = story.signal.region

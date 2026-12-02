@@ -1,0 +1,46 @@
+"""E2: founders and leaders named in funding articles and on startup pages."""
+
+import pytest
+
+from anvesh.people import Person, clean_title, page_text, people_in, rank_people
+
+URL = "https://inc42.com/buzz/lupa"
+
+
+def names(text, company="Lupa Labs"):
+    return [(p.name, p.title) for p in people_in(text, company, URL)]
+
+
+@pytest.mark.parametrize("text, found", [
+    ("The startup was founded by Asha Rao and Vikram Shah in 2022.", [("Asha Rao", "co-founder"), ("Vikram Shah", "co-founder")]),
+    ("Founded in 2021 by Meera Iyer, the startup builds robots.", [("Meera Iyer", "founder")]),
+    ("said co-founder and CEO Rohit Sharma.", [("Rohit Sharma", "co-founder & CEO")]),
+    ("Rohit Sharma, Co-Founder and Chief Executive Officer of Lupa Labs, said", [("Rohit Sharma", "co-founder & CEO")]),
+    ("said Vikram Shah, the company's CTO.", [("Vikram Shah", "CTO")]),
+    ("Lupa Labs CTO Vikram Shah said the money will go to hiring.", [("Vikram Shah", "CTO")]),
+    ("Lupa Labs raises $4M Series A led by Peak XV Partners", []),  # no titles, no names
+    ("CEO Accel Partners led the round", []),  # funding words are never names
+    ("founded by Lupa Labs Group", []),
+])
+def test_people_in(text, found):
+    assert names(text) == found
+
+
+def test_a_later_specific_title_wins():
+    text = "founded by Asha Rao and Vikram Shah. Asha Rao, CEO, said"
+    assert names(text) == [("Asha Rao", "CEO"), ("Vikram Shah", "co-founder")]
+
+
+def test_titles_are_cleaned():
+    assert clean_title("Co Founder & Chief Technology Officer") == "co-founder & CTO"
+    assert clean_title("ceo") == "CEO"
+
+
+def test_page_text_drops_scripts():
+    assert page_text("<p>Hi&nbsp;there</p><script>var CEO='Fake Person'</script>") == "Hi there"
+
+
+def test_rank_founders_first_and_limit():
+    people = [Person("Vikram Shah", "CTO", URL), Person("Asha Rao", "co-founder & CEO", URL),
+              Person("Asha Rao", "founder", "https://lupalabs.ai/about"), Person("Kiran Das", "COO", URL)]
+    assert [(p.name, p.title) for p in rank_people(people, 2)] == [("Asha Rao", "co-founder & CEO"), ("Vikram Shah", "CTO")]
