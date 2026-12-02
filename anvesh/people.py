@@ -19,7 +19,12 @@ TITLE = (r"co-?\s?founder|founder|chief executive officer|chief technology offic
 TITLES = rf"(?:{TITLE})(?:\s*(?:and|&|,)\s*(?:{TITLE}))*"
 FOUNDED_BY = re.compile(rf"(?i:founded\s+(?:in\s+\d{{4}}\s+)?by)\s+({FULL}(?:\s*(?:,|and|&)\s*{FULL})*)")
 TITLE_THEN_NAME = re.compile(rf"(?<![A-Za-z])(?i:{TITLES})\s+({FULL})")
-NAME_THEN_TITLE = re.compile(rf"({FULL}),?\s+(?:(?i:the|its)\s+)?(?:(?i:company's)\s+)?((?i:{TITLES}))(?![a-z])")
+NAME_THEN_TITLE = re.compile(rf"({FULL}),\s+(?:(?i:the|its)\s+)?(?:(?i:company's)\s+)?((?i:{TITLES}))(?![a-z])")
+# "Rapido co-founder X", "Rapido's X": a capitalised word (or possessive) right before the title names ANOTHER
+# company unless it is this company's own name. "..., co-founder of Rapido" likewise after the title.
+BEFORE = re.compile(r"([A-Z][\w&-]*?)(?:'s|’s)?\s*$")  # no "." : "...in Mumbai. Co-founder X" is a new sentence
+AFTER = re.compile(r"\s+(?:of|at)\s+([A-Z][\w&.-]*)")
+OWN = {"The", "Its", "Their", "His", "Her", "Our", "Said", "Says", "Startup", "Company", "Its"}
 SPLIT = re.compile(r"\s*(?:,|\band\b|&)\s*")
 STOP = set("""The A An This That Its Series Seed Pre Round Funding Capital Ventures Venture Partners Fund Funds Group
 Holdings Inc Ltd Limited Pvt Private Llc Labs Technologies Technology Tech Ai Bank Network Networks India Indian
@@ -88,10 +93,19 @@ def people_in(text: str, company: str, found_on: str) -> list[Person]:
         names = [n for n in SPLIT.split(m.group(1)) if n]
         for name in names:
             add(name, "co-founder" if len(names) > 1 else "founder")
+    def other_company(word: str | None) -> bool:
+        return bool(word) and word not in OWN and word.lower() not in company_words
+
     for m in TITLE_THEN_NAME.finditer(text):
+        before = BEFORE.search(text[max(0, m.start() - 40):m.start()])
+        if before and other_company(before.group(1)):
+            continue  # "Rapido co-founder Aravind Sanka": someone else's founder (often an investor)
         title = clean_title(text[m.start():m.start(1)].strip())
         add(m.group(1), title)
     for m in NAME_THEN_TITLE.finditer(text):
+        after = AFTER.match(text, m.end())
+        if after and other_company(after.group(1)):
+            continue  # "Aravind Sanka, co-founder of Rapido"
         add(m.group(1), clean_title(m.group(2)))
     return list(found.values())
 

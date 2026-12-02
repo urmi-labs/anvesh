@@ -562,6 +562,13 @@ the first DIRECT publisher link's page (never news.google.com; robots.txt checke
 E1 (page_text drops scripts/styles). People found even when no website is found. company_info records now carry
 "v": 2 (RECORD_VERSION); older records are looked up again. digest.people_line under the contact line: "↳ 👤 <a
 LinkedIn search 'Name Company'>Name</a> title · ... (named on inc42.com)". 604 tests.
+Session 40b (live check 2026-12-02 22:40 on Inc42 articles): Baaz showed "Zypp Electric (co-founder & CEO)",
+Akash Gupta (Zypp's CEO) and Aravind Sanka (Rapido co-founder) — investors with THEIR companies' titles. Fix: a
+title counts only for this startup — a capitalised word / possessive right before the title ("Rapido co-founder X",
+"Rapido's X") or "of/at <Word>" after it ("X, co-founder of Rapido") that is not this company's name (or The/Its/
+Said ...) skips the match; "Name, title" now needs the comma; a sentence end before the title is no company.
+companies.DESCRIPTORS gained brand(s), label, app, chain, marketplace, player, manufacturer ("D2C Perfume Brand Secret
+Alchemist Raises" -> Secret Alchemist). 611 tests.
 Next for enrichment: E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).
 

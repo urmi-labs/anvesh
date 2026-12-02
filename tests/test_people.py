@@ -21,6 +21,14 @@ def names(text, company="Lupa Labs"):
     ("Lupa Labs raises $4M Series A led by Peak XV Partners", []),  # no titles, no names
     ("CEO Accel Partners led the round", []),  # funding words are never names
     ("founded by Lupa Labs Group", []),
+    # Baaz, Inc42 2026-12-02: investors named with THEIR companies' titles are not this startup's people
+    ("from Zypp Electric co-founder & CEO Akash Gupta and Rapido co-founder Aravind Sanka", []),
+    ("angels including Rapido's Aravind Sanka", []),
+    ("and Aravind Sanka, co-founder of Rapido, joined", []),
+    ("said Lupa Labs co-founder Asha Rao", [("Asha Rao", "co-founder")]),  # own company before the title
+    ("Asha Rao, co-founder of Lupa Labs, said", [("Asha Rao", "co-founder")]),
+    ("Zypp Electric co-founder Akash Gupta", []),
+    ("It is based in Mumbai. Co-founder and CEO Rohit Sharma said", [("Rohit Sharma", "co-founder & CEO")]),
 ])
 def test_people_in(text, found):
     assert names(text) == found

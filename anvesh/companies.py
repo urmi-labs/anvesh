@@ -21,6 +21,7 @@ _BACKS = re.compile(r"\bbacks?\b.*?\b(?:startup|company|firm)\s+(.+?)\s+(?:in|wi
 # Words that describe a startup but are never its name.
 DESCRIPTORS = set("""
 startup startups company companies firm platform venture unicorn maker provider developer operator
+brand brands label app chain marketplace player manufacturer
 ai saas b2b b2c d2c fintech edtech healthtech medtech insurtech proptech agritech agtech legaltech regtech
 deeptech deep-tech cleantech climatetech climate-tech biotech foodtech spacetech defencetech defensetech
 its their
