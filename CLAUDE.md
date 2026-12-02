@@ -549,6 +549,9 @@ first. Astrobase -> astrobase.com and Lute -> lute.co were "matched by name" onl
 website now also needs a TOPIC word on its page: topic_words(news, name) = headline/summary words minus name words
 and GENERIC funding/place words; mentions_topic() checks the page text (singular/plural). No topic words = no guess.
 Given websites (yc-oss) skip the check. 589 tests.
+Live re-check 22:35: Astrobase -> astrobase.in (the rocket startup; .com skipped), Chowdeck clean hello@, Lute (no
+topic words) -> no guess, PostHog + Resend unchanged. GENERIC gained platform/product/solution/service, compass
+words, co-founder/founder/ceo/former/team (seen as weak topics). 589 tests.
 Next for enrichment: E2 people (founders' names + titles: yc-oss/YC company page if allowed, the site's team/about
 page, the funding article), E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).

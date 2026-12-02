@@ -45,7 +45,9 @@ participation including others amid after more than about first year years this 
 builds launch launches expand expands growth global india indian bengaluru bangalore mumbai delhi pune hyderabad
 chennai london york francisco american european africa african asia asian news announces announced secures secured
 bags lands closes closed valuation extension bridge strategic investment investments total pre-series plans plan
-aims aim uses using backs back over also week today report reports""".split())
+aims aim uses using backs back over also week today report reports platform platforms product products
+solution solutions service services beyond across west east north south central co-founder cofounder founder
+founders ceo former team""".split())
 NOT_EMAILS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")
 # best first: who a job seeker should write to
 RANK = ["founders", "founder", "ceo", "cto", "careers", "jobs", "hiring", "talent", "recruiting", "hr", "people",

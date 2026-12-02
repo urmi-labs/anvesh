@@ -88,6 +88,8 @@ def test_guess_needs_a_topic_word_on_the_page():
     assert find_website("Lupa Labs", "", http, Robots(http), ["ai"], {"rockets", "reusable"}) is None
     assert find_website("Lupa Labs", "", http, Robots(http), ["ai"], set()) is None  # no topics: no guess
     assert mentions_topic("<p>We sort parcels with robot arms</p>", {"robots"}) == "robots"  # plural / singular
+    news = "Chowdeck raises $21m Series B to expand quick commerce beyond West Africa"
+    assert topic_words(news, "Chowdeck") == {"commerce", "quick"}  # 'beyond', 'west' say nothing
 
 
 def test_json_escaped_addresses_are_read_cleanly():
