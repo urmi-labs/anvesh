@@ -520,8 +520,9 @@ C2. Hirist (parked): only if Cutshort is not enough — check whether the page's
    or bot checks (rules: no bypass, robots allowed).
 D. News feeds, checked 2026-12-02 22:00 IST from the maintainer's machine (/tmp/feedcheck.py: status, items, newest
    age, funding-looking titles): latamlist 200, newest 17h, 9/10 funding -> ADDED (rss, region LATAM). Via google_news,
-   added to the example as enabled: false until check-sources --only ... --window 7d shows fresh funding items:
-   menabytes (direct feed newest item 2025), techpoint_africa (403), kr_asia (/feed 404), ctech (/ctechnews/rss 404).
+   Google News 7d (2026-12-02): techpoint_africa 14, kr_asia 15, ctech 54 items (mostly raises) -> ADDED (enabled);
+   menabytes 0 -> stays enabled: false (direct feed's newest item is from 2025). All 4 added to the private config.
+   Note: check-sources on the code repo needs --config with sources.yaml; the example is sources.example.yaml.
    Skipped: laffaz (fresh but 1/50 funding), strictlyvc (feed stale since 2020), nextbillion (not funding news),
    disrupt_africa (stale, as in FS2), techcrunch startups category (inside techcrunch/feed already).
    Still to check: Mint / Business Standard startup RSS, PitchBook news.
