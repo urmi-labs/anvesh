@@ -606,9 +606,31 @@ included ("I need jobs as soon as they are posted"). Do not propose longer windo
 Session 42: settings digest.jobs_first (true): jobs go in their own message(s), sent BEFORE the funding news, so each
 job run notifies by itself (false = old place at the end). 621 tests.
 
+Session 43 (2026-12-03, first enrichment alert reviewed): every YC company showed "👤 Matching Resources co-founder ✉️
+matching@<domain> (⚠️ guessed)" — ycombinator.com's menu "Co-Founder Matching Resources" read as title + name; and
+"Alex Tung Co-Founder" (hyphenated title word not trimmed). people.STOP gained site-menu words (Matching, Resources,
+Library, Program, School, Jobs, Careers, Blog, Login ...); people._stop(): a hyphenated word is a stop word if any part
+is ("Co-Founder"; "Jean-Pierre" stays); STOP lookup is case-insensitive (CEO = Ceo). 624 tests.
+Morning checks 2026-12-03: Cutshort sitemap rebuilt once a day (newest lastmod 23:27Z ~ 05:00 IST); 56 new job URLs in
+that rebuild, 5 grep "infra" hits, only 1 a junior-passable infra title (SRE Production Support, VY Systems = staffing
+agency). Run check: watch "358 of 497 due boards read, out of time", run 5m56s (9 runs/day x 6 min ~ 1,670 Actions
+min/month: too close to 2,000).
+
 ## Next
-Handoff 2026-12-02 (claude.ai chat, patches via git am). Start here:
-C1. Cutshort, decided by the morning sitemap count (2026-12-03). Findings 2026-12-02 evening: listing pages are
+Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
+H1. Board watch cost: private settings.yaml careers.watch_interval_minutes 240 (the fallback from Session 34; boards
+   were already read only every ~3 h because of "out of time"). Expect ~250 due per run, runs ~4 min, ~1,100 min/month.
+H2. Investor-as-founder: FarMart showed "Lars Bo Bertram CEO" (CEO of IFU, the Danish investor). Get the sentence from
+   the yourstory article on the maintainer's machine, then extend people.py's other-company checks to cover it.
+H3. YC founders: ycombinator.com/companies/<slug> lists the real founders (name, title, LinkedIn). Save one page on
+   the maintainer's machine, check robots.txt and where the founders sit in the HTML/JSON, then read them there
+   ("found on ycombinator.com") instead of sentence patterns.
+H4. Wording: yc_hiring companies are NEW TO THE HIRING LIST, not newly funded (Tinfoil, Cactus: Spring 2025), yet the
+   header says "N newly funded startups". Label them (e.g. "YC, hiring") or count them separately in the header.
+H5. Find which source failed in the 2026-12-03 runs ("1 failed") and why.
+C1. Cutshort: PARKED 2026-12-03 (with C2 Hirist). One daily rebuild = ~56 new jobs, ~1 junior infra title, from a
+   staffing agency; a ~24h sitemap lag works against the timing USP. Re-count only if India job yield stays near 0.
+   Earlier findings, kept for reference: listing pages are
    USELESS for the 24h rule: /jobs/devops-jobs shows a fixed 50 of 951 live jobs, posted Oct 5 - Nov 30 (0 in 48 h);
    queryKey ["jobListData", "devops-jobs"] takes no sort/page parameter. So cutshort_devops is NOT added to the
    private config (example stays as a format: next_data sample). remoteType words: remote_not_okay, remote_only.

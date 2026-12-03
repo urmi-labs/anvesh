@@ -59,3 +59,18 @@ def test_job_words_are_not_names_and_longer_names_merge():
     assert names("Bruno Alano Researcher, CTO") == [("Bruno Alano", "CTO")]
     people = [Person("Bruno Alano", "co-founder", URL), Person("Bruno Alano Researcher", "CTO", "https://avra.ai/about")]
     assert [(p.name, p.title) for p in rank_people(people, 3)] == [("Bruno Alano", "CTO")]
+
+
+def test_menu_words_next_to_a_title_are_not_people():
+    # ycombinator.com company pages: "Startup School Co-Founder Matching Resources" in the menu (2026-12-03 alert)
+    text = "Startup School Co-Founder Matching Resources Library Tinfoil Founded: 2024 Batch: Spring 2025"
+    assert names(text, "Tinfoil") == []
+
+
+def test_hyphenated_title_word_is_trimmed_from_a_name():
+    # whitespacehq.ai team section: "Founder Alex Tung Co-Founder" -> Alex Tung, not "Alex Tung Co-Founder"
+    assert names("Founder Alex Tung Co-Founder", "Whitespace") == [("Alex Tung", "founder")]
+
+
+def test_hyphenated_real_names_stay():
+    assert names("co-founder and CEO Jean-Pierre Dubois said", "Whitespace") == [("Jean-Pierre Dubois", "co-founder & CEO")]

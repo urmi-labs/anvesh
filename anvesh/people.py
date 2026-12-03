@@ -35,7 +35,10 @@ Wednesday Thursday Friday Saturday Sunday Co Founder Founders Ceo Cto Coo Chief 
 Director Head Vice President Said Says Told According Startup Startups Company Platform Read Also Related
 Researcher Research Engineer Engineering Scientist Designer Developer Manager Lead Partner Advisor Adviser Investor
 Analyst Consultant Professor Dr Mr Ms Mrs Phd Board Member Members Team About Our Meet Leadership Linkedin Twitter
-Email Contact Product Sales Marketing Operations Growth Data Science Software Senior Principal Staff""".split())
+Email Contact Product Sales Marketing Operations Growth Data Science Software Senior Principal Staff
+Matching Resources Resource Library Program Programs School Directory Jobs Job Careers Hiring Apply Login Home
+Blog News Events Pricing Privacy Terms Help Support Docs Customers Companies Community Learn More Share""".split())
+# Site menus put titles next to menu words: ycombinator.com has "Co-Founder Matching Resources" on every company page.
 TITLE_ORDER = ["co-founder & CEO", "founder & CEO", "CEO", "co-founder", "founder", "CTO", "co-founder & CTO", "COO",
                "CPO", "managing director"]
 
@@ -77,9 +80,15 @@ def _more_specific(new: str, old: str) -> bool:
     return old in ("founder", "co-founder") and new not in ("founder", "co-founder")
 
 
+def _stop(word: str, company_words: set[str]) -> bool:
+    """A word that is never part of a name. Hyphenated: any part counts ("Co-Founder" -> Co; "Jean-Pierre" is fine)."""
+    parts = word.split("-")
+    return any(p.capitalize() in STOP for p in parts) or word.lower() in company_words
+
+
 def _is_name(name: str, company_words: set[str]) -> bool:
     words = name.split()
-    return 2 <= len(words) <= 3 and not any(w in STOP or w.lower() in company_words for w in words)
+    return 2 <= len(words) <= 3 and not any(_stop(w, company_words) for w in words)
 
 
 def people_in(text: str, company: str, found_on: str) -> list[Person]:
@@ -89,9 +98,9 @@ def people_in(text: str, company: str, found_on: str) -> list[Person]:
 
     def add(name: str, title: str) -> None:
         words = name.split()
-        while words and (words[0] in STOP or words[0].lower() in company_words):  # "Said Asha Rao" -> "Asha Rao"
+        while words and _stop(words[0], company_words):  # "Said Asha Rao" -> "Asha Rao"
             words.pop(0)
-        while words and (words[-1] in STOP or words[-1].lower() in company_words):  # "Asha Rao Said"
+        while words and _stop(words[-1], company_words):  # "Asha Rao Said", "Alex Tung Co-Founder"
             words.pop()
         name = " ".join(words)
         if not _is_name(name, company_words):
