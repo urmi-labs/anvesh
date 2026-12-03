@@ -46,10 +46,21 @@ def story_published(story: Story) -> str | None:
     return min(dates) if dates else None
 
 
-def story_line(story: Story, settings: DigestSettings, now: datetime | None = None, backers=()) -> str:
-    """'• <a href="link">Headline</a> · Antler, Accel · 5h ago · inc42 +2'"""
+def story_tag(story: Story, tags: dict[str, str] | None) -> str:
+    """The source tag when EVERY source of the story has one (yc_hiring alone: "new on YC's hiring list"); a story
+    also reported as news is news, so no tag."""
+    names = story.sources or [story.signal.source]
+    if not tags or not all(tags.get(n) for n in names):
+        return ""
+    return tags[names[0]]
+
+
+def story_line(story: Story, settings: DigestSettings, now: datetime | None = None, backers=(), tag: str = "") -> str:
+    """'• <a href="link">Headline</a> · new on YC's hiring list · Antler, Accel · 5h ago · inc42 +2'"""
     link = html.escape(story.signal.link, quote=True)
     line = f'• <a href="{link}">{html.escape(story.signal.title, quote=False)}</a>'
+    if tag:
+        line += " · " + html.escape(tag, quote=False)
     names = [b.name for b in backers][: settings.max_backers]
     if names:
         line += " · " + html.escape(", ".join(names), quote=False)
@@ -193,8 +204,11 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
                    limit: int = MAX_LEN, jobs: list[Signal] | None = None,
                    now: datetime | None = None, marks: dict | None = None,
                    careers: CareersSettings | None = None, watchlist=None,
-                   contacts: dict | None = None) -> tuple[list[Message], int]:
+                   contacts: dict | None = None, tags: dict[str, str] | None = None) -> tuple[list[Message], int]:
     """Messages to send, and how many stories were held back by max_stories.
+
+    tags: source name -> tag (sources.yaml `tag`). Tagged stories (only from such sources) show the tag, come after
+    the news inside their region, and are counted as {listed}; counts["new"] becomes the news count.
 
     jobs: new jobs that fit the profile, sent after the stories under settings.jobs_header.
     watchlist: filters.yaml watchlist; named accelerators / investors are shown, boosted ones go first.
@@ -214,17 +228,25 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
     if not shown and jobs:
         return _jobs_section([], jobs, settings, limit, now), held_back
 
-    header = "<b>" + html.escape(settings.header.format(**counts), quote=False) + "</b>"
+    tagged = {story_key(s): story_tag(s, tags) for s in stories}
+    listed = sum(1 for s in stories if tagged[story_key(s)])
+    counts = {**counts, "new": len(stories) - listed, "listed": listed} if tags else {"listed": 0, **counts}
+    text = settings.header.format(**counts)
+    if counts["listed"] and settings.listed_header:
+        text += settings.listed_header.format(**counts)
+    header = "<b>" + html.escape(text, quote=False) + "</b>"
     if held_back:
         header += f"\n{held_back} more next run"
     if settings.group_by_region:
         # stable sort: inside one region, stories keep the order the sources gave them
-        shown.sort(key=lambda s: _region_rank(s.signal.region, settings.region_order))
+        shown.sort(key=lambda s: (_region_rank(s.signal.region, settings.region_order), bool(tagged[story_key(s)])))
+    else:
+        shown.sort(key=lambda s: bool(tagged[story_key(s)]))  # news first, list entries after
 
     messages = [Message(header)]
     region = None
     for story in shown:
-        line = story_line(story, settings, now, backers.get(story_key(story), ()))
+        line = story_line(story, settings, now, backers.get(story_key(story), ()), tagged[story_key(story)])
         extra = mark_line((marks or {}).get(story_key(story)), careers)
         if extra:
             line += "\n" + extra

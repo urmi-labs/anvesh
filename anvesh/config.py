@@ -65,6 +65,8 @@ class Source(BaseModel):
     location_tag: str | None = None  # rss: element holding the job's location (We Work Remotely: region)
     where: dict[str, str] = {}  # json_api: keep only records whose field matches this regex, e.g. {batch: "2025|2026"}
     all_funded: bool = False  # every item is a newly funded startup (YC directory): skip the "raises" patterns
+    tag: str = ""  # funding: words shown after the headline when a story comes ONLY from such sources, e.g.
+    # yc_hiring "new on YC's hiring list" (a company new to a list, not a fresh raise); counted as {listed}
     conditional: bool = True  # send the saved ETag; "304 unchanged" = no items. false for lists that must be
     # read in full every run (yc_hiring: its companies feed the careers discovery queue even when unchanged)
     funded_only: bool = False  # hn_thread: keep only posts mentioning YC / seed / Series A / founding / early stage
@@ -224,11 +226,13 @@ class GoogleNewsSettings(BaseModel):
 
 
 class DigestSettings(BaseModel):
-    """How the Telegram digest looks. Placeholders in header: {new} {stories} {fetched} {sources}."""
+    """How the Telegram digest looks. Placeholders in header: {new} {listed} {stories} {fetched} {sources}.
+    {new} = funding news; {listed} = stories only from sources with a `tag` (yc_hiring)."""
 
     model_config = ConfigDict(extra="forbid")
 
     header: str = "Anvesh: {new} newly funded startups"
+    listed_header: str = " · {listed} new on startup lists"  # added to the header when {listed} > 0; "" = never
     group_by_region: bool = True  # a bold region line (IN, GLOBAL, EU ...) before its stories
     region_order: list[str] = ["IN", "REMOTE", "GLOBAL", "US", "EU", "UK"]  # others follow, A-Z
     show_sources: bool = True  # "inc42 +2" after each headline: where it was reported
@@ -248,10 +252,12 @@ class DigestSettings(BaseModel):
     @model_validator(mode="after")
     def header_placeholders_exist(self) -> "DigestSettings":
         try:
-            self.header.format(new=0, stories=0, fetched=0, sources=0)
+            self.header.format(new=0, listed=0, stories=0, fetched=0, sources=0)
+            self.listed_header.format(new=0, listed=0, stories=0, fetched=0, sources=0)
         except (KeyError, IndexError, ValueError) as exc:
             raise ValueError(
-                f"header {self.header!r} has an unknown placeholder {exc}; use {{new}} {{stories}} {{fetched}} {{sources}}"
+                f"header {self.header!r} / listed_header {self.listed_header!r} has an unknown placeholder {exc}; "
+                "use {new} {listed} {stories} {fetched} {sources}"
             ) from exc
         try:
             self.jobs_header.format(jobs=0)

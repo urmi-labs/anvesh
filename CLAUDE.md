@@ -627,10 +627,16 @@ the article page itself is Cloudflare-blocked, 5.7 KB). FOUNDED_BY: a comma list
 ("founded by A and B, Secret Alchemist makes" no longer adds the company). clean_title splits "/". crunchbase_news:
 direct feed 403 from home and Actions (first seen 2026-12-03 run) -> google_news "site:news.crunchbase.com (raises OR
 funding)" in the example; private config needs the same. 630 tests.
+Session 43c (2026-12-03, H4): sources.yaml `tag` (funding sources): yc_hiring tag "new on YC's hiring list" (a company
+new to the list, not a fresh raise: Tinfoil/Cactus are Spring 2025). digest.story_tag: a story gets the tag only when
+EVERY source of it has one (also reported as news = news). build_messages(tags=): tagged stories show "· <tag>" after
+the headline, come after the news inside their region, and the header counts them apart: {new} = news, {listed} =
+tagged; settings digest.listed_header (" · {listed} new on startup lists", appended when listed > 0; "" = off);
+placeholders checked. Private config: add the tag line to yc_hiring (push anvesh first). 634 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
-H2, H3, H5 DONE in Session 43b (H5 = crunchbase_news 403).
+H2, H3, H5 DONE in Session 43b (H5 = crunchbase_news 403); H4 DONE in Session 43c. H1 applied 2026-12-03.
 H1. Board watch cost: private settings.yaml careers.watch_interval_minutes 240 (the fallback from Session 34; boards
    were already read only every ~3 h because of "out of time"). Expect ~250 due per run, runs ~4 min, ~1,100 min/month.
 H2. Investor-as-founder: FarMart showed "Lars Bo Bertram CEO" (CEO of IFU, the Danish investor). Get the sentence from

@@ -135,3 +135,39 @@ def test_deliver_all_ok():
     remembered = []
     delivered, error = deliver([Message("one", [story("A raises")])], lambda t: None, remembered.append)
     assert (delivered, error, len(remembered)) == (1, None, 1)
+
+
+TAGS = {"yc_hiring": "new on YC's hiring list"}
+
+
+def test_list_entries_are_tagged_counted_apart_and_come_after_the_news():
+    # 2026-12-03: Tinfoil / Cactus (YC Spring 2025) were sent under "9 newly funded startups"
+    stories = [story("Tinfoil (YC Spring 2025): Encrypted AI", "GLOBAL", source="yc_hiring", link="https://yc.example/tinfoil"),
+               story("Acme raises $5M", "GLOBAL", source="techcrunch", link="https://tc.example/acme"),
+               story("FarMart raises $35M", "IN", source="yourstory", link="https://ys.example/farmart")]
+    [msg], _ = build_messages(stories, COUNTS, DigestSettings(), tags=TAGS)
+    assert msg.text.startswith("<b>Anvesh: 2 newly funded startups · 1 new on startup lists</b>")
+    assert msg.text.index("Acme") < msg.text.index("Tinfoil")  # news first inside GLOBAL
+    assert "Encrypted AI</a> · new on YC's hiring list · yc_hiring" in msg.text
+    assert "Acme raises $5M</a> · techcrunch" in msg.text  # news has no tag
+
+
+def test_a_list_entry_also_in_the_news_is_news():
+    s = story("Tinfoil raises $10M", "GLOBAL", source="yc_hiring", also=("techcrunch",))
+    [msg], _ = build_messages([s], COUNTS, DigestSettings(), tags=TAGS)
+    assert msg.text.startswith("<b>Anvesh: 1 newly funded startups</b>")
+    assert "hiring list" not in msg.text
+
+
+def test_no_tags_keeps_the_old_header_and_listed_header_can_be_off():
+    [msg], _ = build_messages([story("A raises")], COUNTS, DigestSettings())
+    assert msg.text.startswith("<b>Anvesh: 3 newly funded startups</b>")  # counts as given
+    s = story("Tinfoil (YC Spring 2025): AI", "GLOBAL", source="yc_hiring")
+    [msg], _ = build_messages([s], COUNTS, DigestSettings(listed_header=""), tags=TAGS)
+    assert msg.text.startswith("<b>Anvesh: 0 newly funded startups</b>")
+
+
+def test_listed_header_placeholders_are_checked():
+    import pytest
+    with pytest.raises(ValueError, match="listed_header"):
+        DigestSettings(listed_header=" · {lsited} on lists")

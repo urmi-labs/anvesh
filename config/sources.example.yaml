@@ -231,6 +231,7 @@ sources:
     region: GLOBAL
     status: verified
     all_funded: true              # every company is YC-funded: no "raises" in the title needed
+    tag: "new on YC's hiring list"  # shown after the headline: new to the list, not a fresh raise (counted as {listed})
     conditional: false            # read the full list every run (not "304 unchanged"): the careers discovery
                                   # queue needs every company each run; seen memory still stops repeats
     items: ""
