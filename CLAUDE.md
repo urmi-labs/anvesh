@@ -594,7 +594,7 @@ contacto@ / careers@ / hello@, founders' guesses at the right domains; no-websit
 "Bruno Alano Researcher (CTO)" from the about page -> people.STOP gained job / page words (Researcher, Engineer,
 Partner, Advisor, Team, About, Senior ...) and rank_people merges a name that extends another ("Bruno Alano" +
 "Bruno Alano Researcher" = one person, shorter name, more specific title). 620 tests.
-Next for enrichment: E3 (org public profile only, see above), contacts for jobs from watched boards. Old plan line
+Next for enrichment: [E3 DONE Session 45, contacts for jobs DONE Session 44]. Old plan line
 kept for history: E3 GitHub org public commit emails (found on <commit URL>), E4 pattern guess with MX check
 (GUESSED_LABEL; never sent to automatically). Also: contacts for jobs from watched boards (company known).
 
@@ -646,6 +646,16 @@ article (YC founders with LinkedIn, sentence patterns elsewhere). Not queued (wa
 no website, LinkedIn search links only. enrich._Lookups: one per-run budget (per_run, seconds) and the company_info
 cache shared by jobs and stories; jobs are looked up FIRST. Pass.job_contacts; build_messages(job_contacts=) puts
 contact_line + people_line under that job. settings enrich.jobs (true). 643 tests.
+Session 45 (2026-12-03, E3 GitHub org profile): anvesh/github_org.py. fetch_org: api.github.com/orgs/<org> (type
+Organization only; 404/403/429/network = None; retries 0), token from env settings enrich.github_token_env
+(GITHUB_TOKEN; Actions needs `GITHUB_TOKEN: ${{ github.token }}` in the run step's env; without it 60 calls/h per IP),
+never printed or stored. orgs_linked(html): github.com/<org>[/repo] links minus NOT_ORGS. find_org evidence rules: an
+org linked from the company's OWN pages = trusted; linked from the article or guessed (domain_stem) = only if the
+org's blog is on the company's domain; no website = an org linked from the article whose name/login is the company
+name gives its blog as the website ("from github.com/<org>", blog on NOT_COMPANY_SITES ignored). At most
+enrich.github_calls (2) per company. org_email (no noreply/privacy...) joins the found emails as "found on
+github.com/<org>"; record["github"] = org URL. RECORD_VERSION 6. Commit emails and member profiles are never read
+(AUP section 7). README updated. 651 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

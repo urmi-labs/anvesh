@@ -83,6 +83,10 @@ enrich:
   paths: [/contact, /about, /team, /careers]
   max_emails: 2                    # best first: founders@, careers@, jobs@, hello@ ...
   max_people: 3                    # founders / leaders named in the funding article or on the site; 0 = off
+  github: true                     # E3: the company's GitHub ORG profile: contact email, blog (= website). Only
+                                   # with evidence: linked from its site, or the org's blog is its domain
+  github_calls: 2                  # GitHub API calls per company at most
+  github_token_env: GITHUB_TOKEN   # env var holding a token (Actions: ${{ github.token }}); none = 60 calls/hour
   guess_emails: true               # an address per person, ALWAYS shown as "⚠️ guessed, not verified": only for a
                                    # company domain that receives mail (MX), pattern learned from a found address
                                    # (asha.rao@ -> first.last) else first name; a found address beats a guess

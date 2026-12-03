@@ -33,9 +33,10 @@ from anvesh.http import Http
 from anvesh.people import Person, listed_founders, page_text, people_in, rank_people
 from anvesh.state import from_iso, to_iso
 
-RECORD_VERSION = 5  # older company_info records are looked up again (v2 people, v3 people's emails,
+RECORD_VERSION = 6  # older company_info records are looked up again (v2 people, v3 people's emails,
 # v4 no more name-guessed websites: avra.com / stilo.com were other companies, 2026-12-02;
-# v5 YC founders from the page data, menu words no longer names: "Matching Resources", 2026-12-03)
+# v5 YC founders from the page data, menu words no longer names: "Matching Resources", 2026-12-03;
+# v6 GitHub org contact email / blog, 2026-12-03)
 
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])")
 MAILTO = re.compile(r'href=["\']mailto:([^"\'?]+)', re.IGNORECASE)
@@ -253,9 +254,11 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
         people += people_in(text, name, link)
     article = next((link for link, _ in articles if link.startswith("http") and "news.google.com" not in link), None)
     linked = None
+    article_html = ""
     if article and robots.allowed(article):
         page = _get_html(http, article)
         if page is not None:
+            article_html = page[1]
             listed = listed_founders(page[1], page[0])  # YC company pages: the founders as data
             people += listed or people_in(page_text(page[1]), name, page[0])
             if not website:
@@ -265,6 +268,13 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
     site = find_website(name, website or linked or "", http, robots, list(settings.tlds), topic_words(news, name))
     if site is not None and linked and not website:
         site = (site[0], "linked", site[2])
+    org = None
+    if site is None and settings.github and article_html:  # E3: an org linked from the article, named like the company
+        org = _github_org(name, "", [], article_html, [], http, settings)
+        if org and registered_host(org["blog"]) not in NOT_COMPANY_SITES:
+            site = find_website(name, org["blog"], http, robots, [], set())
+            if site is not None:
+                site = (site[0], f"from github.com/{org['login']}", site[2])
     if site is None:
         record["none"] = True
     else:
@@ -285,6 +295,15 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
                 if address not in [a for a, _ in all_found]:
                     all_found.append((address, page_url))
             people += people_in(page_text(html), name, page_url)
+        if settings.github and org is None:  # E3: linked from the site, or its blog is this site
+            from anvesh.careers import domain_stem
+            org = _github_org(name, domain, [h for _, h in pages], article_html, [domain_stem(url)], http, settings)
+        if org is not None:
+            from anvesh.github_org import org_email, org_url
+            record["github"] = org_url(org)
+            address = org_email(org)
+            if address and address not in [a for a, _ in all_found]:
+                all_found.append((address, org_url(org)))  # "found on github.com/<org>"
         for address, page_url in all_found:
             if address not in seen:
                 seen.add(address)
@@ -306,6 +325,13 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
                 person["email"] = emails_of[person["name"]]
         record["mx"] = mx
     return record
+
+
+def _github_org(name: str, domain: str, site_html: list[str], article_html: str, guesses: list[str], http: Http,
+                settings) -> dict | None:
+    from anvesh.github_org import find_org
+    return find_org(name, domain, site_html, article_html, guesses, http, settings.github_calls,
+                    settings.github_token_env, registered_host, _same_name)
 
 
 def _email(data: dict) -> Email:

@@ -309,6 +309,9 @@ class EnrichSettings(BaseModel):
     paths: list[str] = ["/contact", "/about", "/team", "/careers"]  # pages read besides the homepage
     max_emails: int = Field(2, ge=0)  # emails shown per company, best first (founders@, careers@, hello@ ...)
     max_people: int = Field(3, ge=0)  # founders / leaders named in the article or on the site; 0 = off
+    github: bool = True  # E3: the company's GitHub ORG profile (contact email, blog = website), with evidence only
+    github_calls: int = Field(2, ge=0)  # GitHub API calls per company at most
+    github_token_env: str = "GITHUB_TOKEN"  # env var with a token (Actions: github.token); none = 60 calls/hour
     guess_emails: bool = True  # E4: a "⚠️ guessed, not verified" address per person (domain must have MX records)
     show_linkedin: bool = True  # people-search links; LinkedIn itself is never fetched
     linkedin: dict[str, str] = {"founder": "founder OR CEO", "hiring": "recruiter OR talent",

@@ -43,6 +43,11 @@ contact database. Every email it shows says how it was found: "found on <page>",
 (only with your own key for such a service), or "⚠️ guessed, not verified". Pages are read only where the
 site's robots.txt allows it, and addresses a site hides on purpose are not decoded.
 
+The same lines appear under each new job (once per company). If the startup's own site links its GitHub
+organisation, or the organisation's profile lists the startup's website, Anvesh shows the organisation's
+public contact email ("found on github.com/<org>"). It never reads commit emails or people's GitHub profiles:
+GitHub's Acceptable Use Policies forbid using GitHub data to send unsolicited email.
+
 ## License
 
 MIT
