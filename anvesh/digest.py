@@ -114,26 +114,30 @@ def contact_line(contact) -> str:
     for email in contact.emails:
         parts.append(f"✉️ {html.escape(email.address, quote=False)} ({html.escape(email_label(email), quote=False)})")
     if contact.linkedin:
-        links = ", ".join(f'<a href="{html.escape(url, quote=True)}">{html.escape(label, quote=False)}</a>'
-                          for label, url in contact.linkedin)
-        parts.append(f"LinkedIn: {links}")
+        def link(label, url):
+            return f'<a href="{html.escape(url, quote=True)}">{html.escape(label, quote=False)}</a>'
+        company = [link(lb, u) for lb, u in contact.linkedin if lb == "company"]
+        google = [link(lb, u) for lb, u in contact.linkedin if lb != "company" and "google." in u]
+        other = [link(lb, u) for lb, u in contact.linkedin if lb != "company" and "google." not in u]
+        text = "LinkedIn: " + ", ".join(company + other)
+        if google:
+            text += " · on LinkedIn via Google: " + ", ".join(google)
+        parts.append(text)
     return "  ↳ " + " · ".join(parts) if parts else ""
 
 
 def people_line(contact) -> str:
     """'  ↳ 👤 Asha Rao co-founder & CEO · Vikram Shah CTO (named on inc42.com)': each name links to the LinkedIn
-    profile the page itself listed (YC founders), else to a LinkedIn people search for name + company
-    (LinkedIn itself is never fetched)."""
-    from urllib.parse import quote
-
-    from anvesh.enrich import email_label, registered_host
+    profile the page itself listed (YC founders), else to a search for "name" "company" (Google on LinkedIn
+    profiles by default; LinkedIn and Google are never fetched)."""
+    from anvesh.enrich import email_label, person_search, registered_host
 
     if contact is None or not contact.people:
         return ""
     parts, hosts = [], []
     for person in contact.people:
-        url = getattr(person, "linkedin", "") or ("https://www.linkedin.com/search/results/people/?keywords="
-                                                   + quote(f"{person.name} {contact.company}"))
+        url = getattr(person, "linkedin", "") or person_search(person.name, contact.company,
+                                                               getattr(contact, "search", "google"))
         part = (f'<a href="{html.escape(url, quote=True)}">{html.escape(person.name, quote=False)}</a> '
                 f"{html.escape(person.title, quote=False)}")
         email = getattr(contact, "person_emails", {}).get(person.name)

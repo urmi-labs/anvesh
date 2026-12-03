@@ -399,9 +399,14 @@ class EnrichSettings(BaseModel):
     github_calls: int = Field(2, ge=0)  # GitHub API calls per company at most
     github_token_env: str = "GITHUB_TOKEN"  # env var with a token (Actions: github.token); none = 60 calls/hour
     guess_emails: bool = True  # E4: a "⚠️ guessed, not verified" address per person (domain must have MX records)
-    show_linkedin: bool = True  # people-search links; LinkedIn itself is never fetched
-    linkedin: dict[str, str] = {"founder": "founder OR CEO", "hiring": "recruiter OR talent",
-                                "tech": "CTO OR engineering"}  # label -> search words added to the company name
+    show_linkedin: bool = True  # search links the user clicks; LinkedIn and Google are never fetched by Anvesh
+    # label -> words searched with the company name in quotes. LinkedIn's own people search ignored the company and
+    # returned founders near the user (2026-12-03), so people_search "google" (default) searches
+    # site:linkedin.com/in "<company>" <words>: only profiles naming the company. "linkedin" = the old people search.
+    linkedin: dict[str, str] = {"founder": '(founder OR "co-founder" OR CEO)',
+                                "hiring": '(recruiter OR "talent acquisition" OR "head of people")',
+                                "tech": '(CTO OR "head of engineering" OR "engineering manager")'}
+    people_search: Literal["google", "linkedin"] = "google"
 
 
 class Settings(BaseModel):
@@ -434,7 +439,7 @@ DEFAULT_EXCLUDE = [
     r"\bfund (i|ii|iii|iv|v|vi)\b|\bvc fund\b|\bcorpus\b",
     r"\b(govt|government) (seed )?(grant|funding)\b|\bgrants?\b",
     r"\b(this|last) week\b|\bweekly\b|\bround-?ups?\b|\b(funding|deal|weekly) wrap\b|\bfunding galore\b|\bstartups (raised|raise)\b",
-    r"\brais(e|es|ed|ing) (new |more |serious |fresh )?(fears?|concerns?|questions?|eyebrows|alarms?|doubts?|worries|hopes?|red flags?|objections?|awareness|prices?|rates?|tariffs?|taxes|the bar|the stakes|stakes|voices?)\b",  # "raise fears", not money
+    r"\brais(e|es|ed|ing) ([a-z]+ )?(fears?|concerns?|questions?|eyebrows|alarms?|doubts?|worries|hopes?|red flags?|objections?|awareness|prices?|rates?|tariffs?|taxes|the bar|the stakes|stakes|voices?|welfare|incomes?|wages|salaries|productivity|output|yields?|efficiency|standards|costs?|demand|issues?)\b",  # "raise fears", not money
 ]
 
 

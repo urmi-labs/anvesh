@@ -709,6 +709,20 @@ verified on the saved pages. All stages kept (later-stage startups hire juniors 
 Startmate, Nexus (9), 500, EF, MassChallenge, Venture Catalysts, Plug and Play, Alchemist; SOSV mostly biotech. 674 tests.
 Backlog note: Antler 576 + these ~700 -> ~1,250 queued; discovery 20/run = ~7 days; temporary private override
 careers.discover_per_run 60 + discover_seconds 300 clears it in ~2-3 days (remove afterwards, as on 2026-11-30).
+Schedule 2026-12-03 (private, cron-job.org): every 3 h, 06:47-21:47 IST ("47 6,9,12,15,18,21 * * *"), was 2-hourly
+07:47-23:47; private careers.watch_interval_minutes 170 (every run reads every board).
+Session 49 (2026-12-03 evening, maintainer's review: "garbage" LinkedIn results): LinkedIn's own people search for
+'"Bionomic" founder OR CEO' returned unrelated founders near the maintainer (Pune) and used up his free monthly
+search limit. Now enrich.linkedin_links(name, searches, how): ("company", LinkedIn COMPANY search) first, then per
+label a GOOGLE search site:linkedin.com/in "<company>" <words> (only profiles naming the company; no LinkedIn search
+limit); person_search(person, company): Google site:linkedin.com/in "<person>" "<company>" for 👤 names (exact
+profile still wins: YC). settings enrich.people_search google (default) | linkedin (old behaviour); default words
+founder (founder OR "co-founder" OR CEO), hiring (recruiter OR "talent acquisition" OR "head of people"), tech
+(CTO OR "head of engineering" OR "engineering manager"). contact_line: "LinkedIn: company · on LinkedIn via Google:
+founder, hiring, tech". Funding exclude "raise + non-money noun" now allows one word between and adds welfare,
+incomes, wages, salaries, productivity, output, yields, efficiency, standards, costs, demand, issues ("could raise
+welfare: IFPRI" was sent 2026-12-03); NOT growth / revenue / risk / interest (real raises: "growth capital",
+"revenue-based financing", "risk capital"). 46 saved real titles unchanged. 676 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

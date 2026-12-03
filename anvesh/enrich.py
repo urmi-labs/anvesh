@@ -95,6 +95,7 @@ class Contact:
     linkedin: list[tuple[str, str]] = field(default_factory=list)  # (label, people-search URL)
     people: list[Person] = field(default_factory=list)  # E2: founders / leaders named in the article or on the site
     person_emails: dict[str, Email] = field(default_factory=dict)  # E4: name -> found or GUESSED (labelled) email
+    search: str = "google"  # how a named person's link searches (settings enrich.people_search)
 
 
 def short_url(url: str) -> str:
@@ -108,10 +109,29 @@ def registered_host(url: str) -> str:
     return urlsplit(url if "://" in url else f"https://{url}").netloc.lower().split(":")[0].removeprefix("www.")
 
 
-def linkedin_links(name: str, searches: dict[str, str]) -> list[tuple[str, str]]:
-    """People-search links (opened by the user, never fetched): ('founder', 'https://www.linkedin.com/...')."""
-    return [(label, "https://www.linkedin.com/search/results/people/?keywords="
-             + quote(f'"{name}" {words}'.strip())) for label, words in searches.items()]
+GOOGLE = "https://www.google.com/search?q="
+LINKEDIN_PEOPLE = "https://www.linkedin.com/search/results/people/?keywords="
+LINKEDIN_COMPANIES = "https://www.linkedin.com/search/results/companies/?keywords="
+
+
+def linkedin_links(name: str, searches: dict[str, str], how: str = "google") -> list[tuple[str, str]]:
+    """Links the user opens (never fetched): ('company', LinkedIn company search) first, then one per label.
+    how google: site:linkedin.com/in "<company>" <words> (profiles that name the company);
+    how linkedin: LinkedIn's own people search (loose: returned unrelated founders near the user, 2026-12-03)."""
+    links = [("company", LINKEDIN_COMPANIES + quote(name))]
+    for label, words in searches.items():
+        if how == "linkedin":
+            links.append((label, LINKEDIN_PEOPLE + quote(f'"{name}" {words}'.strip())))
+        else:
+            links.append((label, GOOGLE + quote(f'site:linkedin.com/in "{name}" {words}'.strip())))
+    return links
+
+
+def person_search(person: str, company: str, how: str = "google") -> str:
+    """A named person's search link: their name and the company, both in quotes."""
+    if how == "linkedin":
+        return LINKEDIN_PEOPLE + quote(f"{person} {company}")
+    return GOOGLE + quote(f'site:linkedin.com/in "{person}" "{company}"')
 
 
 def emails_in(html: str, domain: str) -> list[str]:
@@ -358,7 +378,8 @@ class _Lookups:
 
     def contact(self, name: str, website: str, source: str, news: str, articles: list[tuple[str, str]]) -> Contact:
         settings = self.settings
-        contact = Contact(name, linkedin=linkedin_links(name, settings.linkedin) if settings.show_linkedin else [])
+        contact = Contact(name, linkedin=linkedin_links(name, settings.linkedin, settings.people_search)
+                          if settings.show_linkedin else [], search=settings.people_search)
         ckey = company_key(name)
         record = self.cache.get(ckey) if self.cache is not None else None
         if not _fresh(record, self.now, settings.recheck_days):

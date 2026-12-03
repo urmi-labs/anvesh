@@ -130,9 +130,15 @@ def test_given_website_is_used_and_per_run_cap():
 
 
 def test_linkedin_links_are_search_urls():
-    [(label, url)] = linkedin_links("Lupa Labs", {"founder": "founder OR CEO"})
+    # 2026-12-03: LinkedIn's people search for '"Bionomic" founder OR CEO' returned unrelated founders near the user;
+    # Google on site:linkedin.com/in with the company in quotes only returns profiles that name the company
+    [(c_label, c_url), (label, url)] = linkedin_links("Lupa Labs", {"founder": "(founder OR CEO)"})
+    assert (c_label, c_url) == ("company", "https://www.linkedin.com/search/results/companies/?keywords=Lupa%20Labs")
     assert label == "founder"
-    assert url == "https://www.linkedin.com/search/results/people/?keywords=%22Lupa%20Labs%22%20founder%20OR%20CEO"
+    assert url == ("https://www.google.com/search?q=site%3Alinkedin.com/in%20%22Lupa%20Labs%22%20"
+                   "%28founder%20OR%20CEO%29")
+    old = linkedin_links("Lupa Labs", {"founder": "founder OR CEO"}, how="linkedin")[1][1]
+    assert old == "https://www.linkedin.com/search/results/people/?keywords=%22Lupa%20Labs%22%20founder%20OR%20CEO"
 
 
 def test_every_label_kind():
@@ -191,7 +197,8 @@ def test_people_from_the_article_and_people_line(tmp_path):
         ("Vikram Shah", "co-founder", "https://inc42.com/buzz/lupa")]
     assert not any("news.google.com" in c for c in calls)  # Google News redirect links are not read
     line = people_line(contact)
-    assert line.startswith('  ↳ 👤 <a href="https://www.linkedin.com/search/results/people/?keywords=Asha%20Rao%20Lupa%20Labs">Asha Rao</a> co-founder &amp; CEO')
+    assert line.startswith('  ↳ 👤 <a href="https://www.google.com/search?q=site%3Alinkedin.com/in%20%22Asha%20Rao%22'
+                           '%20%22Lupa%20Labs%22">Asha Rao</a> co-founder &amp; CEO')
     assert line.endswith("(named on inc42.com)")
 
 
@@ -296,7 +303,7 @@ def test_yc_page_founders_with_their_listed_linkedin(tmp_path):
     line = people_line(contact)
     assert "Matching" not in line
     assert 'href="https://www.linkedin.com/in/tanya-verma-130a23124/"' in line  # exact profile, as the page listed it
-    assert "search/results/people/?keywords=Jules%20Drean%20Tinfoil" in line  # none listed -> search link
+    assert "%22Jules%20Drean%22%20%22Tinfoil%22" in line  # none listed -> Google search on LinkedIn profiles
     assert cache.get("tinfoil")["people"][0]["linkedin"] == "https://www.linkedin.com/in/tanya-verma-130a23124/"
 
 
@@ -341,3 +348,28 @@ def test_job_contacts_can_be_turned_off(tmp_path):
     from anvesh.enrich import enrich_jobs
     job = Signal("x", "SRE", "https://j.example/1", "x", None, "REMOTE", kind="job", company="Tinfoil")
     assert enrich_jobs([job], http_with({}), EnrichSettings(jobs=False), None, None, NOW) == {}
+
+
+def test_contact_line_separates_company_and_google_links():
+    from anvesh.digest import contact_line
+    c = Contact("Bionomic", linkedin=linkedin_links("Bionomic", {"founder": "(founder OR CEO)", "hiring": "recruiter"}))
+    line = contact_line(c)
+    assert 'LinkedIn: <a href="https://www.linkedin.com/search/results/companies/?keywords=Bionomic">company</a>' in line
+    assert "on LinkedIn via Google: " in line and line.count("google.com/search") == 2
+    assert "search/results/people" not in line
+
+
+def test_raise_with_non_money_nouns_is_not_funding():
+    from anvesh.config import FundingFilter
+    from anvesh.filters import FundingMatcher
+    from anvesh.signals import Signal
+    m = FundingMatcher(FundingFilter())
+    def kept(t):
+        return m.check(Signal("x", t, "https://x.example/a", "p", None, "IN")) is None
+    assert not kept("Redirecting farm subsidies to regenerative R&D could raise welfare: IFPRI")  # sent 2026-12-03
+    assert not kept("New policy to raise farmer incomes by 2030")
+    assert kept("Bionomic Raises €1.9M in Funding")
+    for real in ("Lupa raises growth capital from Accel", "Acme raises revenue-based financing from Klub",
+                 "Zeta raises risk capital to expand", "Startup raises fresh funding to cut costs",
+                 "Fintech raises Series A, sparks interest from banks"):
+        assert kept(real), real  # real raises stay
