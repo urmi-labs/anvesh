@@ -212,7 +212,7 @@ def _all_older(signals: list[Signal], cutoff: datetime) -> bool:
 
 def fetch_json(source: Source, http: Http, now: datetime | None = None) -> list[Signal]:
     try:
-        response = http.get(source.url, conditional=source.conditional)
+        response = http.get(source.url, params=source.query_params(), conditional=source.conditional)
     except httpx.HTTPError as exc:
         raise SourceError(f"{source.name}: {type(exc).__name__}") from exc
     if response.status_code == 304:
@@ -230,7 +230,7 @@ def fetch_json(source: Source, http: Http, now: datetime | None = None) -> list[
         if not cursor or not isinstance(cursor, (str, int)):
             break
         try:
-            response = http.get(source.url, params={source.cursor_param: str(cursor)})
+            response = http.get(source.url, params=source.query_params({source.cursor_param: str(cursor)}))
             if response.status_code != 200:
                 break
             data = response.json()

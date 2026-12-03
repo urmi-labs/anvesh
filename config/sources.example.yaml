@@ -335,6 +335,24 @@ sources:
       time (Unix seconds). An empty locationRestrictions means worldwide. Jobs are only alerted to you, never
       reposted; the alert links to the Himalayas page.
 
+  - name: adzuna_in
+    adapter: json_api
+    url: "https://api.adzuna.com/v1/api/jobs/in/search/1?what_or=devops%20sre%20kubernetes%20platform%20cloud%20infrastructure&max_days_old=2&sort_by=date&results_per_page=50&content-type=application/json"
+    region: IN
+    kind: job
+    status: documented
+    enabled: false                # needs your own free key: developer.adzuna.com, then the 2 env vars below
+    env_params: {app_id: ADZUNA_APP_ID, app_key: ADZUNA_APP_KEY}   # added at request time, never saved or printed
+    min_interval_minutes: 120     # free key: limits shown in your Adzuna account; one request per run
+    items: results
+    fields: {title: title, link: redirect_url, company: company.display_name, published: created,
+             summary: description, location: location.display_name}
+    notes: >-
+      Adzuna job search API, India (/jobs/in/; other countries: gb, us, sg ...). Adzuna's API terms permit
+      personal job search; commercial use needs their licence. Every alert links to the Adzuna listing (its
+      redirect_url) and names the source "adzuna". Salaries are often Adzuna's own estimates, so not mapped.
+      Descriptions are short snippets, so the years-asked rule sees less text than on other boards.
+
   - name: fourdayweek
     adapter: json_api
     url: "https://4dayweek.io/api/v2/jobs?category=engineering&posted_after=3&sort=date&limit=100"

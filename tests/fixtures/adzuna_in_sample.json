@@ -1,0 +1,13 @@
+{"__CLASS__": "Adzuna::API::Response::JobSearchResults", "count": 2, "mean": 900000,
+ "results": [
+  {"__CLASS__": "Adzuna::API::Response::Job", "id": "5012345678", "title": "DevOps Engineer",
+   "redirect_url": "https://www.adzuna.in/land/ad/5012345678?se=abc&v=1", "created": "2026-12-03T02:14:09Z",
+   "description": "We are looking for a DevOps Engineer with 1-2 years of experience in AWS and Kubernetes ...",
+   "company": {"__CLASS__": "Adzuna::API::Response::Company", "display_name": "Lupa Labs"},
+   "location": {"__CLASS__": "Adzuna::API::Response::Location", "display_name": "Pune, Maharashtra", "area": ["India", "Maharashtra", "Pune"]},
+   "category": {"label": "IT Jobs", "tag": "it-jobs"}, "salary_min": 600000, "salary_max": 900000, "salary_is_predicted": "1"},
+  {"__CLASS__": "Adzuna::API::Response::Job", "id": "5012345679", "title": "Site Reliability Engineer",
+   "redirect_url": "https://www.adzuna.in/land/ad/5012345679?se=abc&v=1", "created": "2026-12-02T21:40:00Z",
+   "description": "SRE for our payments platform ...",
+   "company": {"display_name": "Acme Fintech"}, "location": {"display_name": "Bengaluru, Karnataka"}}
+ ]}

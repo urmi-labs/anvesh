@@ -656,13 +656,24 @@ name gives its blog as the website ("from github.com/<org>", blog on NOT_COMPANY
 enrich.github_calls (2) per company. org_email (no noreply/privacy...) joins the found emails as "found on
 github.com/<org>"; record["github"] = org URL. RECORD_VERSION 6. Commit emails and member profiles are never read
 (AUP section 7). README updated. 651 tests.
+Session 46 (2026-12-03, J1 + J2): example source fourdayweek (live 2026-12-03: 100 jobs, newest ~50 h old = their
+48 h delay; mostly US onsite engineering -> expect few fits; first run silent). Source.env_params {query param: ENV_VAR}
+(json_api only; values must be env var NAMES): the vars join `needs` (missing = skipped, not failed), conditional is
+forced false (the ETag cache is saved in state under the full URL), values added only at request time, never printed.
+Source.query_params(extra): httpx REPLACES a url's query when params are given, so the url's own query + env values
++ cursor are merged (also fixes cursor paging on urls that have a query). check-sources uses it too. Example source
+adzuna_in (enabled: false; /jobs/in/search/1, what_or devops sre kubernetes platform cloud infrastructure,
+max_days_old 2, sort_by date, 50 per page; fields title, redirect_url, company.display_name, created, description,
+location.display_name; salaries not mapped: often Adzuna estimates). Fixture tests/fixtures/adzuna_in_sample.json is
+built from Adzuna's documented response shape, NOT a live reply: check field names on the first live call. Private
+setup: free key, gh secrets ADZUNA_APP_ID / ADZUNA_APP_KEY, the two env lines in radar.yml's run step. 656 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:
-   J1. 4dayweek.io: free public no-auth JSON API (api/v2/jobs, posted_at, company.website, 60 req/min, listings
+   J1. [DONE Session 46] 4dayweek.io: free public no-auth JSON API (api/v2/jobs, posted_at, company.website, 60 req/min, listings
        appear up to 48 h late -> lag_hours 48). Example source `fourdayweek` added (config only). Live check pending.
-   J2. Adzuna: official free key (app_id + app_key), India covered (/jobs/in/search), `created` date, max_days_old,
+   J2. [BUILT Session 46, waiting for the maintainer's key] Adzuna: official free key (app_id + app_key), India covered (/jobs/in/search), `created` date, max_days_old,
        sort_by=date. Terms (developer.adzuna.com/docs/terms_of_service, read 2026-12-03) PERMIT personal job search;
        commercial use needs a licence; attribution: label listings "Adzuna" linked to the local Adzuna site. Legal
        route to the Indian volume of boards we cannot read (Naukri, Indeed ...). Needs code: keys as request params

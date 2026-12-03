@@ -1,5 +1,6 @@
 """Load and validate the YAML config files."""
 
+import os
 import re
 from pathlib import Path
 from typing import Literal
@@ -62,6 +63,8 @@ class Source(BaseModel):
     status: Literal["documented", "verified", "confirm"] = "confirm"
     enabled: bool = True
     needs: list[str] = []  # environment variables this source cannot run without
+    env_params: dict[str, str] = {}  # json_api: query parameter -> environment variable holding its value (API keys:
+    # {app_id: ADZUNA_APP_ID}). Added at request time only: never in sources.yaml, the ETag cache, logs or output.
     location_tag: str | None = None  # rss: element holding the job's location (We Work Remotely: region)
     where: dict[str, str] = {}  # json_api: keep only records whose field matches this regex, e.g. {batch: "2025|2026"}
     all_funded: bool = False  # every item is a newly funded startup (YC directory): skip the "raises" patterns
@@ -102,7 +105,24 @@ class Source(BaseModel):
             raise ValueError("pages > 1 needs cursor_field (where the reply says how to get the next page)")
         if self.adapter == "json_api" and self.enabled and self.fields is None:
             raise ValueError("json_api sources need `fields` (at least title and link or link_template)")
+        if self.env_params:
+            if self.adapter != "json_api":
+                raise ValueError("env_params is for json_api sources")
+            for param, env in self.env_params.items():
+                if not re.fullmatch(r"[A-Z][A-Z0-9_]*", env):
+                    raise ValueError(f"env_params.{param}: {env!r} must be an environment variable name like MY_KEY")
+            self.needs = list(dict.fromkeys([*self.needs, *self.env_params.values()]))  # missing key = skipped
+            self.conditional = False  # the ETag cache is saved in state under the full URL: keep keys out of it
         return self
+
+    def query_params(self, extra: dict | None = None) -> dict | None:
+        """The url's own query + env_params values + extra (cursor). httpx REPLACES a url's query when params are
+        given, so everything is merged here. None when there is nothing to add (the url is used as written)."""
+        secrets = {p: os.environ.get(env, "") for p, env in self.env_params.items()}
+        if not secrets and not extra:
+            return None
+        import httpx
+        return {**dict(httpx.URL(self.url or "").params.multi_items()), **secrets, **(extra or {})}
 
     def requests(self, language: str = "en") -> list[tuple[str, str, dict | None]]:
         """Every request this source makes: (label, url, params).
@@ -110,7 +130,7 @@ class Source(BaseModel):
         `language` is the Google News interface language (settings.yaml: google_news.language).
         """
         if self.adapter != "google_news":
-            return [(self.name, self.url, None)]
+            return [(self.name, self.url, self.query_params())]
         return [
             (
                 f"{self.name}[{region}]",
