@@ -695,6 +695,20 @@ the maintainer's machine: robots allows /portfolio, 2.2 MB static HTML (Astro), 
 / -fundraisingstatus / -year / -fund + <a class="company_visual" href=site>; 1,065 with a site; years 2018-2026 (588
 from 2024); India 84 (74 from 2023). Example entry antler, where year >= 2024. Fixture: 4 real cards. Startmate (13
 links) and Techstars (70) load most companies by JS -> not usable as-is; Seedcamp / 500 URLs still to find. 667 tests.
+Session 48b (2026-12-03, J7 more lists): company_lists formats cards | next_data (items dotted path; fields dotted per
+item, json_api dig/next_data) | links (link_pattern, one group = slug; name_from_slug "the-whole-truth" -> "The Whole
+Truth"; `skip` slugs; no website). Cards fields gain first:<attr> (first value anywhere in the card). fields all
+optional per format (validator: cards needs card + name, next_data items + name, links link_pattern with 1 group);
+new field keys slug, stage. Website optional: no website = queued by name + slug (discovery tries the slug first),
+link "" (enrich_jobs reads nothing; LinkedIn links only). A list read with 0 companies = failed "page layout
+changed?". Probe of ~30 portfolio pages 2026-12-03 from the maintainer's machine (probe_portfolios.sh + _2.py):
+USABLE and added to the example: elevation 116 (next_data, Sanity), prime_vp 54 (next_data, Strapi), sparklabs 75
+(cards, alt), accel 152 / z47 72 / kalaari 71 / stellaris 53 / speedrun 79 / south_park_commons 30 (links) = 702,
+verified on the saved pages. All stages kept (later-stage startups hire juniors more). NOT usable as-is: wrong URL
+(404 / generic) Peak XV, Blume, Lightspeed, Chiratae, 100X.VC, Seedcamp, Flat6Labs, AppWorks, AngelPad; JS-loaded
+Startmate, Nexus (9), 500, EF, MassChallenge, Venture Catalysts, Plug and Play, Alchemist; SOSV mostly biotech. 674 tests.
+Backlog note: Antler 576 + these ~700 -> ~1,250 queued; discovery 20/run = ~7 days; temporary private override
+careers.discover_per_run 60 + discover_seconds 300 clears it in ~2-3 days (remove afterwards, as on 2026-11-30).
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

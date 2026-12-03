@@ -161,33 +161,60 @@ class WatchCompany(BaseModel):
 
 
 class CompanyListFields(BaseModel):
-    """Which attribute of a card's opening tag holds each value; `href` = the first http(s) link in the card."""
+    """Where each value is. format cards: an attribute of the card's opening tag, `first:<attr>` = that attribute's
+    first value anywhere in the card (first:alt = the logo's alt text), `href` = the first http(s) link in the card.
+    format next_data: dotted paths into each item ("attributes.CompanyWebsite", "links.0.cta_link.0.url").
+    format links: not used for name / slug (they come from the link); none of them is required."""
 
     model_config = ConfigDict(extra="forbid")
 
-    name: str
-    website: str = "href"
+    name: str | None = None
+    website: str | None = None
+    slug: str | None = None
     country: str | None = None
     year: str | None = None
+    stage: str | None = None
 
 
 class CompanyList(BaseModel):
     """An accelerator / VC portfolio page listing its startups (anvesh.company_lists): matching companies go to the
-    careers discovery queue, then board watch. Only pages whose robots.txt allows reading."""
+    careers discovery queue, then board watch. Only pages whose robots.txt allows reading.
+
+    format cards: HTML blocks starting with `card` (Antler, SparkLabs). format next_data: the page's __NEXT_DATA__
+    JSON, `items` = dotted path to the company list (Elevation, Prime VP). format links: each link matching
+    `link_pattern` (one group = the company's slug, e.g. '/portfolio/([a-z0-9][a-z0-9-]*)') is a company; name from
+    the slug, no website (Accel, Z47, Kalaari ...)."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(pattern=r"^[a-z0-9_]+$")
     url: str = Field(pattern=r"^https?://")
     enabled: bool = True
-    card: str = Field(min_length=3)  # text that starts each company's block, e.g. '<article class="company_wrap"'
-    fields: CompanyListFields
+    format: Literal["cards", "next_data", "links"] = "cards"
+    card: str | None = None  # cards: text that starts each company's block, e.g. '<article class="company_wrap"'
+    items: str | None = None  # next_data: dotted path to the list, e.g. "props.pageProps.pageData.CompanyPageData.data"
+    link_pattern: str | None = None  # links: regex with one group = the slug
+    skip: list[str] = []  # links: slugs that are not companies (the VC itself, "all", "featured")
+    fields: CompanyListFields = Field(default_factory=CompanyListFields)
     where: dict[str, str] = {}  # field -> regex, all must match, e.g. {year: "^20(2[4-9]|[3-9][0-9])$"}
     refresh_hours: int = Field(24, ge=1)  # read the page at most this often
 
     @model_validator(mode="after")
-    def where_uses_known_fields(self) -> "CompanyList":
-        known = {k for k, v in self.fields.model_dump().items() if v}
+    def format_needs_its_fields(self) -> "CompanyList":
+        if self.format == "cards" and not (self.card and len(self.card) >= 3 and self.fields.name):
+            raise ValueError("format cards needs `card` and fields.name")
+        if self.format == "next_data" and not (self.items and self.fields.name):
+            raise ValueError("format next_data needs `items` and fields.name")
+        if self.format == "links":
+            if not self.link_pattern:
+                raise ValueError("format links needs `link_pattern` (one group = the company's slug)")
+            try:
+                if re.compile(self.link_pattern).groups != 1:
+                    raise ValueError("link_pattern needs exactly one group (the slug)")
+            except re.error as exc:
+                raise ValueError(f"link_pattern {self.link_pattern!r} is not a valid regex: {exc}") from exc
+        known = {k for k, v in self.fields.model_dump().items() if v} | ({"name", "slug"} if self.format == "links"
+                                                                          else set())
         for key, pattern in self.where.items():
             if key not in known:
                 raise ValueError(f"where.{key}: not one of the list's fields ({', '.join(sorted(known))})")

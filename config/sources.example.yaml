@@ -492,10 +492,14 @@ portfolios:
     pages: ["https://jobs.greylock.com/jobs"]   # no sitemap: only the boards on its main jobs page
     refresh_days: 3
 
-# Accelerator / VC portfolio PAGES listing their startups (name + website). Matching startups go to the careers
-# discovery queue (like the YC list), so their careers boards are found and watched for jobs. Read at most once
-# per refresh_hours, only where robots.txt allows. `card` = the text that starts each company's block; fields name
-# attributes of that block's opening tag (`href` = the first link in it). `where`: regex per field, all must match.
+# Accelerator / VC portfolio PAGES listing their startups. Matching startups go to the careers discovery queue
+# (like the YC list), so their careers boards are found and watched for jobs; nothing goes to the funding digest.
+# Read at most once per refresh_hours, only where robots.txt allows. Three formats (anvesh/company_lists.py):
+#   cards      HTML blocks starting with `card`; fields = an attribute of the card's opening tag, first:<attr> (first
+#              value anywhere in the card, e.g. the logo's alt) or href (first http(s) link = the website)
+#   next_data  the page's __NEXT_DATA__ JSON; items = dotted path to the list; fields = dotted paths per item
+#   links      every link matching link_pattern (one group = slug) is a company; name from the slug, no website
+# `where`: regex per field, all must match. Pages checked 2026-12-03 (counts as read then).
 company_lists:
   - name: antler
     url: "https://www.antler.co/portfolio"
@@ -504,3 +508,50 @@ company_lists:
              year: data-filter-year}
     where: {year: "^20(2[4-9]|[3-9][0-9])$"}   # started 2024 or later (588 of 1,075 on 2026-12-03)
     refresh_hours: 24
+
+  - name: elevation               # India: 116 companies, websites in the JSON
+    url: "https://www.elevationcapital.com/portfolio"
+    format: next_data
+    items: props.pageProps.data.page.slices.1.portfolios
+    fields: {name: title, website: links.0.cta_link.0.url, slug: slug, stage: stageType.title}
+
+  - name: prime_vp                # India: 54 companies
+    url: "https://www.primevp.in/portfolio"
+    format: next_data
+    items: props.pageProps.pageData.CompanyPageData.data
+    fields: {name: attributes.Name, website: attributes.CompanyWebsite, slug: attributes.PageMeta.Slug}
+
+  - name: sparklabs               # mostly Korea / global: 75 companies
+    url: "https://www.sparklabsgroup.com/portfolio"
+    card: '<article class="relative flex h-full flex-col rounded-xl'
+    fields: {name: "first:alt", website: href}
+
+  - name: accel                   # India + global: 152 companies (no websites on the list)
+    url: "https://www.accel.com/companies"
+    format: links
+    link_pattern: '^(?:https://www\.accel\.com)?/companies/([a-z0-9][a-z0-9-]*)/?$'
+
+  - name: z47                     # India (formerly Matrix Partners India): 72 companies
+    url: "https://www.z47.com/portfolio"
+    format: links
+    link_pattern: '^(?:https://www\.z47\.com)?/portfolio/([a-z0-9][a-z0-9-]*)/?$'
+
+  - name: kalaari                 # India: 71 companies
+    url: "https://www.kalaari.com/portfolio"
+    format: links
+    link_pattern: '^(?:https://www\.kalaari\.com)?/portfolio/([a-z0-9][a-z0-9-]*)/?$'
+
+  - name: stellaris               # India: 53 companies
+    url: "https://stellarisvp.com/portfolio"
+    format: links
+    link_pattern: '^(?:https://stellarisvp\.com)?/portfolio/([a-z0-9][a-z0-9-]*)/?$'
+
+  - name: speedrun                # a16z speedrun (US accelerator): 79 companies
+    url: "https://speedrun.a16z.com/companies"
+    format: links
+    link_pattern: '^(?:https://speedrun\.a16z\.com)?/companies/([a-z0-9][a-z0-9-]*)/?$'
+
+  - name: south_park_commons      # US: 30 companies
+    url: "https://www.southparkcommons.com/companies"
+    format: links
+    link_pattern: '^(?:https://www\.southparkcommons\.com)?/companies/([a-z0-9][a-z0-9-]*)/?$'

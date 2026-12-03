@@ -97,7 +97,7 @@ def test_example_config_has_antler():
     tmp = example.parent / "sources.yaml"
     try:
         tmp.write_text(example.read_text())
-        assert [c.name for c in load_sources(example.parent).company_lists] == ["antler"]
+        assert [c.name for c in load_sources(example.parent).company_lists] == ["antler", "elevation", "prime_vp", "sparklabs", "accel", "z47", "kalaari", "stellaris", "speedrun", "south_park_commons"]
     finally:
         tmp.unlink()
 
@@ -108,3 +108,99 @@ def test_summary_line_mentions_lists():
     import inspect
     assert "lists:" in inspect.getsource(summary_line)
     assert ListsResult(read=["antler"], companies=1075, matched=588, added=588).matched == 588
+
+
+# ---- formats next_data and links, and first:<attr> (shapes from the real pages read 2026-12-03) ----
+from anvesh.company_lists import name_from_slug, parse_page  # noqa: E402
+
+PRIME = ('<html><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"pageData":'
+         '{"CompanyPageData":{"data":[{"attributes":{"Name":"Wheelseye","CompanyWebsite":"https://wheelseye.com/",'
+         '"PageMeta":{"Slug":"wheelseye"}}},{"attributes":{"Name":"MyGate","CompanyWebsite":"https://mygate.com/",'
+         '"PageMeta":{"Slug":"mygate"}}},{"attributes":{"Name":"","CompanyWebsite":"https://x.example/"}}]}}}}}'
+         '</script></html>')
+ELEVATION = ('<html><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"data":{"page":'
+             '{"slices":[{},{"portfolios":[{"title":"Acko","slug":"acko","stageType":{"title":"Seed"},"links":[{'
+             '"cta_link":[{"text":"Visit Acko website","url":"https://www.acko.com/"}]}]},{"title":"Adopt AI",'
+             '"slug":"adopt-ai","stageType":{"title":"Series A"},"links":[]}]}]}}}}}</script></html>')
+LINKS = ('<a href="/company/z47-vc">Z47</a><a href="/portfolio/razorpay">Harshil Mathur Razorpay</a>'
+         '<a href="https://www.z47.com/portfolio/the-whole-truth/">x</a><a href="/portfolio/razorpay">again</a>'
+         '<a href="/portfolio/100ms">100ms</a><a href="/portfolio/all">All</a><a href="/blog/portfolio/news">b</a>')
+SPARK = ('<article class="relative flex h-full flex-col rounded-xl border"><img alt="Bitsensing" src="/p.png"/>'
+         '<h2><a href="/portfolio/bitsensing">Bitsensing</a></h2><a href="http://bitsensing.com" target="_blank">Site</a>'
+         '</article><article class="relative flex h-full flex-col rounded-xl border"><img alt="VECTARA"/>'
+         '<a href="https://vectara.com/">Site</a></article>')
+
+
+def cl(**kw):
+    return CompanyList.model_validate({"name": "x", "url": "https://x.example/p", **kw})
+
+
+def test_next_data_lists():
+    prime = cl(format="next_data", items="props.pageProps.pageData.CompanyPageData.data",
+               fields={"name": "attributes.Name", "website": "attributes.CompanyWebsite",
+                       "slug": "attributes.PageMeta.Slug"})
+    assert [(r["name"], r["website"], r["slug"]) for r in parse_page(prime, PRIME)][:2] == [
+        ("Wheelseye", "https://wheelseye.com/", "wheelseye"), ("MyGate", "https://mygate.com/", "mygate")]
+    elevation = cl(format="next_data", items="props.pageProps.data.page.slices.1.portfolios",
+                   fields={"name": "title", "website": "links.0.cta_link.0.url", "slug": "slug"})
+    assert [(r["name"], r["website"]) for r in parse_page(elevation, ELEVATION)] == [
+        ("Acko", "https://www.acko.com/"), ("Adopt AI", "")]  # no link: queued by name, no website
+
+
+def test_links_list_slugs_become_names():
+    z47 = cl(format="links", link_pattern=r"^(?:https://www\.z47\.com)?/portfolio/([a-z0-9][a-z0-9-]*)/?$",
+             skip=["all"])
+    assert [(r["name"], r["slug"]) for r in parse_page(z47, LINKS)] == [
+        ("Razorpay", "razorpay"), ("The Whole Truth", "the-whole-truth"), ("100ms", "100ms")]
+    assert name_from_slug("ace2three") == "Ace2three"
+
+
+def test_cards_first_attr():
+    spark = cl(card='<article class="relative flex h-full flex-col rounded-xl', fields={"name": "first:alt",
+                                                                                          "website": "href"})
+    assert [(r["name"], r["website"]) for r in parse_page(spark, SPARK)] == [
+        ("Bitsensing", "http://bitsensing.com"), ("VECTARA", "https://vectara.com/")]
+
+
+def test_links_companies_without_website_are_queued_by_slug(tmp_path):
+    state = State(tmp_path)
+    lst = cl(name="z47", url="https://www.z47.com/portfolio", format="links",
+             link_pattern=r"^(?:https://www\.z47\.com)?/portfolio/([a-z0-9][a-z0-9-]*)/?$", skip=["all"])
+    http = http_with({"https://www.z47.com/robots.txt": (200, ""), "https://www.z47.com/portfolio": (200, LINKS)})
+    r = read_lists([lst], state.table("company_lists"), state.table("board_queue"), http, NOW)
+    assert r.matched == 3 and r.added == 3
+    rec = state.table("board_queue").get("the whole truth")
+    assert rec["slug"] == "the-whole-truth" and rec["website"] == "" and rec["link"] == ""
+
+
+def test_empty_parse_is_a_failure_not_silence(tmp_path):
+    state = State(tmp_path)
+    http = http_with({"https://www.antler.co/robots.txt": (200, ""), URL: (200, "<html>redesigned</html>")})
+    r = read_lists([antler()], state.table("company_lists"), state.table("board_queue"), http, NOW)
+    assert r.failed == ["antler: no companies found (page layout changed?)"]
+
+
+def test_format_needs_its_settings():
+    with pytest.raises(ValueError, match="link_pattern"):
+        cl(format="links")
+    with pytest.raises(ValueError, match="exactly one group"):
+        cl(format="links", link_pattern="/portfolio/[a-z]+")
+    with pytest.raises(ValueError, match="items"):
+        cl(format="next_data", fields={"name": "title"})
+    with pytest.raises(ValueError, match="card"):
+        cl(fields={"name": "first:alt"})
+
+
+def test_example_entries_parse_the_fixtures_shapes():
+    """The example's patterns, applied to the test pages above."""
+    example = Path(__file__).parent.parent / "config" / "sources.example.yaml"
+    tmp = example.parent / "sources.yaml"
+    try:
+        tmp.write_text(example.read_text())
+        by = {c.name: c for c in load_sources(example.parent).company_lists}
+    finally:
+        tmp.unlink()
+    assert [r["name"] for r in parse_page(by["prime_vp"], PRIME)][:2] == ["Wheelseye", "MyGate"]
+    assert [r["name"] for r in parse_page(by["elevation"], ELEVATION)] == ["Acko", "Adopt AI"]
+    assert [r["name"] for r in parse_page(by["sparklabs"], SPARK)] == ["Bitsensing", "VECTARA"]
+    assert [r["slug"] for r in parse_page(by["z47"], LINKS)] == ["razorpay", "the-whole-truth", "100ms", "all"]

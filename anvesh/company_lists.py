@@ -1,18 +1,15 @@
-"""Company lists: an accelerator's / VC's public portfolio PAGE listing its startups (name + website), read at
-most once per `refresh_hours`, only where robots.txt allows. Matching companies go into board_queue, so discovery
-finds their careers boards and board watch reads their jobs (the same path yc-oss companies take). Nothing from a
-list reaches the funding digest.
+"""Company lists: an accelerator's / VC's public portfolio PAGE listing its startups, read at most once per
+`refresh_hours`, only where robots.txt allows. Matching companies go into board_queue, so discovery finds their
+careers boards and board watch reads their jobs (the same path yc-oss companies take). Nothing from a list reaches
+the funding digest.
 
-sources.yaml:
-  company_lists:
-    - name: antler
-      url: https://www.antler.co/portfolio
-      card: '<article class="company_wrap"'         # the text that starts each company's block
-      fields: {name: data-ph-capture-attribute-company, website: href, country: data-filter-country,
-               year: data-filter-year}
-      where: {year: "^20(2[4-9]|[3-9][0-9])$"}      # regex per field; all must match
-
-A field names an attribute of the card's opening tag; `href` = the first http(s) link inside the card.
+Three page formats (sources.yaml `company_lists`, see config.CompanyList):
+  cards      HTML blocks, each starting with `card` (Antler, SparkLabs). Fields: an attribute of the card's opening
+             tag, `first:<attr>` (that attribute's first value anywhere in the card), `href` (first http(s) link).
+  next_data  the page's __NEXT_DATA__ JSON; `items` = dotted path to the list; fields = dotted paths per item
+             (Elevation, Prime VP).
+  links      every link matching `link_pattern` (one group = the slug) is a company: name from the slug, no
+             website (Accel, Z47, Kalaari, Stellaris, speedrun, South Park Commons).
 """
 
 import html as htmlmod
@@ -34,10 +31,20 @@ HREF = re.compile(r'href="(https?://[^"]+)"')
 class ListsResult:
     read: list[str] = field(default_factory=list)  # lists read this run
     companies: int = 0  # companies on the lists read
-    matched: int = 0  # passing `where`, with a name and website
+    matched: int = 0  # passing `where`, with a name
     added: int = 0  # new to board_queue
     failed: list[str] = field(default_factory=list)  # "antler: HTTP 403" / "antler: robots.txt disallows"
     waiting: int = 0  # dry-run: lists due but not read
+
+
+def _card_value(block: str, attrs: dict[str, str], spec: str) -> str:
+    if spec == "href":
+        m = HREF.search(block)
+        return htmlmod.unescape(m.group(1)) if m else ""
+    if spec.startswith("first:"):
+        m = re.search(rf'\b{re.escape(spec[6:])}="([^"]*)"', block)
+        return htmlmod.unescape(m.group(1)).strip() if m else ""
+    return attrs.get(spec, "")
 
 
 def parse_cards(page: str, card: str, fields: dict[str, str]) -> list[dict[str, str]]:
@@ -46,15 +53,50 @@ def parse_cards(page: str, card: str, fields: dict[str, str]) -> list[dict[str, 
     for block in page.split(card)[1:]:
         tag = block.split(">", 1)[0]
         attrs = {k: htmlmod.unescape(v).strip() for k, v in ATTR.findall(tag)}
+        rows.append({name: _card_value(block, attrs, spec) for name, spec in fields.items()})
+    return rows
+
+
+def parse_next_data(page: str, items: str, fields: dict[str, str]) -> list[dict[str, str]]:
+    from anvesh.adapters.json_api import dig, next_data
+    records = dig(next_data(page), items)
+    if not isinstance(records, list):
+        return []
+    rows = []
+    for record in records:
         row = {}
-        for name, source in fields.items():
-            if source == "href":
-                m = HREF.search(block)
-                row[name] = htmlmod.unescape(m.group(1)) if m else ""
-            else:
-                row[name] = attrs.get(source, "")
+        for name, path in fields.items():
+            value = dig(record, path)
+            row[name] = str(value).strip() if isinstance(value, (str, int, float)) else ""
         rows.append(row)
     return rows
+
+
+def name_from_slug(slug: str) -> str:
+    """'the-whole-truth' -> 'The Whole Truth'; '100ms' -> '100ms'."""
+    return " ".join(w if w[:1].isdigit() else w.capitalize() for w in re.split(r"[-_]+", slug) if w)
+
+
+def parse_links(page: str, pattern: str, skip: list[str]) -> list[dict[str, str]]:
+    """One row per distinct slug in links matching `pattern` (href="..." values only), in page order."""
+    rx = re.compile(pattern)
+    seen: dict[str, dict[str, str]] = {}
+    skipped = {s.lower() for s in skip}
+    for href in re.findall(r'href="([^"]+)"', page):
+        m = rx.search(href)
+        if m and m.group(1).lower() not in skipped and m.group(1).lower() not in seen:
+            slug = m.group(1).lower()
+            seen[slug] = {"slug": slug, "name": name_from_slug(slug), "website": ""}
+    return list(seen.values())
+
+
+def parse_page(lst, page: str) -> list[dict[str, str]]:
+    fields = lst.fields.model_dump(exclude_none=True)
+    if lst.format == "next_data":
+        return parse_next_data(page, lst.items, fields)
+    if lst.format == "links":
+        return parse_links(page, lst.link_pattern, lst.skip)
+    return parse_cards(page, lst.card, fields)
 
 
 def matches(row: dict[str, str], where: dict[str, str]) -> bool:
@@ -69,6 +111,7 @@ def due(lst, state, now: datetime) -> bool:
 def read_lists(lists, state, queue, http: Http, now: datetime, min_length: int = 3, read: bool = True) -> ListsResult:
     """Read every enabled list that is due; queue its matching companies (refreshing ones already queued, so they
     stay while the list names them). read=False (dry-run): count the due lists, read nothing."""
+    from anvesh.adapters.base import SourceError
     from anvesh.discovery import enqueue
     from anvesh.enrich import Robots
 
@@ -89,16 +132,25 @@ def read_lists(lists, state, queue, http: Http, now: datetime, min_length: int =
         if response.status_code != 200:
             result.failed.append(f"{lst.name}: HTTP {response.status_code}")
             continue
-        rows = parse_cards(response.text, lst.card, lst.fields.model_dump(exclude_none=True))
+        try:
+            rows = parse_page(lst, response.text)
+        except SourceError as exc:
+            result.failed.append(f"{lst.name}: {exc}")
+            continue
+        if not rows:
+            result.failed.append(f"{lst.name}: no companies found (page layout changed?)")
+            continue
         result.read.append(lst.name)
         result.companies += len(rows)
         signals = []
         for row in rows:
-            name, site = row.get("name", ""), row.get("website", "")
-            if not name or not site.startswith("http") or not matches(row, lst.where):
+            name, site, slug = row.get("name", ""), row.get("website", ""), row.get("slug", "")
+            site = site if site.startswith("http") else ""
+            if not name or not matches(row, lst.where):
                 continue
-            # link = the company's own site: when one of its jobs is sent, enrichment reads that, not the list page
-            signals.append(Signal(lst.name, name, site, lst.name, None, "GLOBAL", company=name, website=site))
+            # link = the company's own site: when one of its jobs is sent, enrichment reads that, never the list
+            signals.append(Signal(lst.name, name, site, lst.name, None, "GLOBAL", company=name, website=site,
+                                  slug=slug))
         result.matched += len(signals)
         result.added += enqueue(queue, signals, [], now, min_length)
         if state is not None:
