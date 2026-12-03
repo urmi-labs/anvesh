@@ -160,6 +160,44 @@ class WatchCompany(BaseModel):
     slug: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
+class CompanyListFields(BaseModel):
+    """Which attribute of a card's opening tag holds each value; `href` = the first http(s) link in the card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    website: str = "href"
+    country: str | None = None
+    year: str | None = None
+
+
+class CompanyList(BaseModel):
+    """An accelerator / VC portfolio page listing its startups (anvesh.company_lists): matching companies go to the
+    careers discovery queue, then board watch. Only pages whose robots.txt allows reading."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(pattern=r"^[a-z0-9_]+$")
+    url: str = Field(pattern=r"^https?://")
+    enabled: bool = True
+    card: str = Field(min_length=3)  # text that starts each company's block, e.g. '<article class="company_wrap"'
+    fields: CompanyListFields
+    where: dict[str, str] = {}  # field -> regex, all must match, e.g. {year: "^20(2[4-9]|[3-9][0-9])$"}
+    refresh_hours: int = Field(24, ge=1)  # read the page at most this often
+
+    @model_validator(mode="after")
+    def where_uses_known_fields(self) -> "CompanyList":
+        known = {k for k, v in self.fields.model_dump().items() if v}
+        for key, pattern in self.where.items():
+            if key not in known:
+                raise ValueError(f"where.{key}: not one of the list's fields ({', '.join(sorted(known))})")
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f"where.{key}: {pattern!r} is not a valid regex: {exc}") from exc
+        return self
+
+
 class Portfolio(BaseModel):
     """A VC / accelerator job board whose pages link to each portfolio company's own careers board.
 
@@ -195,6 +233,7 @@ class SourcesConfig(BaseModel):
     sources: list[Source]
     watch_companies: list[WatchCompany] = []  # boards always read by board watch (you checked they are right)
     portfolios: list[Portfolio] = []  # VC / accelerator boards whose company boards are collected for board watch
+    company_lists: list[CompanyList] = []  # accelerator / VC portfolio pages: their startups go to careers discovery
 
     @model_validator(mode="after")
     def names_are_unique(self) -> "SourcesConfig":

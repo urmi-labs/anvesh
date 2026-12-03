@@ -683,6 +683,18 @@ DEFAULT_WATCHLIST + filters.example.yaml (AngelPad, SparkLabs, MassChallenge, St
 Venturelab, StartupYard, SpinLab, NAVER D2SF, Skystar Capital, Startmate, Zeroth, AppWorks, Start-Up Chile, Flat6Labs,
 ACE Ventures, AlphaCode, FounderFuel, NXTP), boost true. The watchlist only TAGS/BOOSTS stories that already arrive:
 it adds no startups. A private filters.yaml with its own watchlist must add them by hand. 659 tests.
+Session 48 (2026-12-03, J7 first list): anvesh/company_lists.py + sources.yaml `company_lists: [{name, url, card,
+fields {name, website (default href), country, year}, where {field: regex}, refresh_hours 24, enabled}]`.
+parse_cards splits the page at `card`; fields read attributes of the card's opening tag, `href` = first http(s) link
+in the card. read_lists: due lists only (state table company_lists, "read" time), robots.txt checked (enrich.Robots),
+matching rows -> discovery.enqueue as kind-funding Signals (company, website, link = the company's OWN site, so
+enrich_jobs reads that, never the list page), refreshed each read. dry-run: counts due lists, reads none. Pass.lists;
+summary "; lists: R read, C companies, M match, A new to discovery[, failed: ...]". Antler checked 2026-12-03 from
+the maintainer's machine: robots allows /portfolio, 2.2 MB static HTML (Astro), 1,075 cards in the HTML (38 flagged
+"later" but present), data attributes data-ph-capture-attribute-company / data-filter-country / -sectors / -lastround
+/ -fundraisingstatus / -year / -fund + <a class="company_visual" href=site>; 1,065 with a site; years 2018-2026 (588
+from 2024); India 84 (74 from 2023). Example entry antler, where year >= 2024. Fixture: 4 real cards. Startmate (13
+links) and Techstars (70) load most companies by JS -> not usable as-is; Seedcamp / 500 URLs still to find. 667 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
@@ -701,7 +713,7 @@ J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerat
    DECIDED 2026-12-03: sources are enough for now (42 jobs fit after Adzuna). Freeze new sources ~1 week; judge from
    real alerts (relevant vs junk per source), cut junk sources, add only to fill a gap the data shows. Exceptions
    worth doing: Indian ATS (J4: Keka, Zoho Recruit, Darwinbox first) and accelerator PORTFOLIO LISTS (J7).
-   J7. Accelerator portfolio lists -> board_queue (more startups, like yc-oss): per accelerator, check on the
+   J7. [Antler DONE Session 48; others: check one by one] Accelerator portfolio lists -> board_queue (more startups, like yc-oss): per accelerator, check on the
        maintainer's machine for a public portfolio list (robots allowed, readable without a browser, no bot wall);
        company name + website -> discovery -> board watch. Getro job boards stay out (403).
    J4. More ATS for careers detection (Indian first: Keka, Zoho Recruit, Darwinbox) (startups use them): Breezy HR, BambooHR, Teamtailor, Pinpoint, Rippling,

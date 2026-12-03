@@ -491,3 +491,16 @@ portfolios:
   - name: greylock
     pages: ["https://jobs.greylock.com/jobs"]   # no sitemap: only the boards on its main jobs page
     refresh_days: 3
+
+# Accelerator / VC portfolio PAGES listing their startups (name + website). Matching startups go to the careers
+# discovery queue (like the YC list), so their careers boards are found and watched for jobs. Read at most once
+# per refresh_hours, only where robots.txt allows. `card` = the text that starts each company's block; fields name
+# attributes of that block's opening tag (`href` = the first link in it). `where`: regex per field, all must match.
+company_lists:
+  - name: antler
+    url: "https://www.antler.co/portfolio"
+    card: '<article class="company_wrap"'
+    fields: {name: data-ph-capture-attribute-company, website: href, country: data-filter-country,
+             year: data-filter-year}
+    where: {year: "^20(2[4-9]|[3-9][0-9])$"}   # started 2024 or later (588 of 1,075 on 2026-12-03)
+    refresh_hours: 24

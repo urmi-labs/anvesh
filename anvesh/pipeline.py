@@ -106,6 +106,7 @@ class Pass:
     contacts: dict = field(default_factory=dict)  # story_key -> enrich.Contact (website, found emails, LinkedIn links)
     avoided: list = field(default_factory=list)  # (story, reason): tech stories naming an avoided industry/company
     job_contacts: dict = field(default_factory=dict)  # job link -> enrich.Contact, first job of each company only
+    lists: object = None  # company_lists.ListsResult: portfolio pages read this run (None = no lists)
 
 
 def run_pass(
@@ -125,6 +126,7 @@ def run_pass(
     board_queue=None,
     discover_boards: bool = True,
     portfolio_pages=None,
+    list_state=None,
     roundup_cache=None,
     enrich=None,
     company_info=None,
@@ -187,9 +189,14 @@ def run_pass(
         job_contacts = enrich_jobs(jobs_to_send, http, enrich, company_info, board_queue, now, lookups=lookups)
         contacts = enrich_stories(to_send, marks, http, enrich, company_info, now, lookups=lookups)
     discovery = None
+    lists = None
     if profile is not None and careers is not None and careers.enabled and board_queue is not None:
         from anvesh.discovery import Discovery, discover, enqueue, pending
         enqueue(board_queue, funding, sector.kept, now, careers.min_name_length)
+        if sources.company_lists:  # accelerator portfolio pages: more startups for discovery (dry-run reads none)
+            from anvesh.company_lists import read_lists
+            lists = read_lists(sources.company_lists, list_state, board_queue, http, now, careers.min_name_length,
+                               read=discover_boards)
         if discover_boards and careers.discover_per_run:
             discovery = discover(board_queue, company_boards, http, careers, now)
         else:  # dry-run: no lookups, only how many are waiting
@@ -198,7 +205,7 @@ def run_pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         jobs_to_send, reposts, first_run, silenced_stories, silenced_jobs, marks,
-        discovery, watch, harvested, roundups, contacts, avoided, job_contacts,
+        discovery, watch, harvested, roundups, contacts, avoided, job_contacts, lists,
     )
     return result
 
@@ -278,6 +285,12 @@ def summary_line(p: Pass) -> str:
         r = p.roundups
         failed = f", {r.failed} could not be read" if r.failed else ""
         jobs_text += f"; roundups: {r.roundups} split into {r.rows} startups{failed}"
+    if p.lists is not None:
+        ls = p.lists
+        failed = f", failed: {'; '.join(ls.failed)}" if ls.failed else ""
+        waiting = f", {ls.waiting} due (dry-run reads none)" if ls.waiting else ""
+        jobs_text += (f"; lists: {len(ls.read)} read, {ls.companies} companies, {ls.matched} match, "
+                      f"{ls.added} new to discovery{failed}{waiting}")
     if p.harvest is not None:
         h = p.harvest
         maps = f"sitemap read: {', '.join(h.sitemaps)}, " if h.sitemaps else ""

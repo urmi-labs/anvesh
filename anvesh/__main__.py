@@ -89,6 +89,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         careers=settings.careers, company_boards=state.table("company_boards"),
         board_queue=state.table("board_queue"), discover_boards=not dry_run,
         portfolio_pages=state.table("portfolio_pages"), roundup_cache=state.table("roundups"),
+        list_state=state.table("company_lists"),
         enrich=settings.enrich, company_info=state.table("company_info"),
     )
     excluded = state.table("excluded")
