@@ -676,6 +676,13 @@ searches would get two links and two alerts. Some `created` values are hours AHE
 IST labelled Z): parse_date drops > 1 h future -> undated -> first-seen freshness; title_only results had normal
 past times. Live reply keys: adref, category, company, contract_time, created, description, id, latitude, location,
 longitude, redirect_url, salary_is_predicted, title. 658 tests.
+Live 2026-12-03 09:25 IST (private config: 5 adzuna_in_* sources + fourdayweek, gh secrets ADZUNA_APP_ID/KEY, env in
+radar.yml run step): "jobs: 42 fit your profile (0 new)" (was 1-3 before Adzuna); "first run of adzuna_in_* ,
+fourdayweek: 32 jobs recorded, not sent"; run 51 s. Session 47 (2026-12-03, J3): 19 accelerators added to
+DEFAULT_WATCHLIST + filters.example.yaml (AngelPad, SparkLabs, MassChallenge, Startupbootcamp, Startup Wise Guys,
+Venturelab, StartupYard, SpinLab, NAVER D2SF, Skystar Capital, Startmate, Zeroth, AppWorks, Start-Up Chile, Flat6Labs,
+ACE Ventures, AlphaCode, FounderFuel, NXTP), boost true. The watchlist only TAGS/BOOSTS stories that already arrive:
+it adds no startups. A private filters.yaml with its own watchlist must add them by hand. 659 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
@@ -687,11 +694,17 @@ J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerat
        commercial use needs a licence; attribution: label listings "Adzuna" linked to the local Adzuna site. Legal
        route to the Indian volume of boards we cannot read (Naukri, Indeed ...). Needs code: keys as request params
        from env (never in http_cache state, logs or check-sources output). Maintainer registers a key first.
-   J3. Watchlist: add accelerators missing from DEFAULT_WATCHLIST: AngelPad, SparkLabs, MassChallenge,
+   J3. [DONE Session 47] Watchlist: add accelerators missing from DEFAULT_WATCHLIST: AngelPad, SparkLabs, MassChallenge,
        Startupbootcamp, Startup Wise Guys, Venturelab, StartupYard, SpinLab, NAVER D2SF, Skystar Capital, Startmate,
        Zeroth, AppWorks, Start-Up Chile, Flat6Labs, ACE Ventures, AlphaCode, FounderFuel, NXTP; "500 Startups" as a
        word for 500 Global. Their portfolio job boards are mostly Getro (403) -> not read.
-   J4. More ATS for careers detection (startups use them): Breezy HR, BambooHR, Teamtailor, Pinpoint, Rippling,
+   DECIDED 2026-12-03: sources are enough for now (42 jobs fit after Adzuna). Freeze new sources ~1 week; judge from
+   real alerts (relevant vs junk per source), cut junk sources, add only to fill a gap the data shows. Exceptions
+   worth doing: Indian ATS (J4: Keka, Zoho Recruit, Darwinbox first) and accelerator PORTFOLIO LISTS (J7).
+   J7. Accelerator portfolio lists -> board_queue (more startups, like yc-oss): per accelerator, check on the
+       maintainer's machine for a public portfolio list (robots allowed, readable without a browser, no bot wall);
+       company name + website -> discovery -> board watch. Getro job boards stay out (403).
+   J4. More ATS for careers detection (Indian first: Keka, Zoho Recruit, Darwinbox) (startups use them): Breezy HR, BambooHR, Teamtailor, Pinpoint, Rippling,
        Homerun. Verify each public endpoint on the maintainer's machine first. Skip enterprise (Workday, iCIMS,
        SuccessFactors, Oracle, Avature, Eightfold) and agency tools (Bullhorn, CEIPAL, Manatal, Recruit CRM, Zoho).
    J5. Jooble: free key by form; a competitor claims 500 lifetime requests per key. Apply, confirm the real limit

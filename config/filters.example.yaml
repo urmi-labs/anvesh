@@ -103,6 +103,25 @@ watchlist:
     - {name: "Google for Startups", words: ["google for startups"]}
     - {name: "Venture Catalysts", words: ["venture catalysts"]}
     - {name: "Indian Angel Network", words: ["indian angel network"]}
+    - {name: "AngelPad", words: ["angelpad"]}
+    - {name: "SparkLabs", words: ["sparklabs"]}
+    - {name: "MassChallenge", words: ["masschallenge"]}
+    - {name: "Startupbootcamp", words: ["startupbootcamp"]}
+    - {name: "Startup Wise Guys", words: ["startup wise guys"]}
+    - {name: "Venturelab", words: ["venturelab"]}
+    - {name: "StartupYard", words: ["startupyard"]}
+    - {name: "SpinLab", words: ["spinlab"]}
+    - {name: "NAVER D2SF", words: ["d2sf", "naver d2 startup factory"]}
+    - {name: "Skystar Capital", words: ["skystar capital"]}
+    - {name: "Startmate", words: ["startmate"]}
+    - {name: "Zeroth", words: ["zeroth.ai", "zeroth ai"]}
+    - {name: "AppWorks", words: ["appworks"]}
+    - {name: "Start-Up Chile", words: ["start-up chile", "startup chile"]}
+    - {name: "Flat6Labs", words: ["flat6labs"]}
+    - {name: "ACE Ventures", words: ["ace ventures"]}
+    - {name: "AlphaCode", words: ["alphacode"]}
+    - {name: "FounderFuel", words: ["founderfuel"]}
+    - {name: "NXTP", words: ["nxtp ventures", "nxtp labs", "nxtp"]}
     - {name: "a16z", words: ["a16z", "andreessen horowitz"], boost: false}
     - {name: "Sequoia", words: ["sequoia"], boost: false}
     - {name: "Peak XV", words: ["peak xv"], boost: false}

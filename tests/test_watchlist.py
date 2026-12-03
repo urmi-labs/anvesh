@@ -67,3 +67,18 @@ def test_example_filters_file_has_the_default_list(tmp_path):
     from pathlib import Path
     shutil.copy(Path(__file__).parent.parent / "config" / "filters.example.yaml", tmp_path / "filters.yaml")
     assert load_filters(tmp_path).watchlist == FiltersConfig().watchlist
+
+
+def test_more_accelerators_are_tagged():
+    from anvesh.config import FiltersConfig
+    from anvesh.dedupe import Story
+    from anvesh.signals import Signal
+    from anvesh.watchlist import Backers
+    finder = Backers(FiltersConfig().watchlist)
+    def names(title):
+        s = Signal("x", title, "https://x.example/a", "p", None, "GLOBAL")
+        return [b.name for b in finder.of(Story(s, ["x"], signals=[s]))]
+    assert names("Lupa Labs raises $2M after Startmate and Flat6Labs programmes") == ["Startmate", "Flat6Labs"]
+    assert names("Start-Up Chile backs Lupa") == ["Start-Up Chile"]
+    assert names("Spacecraft startup raises from NAVER D2SF") == ["NAVER D2SF"]
+    assert names("Ace raises $3M to grow its ventures") == []  # "ace ventures" only as the phrase
