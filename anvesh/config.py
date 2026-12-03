@@ -344,6 +344,7 @@ DEFAULT_EXCLUDE = [
     r"\bfund (i|ii|iii|iv|v|vi)\b|\bvc fund\b|\bcorpus\b",
     r"\b(govt|government) (seed )?(grant|funding)\b|\bgrants?\b",
     r"\b(this|last) week\b|\bweekly\b|\bround-?ups?\b|\b(funding|deal|weekly) wrap\b|\bfunding galore\b|\bstartups (raised|raise)\b",
+    r"\brais(e|es|ed|ing) (new |more |serious |fresh )?(fears?|concerns?|questions?|eyebrows|alarms?|doubts?|worries|hopes?|red flags?|objections?|awareness|prices?|rates?|tariffs?|taxes|the bar|the stakes|stakes|voices?)\b",  # "raise fears", not money
 ]
 
 

@@ -633,6 +633,12 @@ EVERY source of it has one (also reported as news = news). build_messages(tags=)
 the headline, come after the news inside their region, and the header counts them apart: {new} = news, {listed} =
 tagged; settings digest.listed_header (" · {listed} new on startup lists", appended when listed > 0; "" = off);
 placeholders checked. Private config: add the tag line to yc_hiring (push anvesh first). 634 tests.
+Session 43d (2026-12-03): manual run 2m44s, "watch: 143 of 143 due boards read", 0 failed. It sent "AI math
+breakthroughs raise fears of cracking encryption" (ettech) as funding: include "\braises?\b" matched. New default
+funding exclude: raise/raises/raised/raising + (new|more|serious|fresh)? fears/concerns/questions/eyebrows/alarm/
+doubts/worries/hopes/red flags/objections/awareness/prices/rates/tariffs/taxes/the bar/stakes/voices. Accepted loss:
+a real raise headline that ALSO says "raising hopes" is dropped (exclude wins). 2026-11-28 fixture unchanged. A private
+filters.yaml with its own funding.exclude list must add the line by hand (user list replaces defaults). 641 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

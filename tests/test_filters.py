@@ -142,3 +142,20 @@ def test_apply_filters_counts_reasons_and_uses_source_lag():
     result = apply_filters(signals, sources, FiltersConfig(), NOW)
     assert len(result.kept) == 2
     assert result.dropped == {TOO_OLD: 1, EXCLUDED: 1, NOT_FUNDING: 1}
+
+
+@pytest.mark.parametrize("title, kept", [
+    ("AI math breakthroughs raise fears of cracking encryption", False),  # ettech, sent 2026-12-03
+    ("New rules raise concerns for fintech startups", False),
+    ("Court ruling raises questions over app store fees", False),
+    ("Tariff move raises prices for EV makers", False),
+    ("Acme raises $5M to address security concerns", True),
+    ("Lupa Labs raises seed round led by Accel", True),
+    ("Zepto raised Rs 500 crore, raising hopes", False),  # exclude wins; rare, accepted
+])
+def test_raise_without_money_is_not_funding(title, kept):
+    from anvesh.config import FundingFilter
+    from anvesh.filters import FundingMatcher
+    from anvesh.signals import Signal
+    signal = Signal("ettech", title, "https://x.example/a", "Pub", None, "IN")
+    assert (FundingMatcher(FundingFilter()).check(signal) is None) is kept

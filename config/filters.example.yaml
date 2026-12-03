@@ -31,6 +31,7 @@ funding:
     - '\bfund (i|ii|iii|iv|v|vi)\b|\bvc fund\b|\bcorpus\b'
     - '\b(govt|government) (seed )?(grant|funding)\b|\bgrants?\b'   # government grants, not VC raises
     - '\b(this|last) week\b|\bweekly\b|\bround-?ups?\b|\b(funding|deal|weekly) wrap\b|\bfunding galore\b|\bstartups (raised|raise)\b'   # roundups, not one startup
+    - '\brais(e|es|ed|ing) (new |more |serious |fresh )?(fears?|concerns?|questions?|eyebrows|alarms?|doubts?|worries|hopes?|red flags?|objections?|awareness|prices?|rates?|tariffs?|taxes|the bar|the stakes|stakes|voices?)\b'   # "AI breakthroughs raise fears ..." (2026-12-03): raise without money
 
 dedupe:
   # Many outlets report one raise. Two headlines are the same story when they share at least one
