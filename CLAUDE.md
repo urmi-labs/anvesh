@@ -659,6 +659,28 @@ github.com/<org>"; record["github"] = org URL. RECORD_VERSION 6. Commit emails a
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
+J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:
+   J1. 4dayweek.io: free public no-auth JSON API (api/v2/jobs, posted_at, company.website, 60 req/min, listings
+       appear up to 48 h late -> lag_hours 48). Example source `fourdayweek` added (config only). Live check pending.
+   J2. Adzuna: official free key (app_id + app_key), India covered (/jobs/in/search), `created` date, max_days_old,
+       sort_by=date. Terms (developer.adzuna.com/docs/terms_of_service, read 2026-12-03) PERMIT personal job search;
+       commercial use needs a licence; attribution: label listings "Adzuna" linked to the local Adzuna site. Legal
+       route to the Indian volume of boards we cannot read (Naukri, Indeed ...). Needs code: keys as request params
+       from env (never in http_cache state, logs or check-sources output). Maintainer registers a key first.
+   J3. Watchlist: add accelerators missing from DEFAULT_WATCHLIST: AngelPad, SparkLabs, MassChallenge,
+       Startupbootcamp, Startup Wise Guys, Venturelab, StartupYard, SpinLab, NAVER D2SF, Skystar Capital, Startmate,
+       Zeroth, AppWorks, Start-Up Chile, Flat6Labs, ACE Ventures, AlphaCode, FounderFuel, NXTP; "500 Startups" as a
+       word for 500 Global. Their portfolio job boards are mostly Getro (403) -> not read.
+   J4. More ATS for careers detection (startups use them): Breezy HR, BambooHR, Teamtailor, Pinpoint, Rippling,
+       Homerun. Verify each public endpoint on the maintainer's machine first. Skip enterprise (Workday, iCIMS,
+       SuccessFactors, Oracle, Avature, Eightfold) and agency tools (Bullhorn, CEIPAL, Manatal, Recruit CRM, Zoho).
+   J5. Jooble: free key by form; a competitor claims 500 lifetime requests per key. Apply, confirm the real limit
+       before building.
+   J6. Maybe later: Working Nomads (public JSON), Hasjob (Indian startup board, check if alive).
+   OUT: LinkedIn, Naukri, Indeed, Glassdoor, Foundit, Wellfound, Instahyre (403), Apna, Shine, TimesJobs, Internshala,
+   ZipRecruiter, Monster, Dice, Built In, Levels.fyi etc.: no public API, terms forbid automated reading or bot
+   protection -> never. Government / nursing / retail / academic / clearance / country-only non-tech boards: not
+   relevant to the profile. Already covered: Remote OK, WWR, Himalayas, Jobicy, HN, YC, arbeitnow, 8 ATS.
 H2, H3, H5 DONE in Session 43b (H5 = crunchbase_news 403); H4 DONE in Session 43c. H1 applied 2026-12-03.
 H1. Board watch cost: private settings.yaml careers.watch_interval_minutes 240 (the fallback from Session 34; boards
    were already read only every ~3 h because of "out of time"). Expect ~250 due per run, runs ~4 min, ~1,100 min/month.

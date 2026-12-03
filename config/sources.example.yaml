@@ -335,6 +335,24 @@ sources:
       time (Unix seconds). An empty locationRestrictions means worldwide. Jobs are only alerted to you, never
       reposted; the alert links to the Himalayas page.
 
+  - name: fourdayweek
+    adapter: json_api
+    url: "https://4dayweek.io/api/v2/jobs?category=engineering&posted_after=3&sort=date&limit=100"
+    region: GLOBAL
+    kind: job
+    status: documented
+    lag_hours: 48                 # "a new listing can take up to 48 hours to appear" (their docs, 2026-12-03)
+    min_interval_minutes: 120     # their limit is 60 requests/minute per IP; one request per run is plenty
+    items: data
+    fields: {title: title, link: url, company: company.name, published: posted_at, summary: description,
+             location: locations.0.country, remote: work_arrangement,
+             remote_values: {remote: true, onsite: false, hybrid: false},
+             website: company.website, team_size: company.employees}
+    notes: >-
+      4dayweek.io: jobs with 4-day weeks / reduced hours. Free public no-auth JSON API
+      (https://4dayweek.io/developers), link back requested: the alert links to their job page. Salaries are in
+      cents, so not mapped. Only the first listed location is read.
+
   - name: cutshort_devops
     adapter: json_api
     format: next_data             # an HTML page (Next.js); the jobs sit in its __NEXT_DATA__ JSON
