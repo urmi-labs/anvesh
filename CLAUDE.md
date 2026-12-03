@@ -639,6 +639,13 @@ funding exclude: raise/raises/raised/raising + (new|more|serious|fresh)? fears/c
 doubts/worries/hopes/red flags/objections/awareness/prices/rates/tariffs/taxes/the bar/stakes/voices. Accepted loss:
 a real raise headline that ALSO says "raising hopes" is dropped (exclude wins). 2026-11-28 fixture unchanged. A private
 filters.yaml with its own funding.exclude list must add the line by hand (user list replaces defaults). 641 tests.
+Session 44 (2026-12-03, contacts for jobs): enrich.enrich_jobs(jobs, ..., queue): for each new job SENT, the FIRST
+job of each company gets a Contact (job link -> Contact); website = job.website or its board_queue record's website;
+board_queue records now keep `link` (where the company was seen: YC page / funding article), read like a story's
+article (YC founders with LinkedIn, sentence patterns elsewhere). Not queued (watch_companies, portfolio boards) =
+no website, LinkedIn search links only. enrich._Lookups: one per-run budget (per_run, seconds) and the company_info
+cache shared by jobs and stories; jobs are looked up FIRST. Pass.job_contacts; build_messages(job_contacts=) puts
+contact_line + people_line under that job. settings enrich.jobs (true). 643 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

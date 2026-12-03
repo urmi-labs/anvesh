@@ -6,6 +6,7 @@ the run: its error is recorded and the other sources still run.
 
 import os
 import re
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -104,6 +105,7 @@ class Pass:
     roundups: object = None  # roundups.RoundupResult: weekly roundup articles split into one story per startup
     contacts: dict = field(default_factory=dict)  # story_key -> enrich.Contact (website, found emails, LinkedIn links)
     avoided: list = field(default_factory=list)  # (story, reason): tech stories naming an avoided industry/company
+    job_contacts: dict = field(default_factory=dict)  # job link -> enrich.Contact, first job of each company only
 
 
 def run_pass(
@@ -177,10 +179,13 @@ def run_pass(
     marks = {}
     if profile is not None and careers is not None and careers.enabled:
         marks = mark_stories(to_send, TitleFilter(profile), http, careers, company_boards, now)
-    contacts = {}
+    contacts, job_contacts = {}, {}
+    jobs_to_send = [j for j in new_jobs if j not in silenced_jobs]
     if profile is not None and enrich is not None and enrich.enabled:
-        from anvesh.enrich import enrich_stories
-        contacts = enrich_stories(to_send, marks, http, enrich, company_info, now)
+        from anvesh.enrich import _Lookups, enrich_jobs, enrich_stories
+        lookups = _Lookups(http, enrich, company_info, now, time.monotonic)  # one budget; jobs first (timing)
+        job_contacts = enrich_jobs(jobs_to_send, http, enrich, company_info, board_queue, now, lookups=lookups)
+        contacts = enrich_stories(to_send, marks, http, enrich, company_info, now, lookups=lookups)
     discovery = None
     if profile is not None and careers is not None and careers.enabled and board_queue is not None:
         from anvesh.discovery import Discovery, discover, enqueue, pending
@@ -192,8 +197,8 @@ def run_pass(
     result = Pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
-        [j for j in new_jobs if j not in silenced_jobs], reposts, first_run, silenced_stories, silenced_jobs, marks,
-        discovery, watch, harvested, roundups, contacts, avoided,
+        jobs_to_send, reposts, first_run, silenced_stories, silenced_jobs, marks,
+        discovery, watch, harvested, roundups, contacts, avoided, job_contacts,
     )
     return result
 

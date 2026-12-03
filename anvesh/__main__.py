@@ -127,7 +127,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     messages, held_back = build_messages(result.new, counts, settings.digest, jobs=result.new_jobs, now=now,
                                          marks=result.marks, careers=settings.careers, watchlist=filters.watchlist,
                                          contacts=result.contacts,
-                                         tags={s.name: s.tag for s in sources.sources if s.tag})
+                                         tags={s.name: s.tag for s in sources.sources if s.tag},
+                                         job_contacts=result.job_contacts)
     if dry_run:
         shown: dict[str, int] = {}
         for signal in result.held:  # 3 samples per held source, to check the field mapping

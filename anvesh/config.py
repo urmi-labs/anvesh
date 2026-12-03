@@ -301,6 +301,7 @@ class EnrichSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = True  # needs profile.yaml, like the careers marks
+    jobs: bool = True  # also under each new job (once per company): website, emails, founders, LinkedIn links
     per_run: int = Field(10, ge=0)  # companies looked up per run (cached ones are free)
     seconds: int = Field(60, ge=0)  # stop looking up after this long in one run (Actions minutes)
     recheck_days: int = Field(30, ge=1)  # a company's result is reused this long (state: company_info)

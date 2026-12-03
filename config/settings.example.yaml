@@ -73,6 +73,7 @@ careers:
 # (each name links to a LinkedIn search). Pages are read only where robots.txt allows; LinkedIn is never fetched.
 enrich:
   enabled: true
+  jobs: true                       # also under each new job (once per company): website, emails, founders
   per_run: 10                      # companies looked up per run (cached ones cost nothing)
   seconds: 60                      # stop looking up after this long in one run
   recheck_days: 30                 # reuse a company's result this long

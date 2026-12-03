@@ -204,9 +204,11 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
                    limit: int = MAX_LEN, jobs: list[Signal] | None = None,
                    now: datetime | None = None, marks: dict | None = None,
                    careers: CareersSettings | None = None, watchlist=None,
-                   contacts: dict | None = None, tags: dict[str, str] | None = None) -> tuple[list[Message], int]:
+                   contacts: dict | None = None, tags: dict[str, str] | None = None,
+                   job_contacts: dict | None = None) -> tuple[list[Message], int]:
     """Messages to send, and how many stories were held back by max_stories.
 
+    job_contacts: job link -> enrich.Contact, shown under that job (the first job of each company).
     tags: source name -> tag (sources.yaml `tag`). Tagged stories (only from such sources) show the tag, come after
     the news inside their region, and are counted as {listed}; counts["new"] becomes the news count.
 
@@ -226,7 +228,7 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
     if not shown and not jobs and not settings.send_when_empty:
         return [], held_back
     if not shown and jobs:
-        return _jobs_section([], jobs, settings, limit, now), held_back
+        return _jobs_section([], jobs, settings, limit, now, job_contacts), held_back
 
     tagged = {story_key(s): story_tag(s, tags) for s in stories}
     listed = sum(1 for s in stories if tagged[story_key(s)])
@@ -267,12 +269,12 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
             current.text += "\n" + block
         current.stories.append(story)
     if settings.jobs_first and jobs:  # timing is the point: a job gets its own message and notification, first
-        return _jobs_section([], jobs, settings, limit, now) + messages, held_back
-    return _jobs_section(messages, jobs, settings, limit, now), held_back
+        return _jobs_section([], jobs, settings, limit, now, job_contacts) + messages, held_back
+    return _jobs_section(messages, jobs, settings, limit, now, job_contacts), held_back
 
 
 def _jobs_section(messages: list[Message], jobs: list[Signal], settings: DigestSettings,
-                  limit: int, now: datetime | None) -> list[Message]:
+                  limit: int, now: datetime | None, contacts: dict | None = None) -> list[Message]:
     """Add the jobs after any stories. The heading is repeated if the jobs continue in a new message."""
     if not jobs:
         return messages
@@ -281,6 +283,10 @@ def _jobs_section(messages: list[Message], jobs: list[Signal], settings: DigestS
     first = True
     for job in jobs:
         line = job_line(job, settings, now)
+        contact = (contacts or {}).get(job.link)
+        for extra_line in (contact_line(contact), people_line(contact)):  # once per company (enrich_jobs)
+            if extra_line:
+                line += "\n" + extra_line
         block = (f"\n{heading}\n{line}" if messages else f"{heading}\n{line}") if first else line
         current = _add(messages, block, f"{heading}\n{line}", limit)
         current.jobs.append(job)

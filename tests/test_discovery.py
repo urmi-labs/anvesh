@@ -67,6 +67,7 @@ def test_enqueue_funding_signals_and_story_names(tmp_path):
     assert added == 2 and set(queue.records) == {"lupa labs inc", "trella"}  # no job companies, no "M"
     assert queue.get("lupa labs inc")["website"] == "https://lupa.ai"
     assert queue.get("trella")["source"] == "inc42"
+    assert queue.get("trella")["link"].startswith("http")  # where it was seen: read for founders when a job is sent
     later = NOW + timedelta(days=3)
     assert enqueue(queue, [yc("Lupa Labs Inc", "lupa-labs", "https://lupa.ai")], [], later) == 0
     assert queue.get("lupa labs inc")["last_seen"] == to_iso(later)  # refreshed: stays while the source lists it

@@ -321,8 +321,39 @@ def _fresh(record: dict | None, now: datetime, days: int) -> bool:
             and now - from_iso(record["checked"]) < timedelta(days=days))
 
 
+class _Lookups:
+    """One run's company lookups: cached companies are free; at most settings.per_run new lookups within
+    settings.seconds. Shared by stories and jobs so a company is looked up once per run."""
+
+    def __init__(self, http: Http, settings, cache, now: datetime | None, clock):
+        self.http, self.settings, self.cache, self.now, self.clock = http, settings, cache, now, clock
+        self.robots = Robots(http)
+        self.looked, self.start = 0, clock()
+
+    def contact(self, name: str, website: str, source: str, news: str, articles: list[tuple[str, str]]) -> Contact:
+        settings = self.settings
+        contact = Contact(name, linkedin=linkedin_links(name, settings.linkedin) if settings.show_linkedin else [])
+        ckey = company_key(name)
+        record = self.cache.get(ckey) if self.cache is not None else None
+        if not _fresh(record, self.now, settings.recheck_days):
+            if self.looked >= settings.per_run or self.clock() - self.start >= settings.seconds:
+                return contact  # over budget: LinkedIn links only, looked up in a later run
+            self.looked += 1
+            record = enrich_company(name, website, source, self.http, settings, self.robots, news, articles)
+            if self.cache is not None:
+                self.cache.upsert(ckey, {**record, "checked": to_iso(self.now)}, now=self.now)
+        if record and not record.get("none"):
+            contact.website, contact.website_how = record.get("website", ""), record.get("website_how", "")
+            contact.emails = [Email(e["address"], "found", e["found_on"]) for e in record.get("emails", [])]
+        if record:
+            contact.people = [Person(p["name"], p["title"], p["found_on"], p.get("linkedin", ""))
+                              for p in record.get("people", [])]
+            contact.person_emails = {p["name"]: _email(p["email"]) for p in record.get("people", []) if p.get("email")}
+        return contact
+
+
 def enrich_stories(stories, marks: dict, http: Http, settings, cache=None, now: datetime | None = None,
-                   clock=time.monotonic) -> dict:
+                   clock=time.monotonic, lookups: _Lookups | None = None) -> dict:
     """story_key -> Contact for stories whose company is named, up to settings.per_run lookups within
     settings.seconds (cached companies cost nothing). LinkedIn links need no lookup."""
     from anvesh.companies import story_company
@@ -331,36 +362,37 @@ def enrich_stories(stories, marks: dict, http: Http, settings, cache=None, now: 
     contacts: dict[str, Contact] = {}
     if not settings.enabled:
         return contacts
-    robots = Robots(http)
-    looked, start = 0, clock()
+    lookups = lookups or _Lookups(http, settings, cache, now, clock)
     for story in stories:
-        key = story_key(story)
-        mark = marks.get(key)
+        mark = marks.get(story_key(story))
         name = (mark.company if mark is not None else None) or story.signal.company or story_company(
             [s.title for s in (story.signals or [story.signal])])
         if not name:
             continue
-        contact = Contact(name, linkedin=linkedin_links(name, settings.linkedin) if settings.show_linkedin else [])
-        ckey = company_key(name)
-        record = cache.get(ckey) if cache is not None else None
-        if not _fresh(record, now, settings.recheck_days):
-            if looked >= settings.per_run or clock() - start >= settings.seconds:
-                contacts[key] = contact
-                continue
-            looked += 1
-            signals = story.signals or [story.signal]
-            news = " ".join(f"{s.title} {s.summary}" for s in signals)
-            articles = [(s.link, f"{s.title}. {s.summary}") for s in signals]
-            record = enrich_company(name, story.signal.website, story.signal.source, http, settings, robots, news,
-                                    articles)
-            if cache is not None:
-                cache.upsert(ckey, {**record, "checked": to_iso(now)}, now=now)
-        if record and not record.get("none"):
-            contact.website, contact.website_how = record.get("website", ""), record.get("website_how", "")
-            contact.emails = [Email(e["address"], "found", e["found_on"]) for e in record.get("emails", [])]
-        if record:
-            contact.people = [Person(p["name"], p["title"], p["found_on"], p.get("linkedin", ""))
-                              for p in record.get("people", [])]
-            contact.person_emails = {p["name"]: _email(p["email"]) for p in record.get("people", []) if p.get("email")}
-        contacts[key] = contact
+        signals = story.signals or [story.signal]
+        news = " ".join(f"{s.title} {s.summary}" for s in signals)
+        articles = [(s.link, f"{s.title}. {s.summary}") for s in signals]
+        contacts[story_key(story)] = lookups.contact(name, story.signal.website, story.signal.source, news, articles)
+    return contacts
+
+
+def enrich_jobs(jobs, http: Http, settings, cache=None, queue=None, now: datetime | None = None,
+                clock=time.monotonic, lookups: _Lookups | None = None) -> dict:
+    """job link -> Contact, for the FIRST job of each company only (one contact block per company per message).
+    Website and the page to read come from the job itself or the company's board_queue record (website, and
+    `link` = where the company was seen: the YC page with its founders, or the funding article)."""
+    contacts: dict[str, Contact] = {}
+    if not (settings.enabled and settings.jobs):
+        return contacts
+    lookups = lookups or _Lookups(http, settings, cache, now, clock)
+    done: set[str] = set()
+    for job in jobs:
+        if not job.company or company_key(job.company) in done:
+            continue
+        done.add(company_key(job.company))
+        queued = (queue.get(company_key(job.company)) if queue is not None else None) or {}
+        website = job.website or queued.get("website", "")
+        link = queued.get("link", "")
+        articles = [(link, "")] if link.startswith("http") else []
+        contacts[job.link] = lookups.contact(job.company, website, queued.get("source", job.source), "", articles)
     return contacts

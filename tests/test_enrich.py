@@ -298,3 +298,46 @@ def test_yc_page_founders_with_their_listed_linkedin(tmp_path):
     assert 'href="https://www.linkedin.com/in/tanya-verma-130a23124/"' in line  # exact profile, as the page listed it
     assert "search/results/people/?keywords=Jules%20Drean%20Tinfoil" in line  # none listed -> search link
     assert cache.get("tinfoil")["people"][0]["linkedin"] == "https://www.linkedin.com/in/tanya-verma-130a23124/"
+
+
+def test_job_contacts_once_per_company_from_the_queue(tmp_path):
+    """A watched board's job: website + YC page come from board_queue; two jobs at one company = one contact block."""
+    from pathlib import Path
+
+    from anvesh.digest import build_messages
+    from anvesh.enrich import enrich_jobs
+    yc = "https://www.ycombinator.com/companies/tinfoil"
+    page = (Path(__file__).parent / "fixtures" / "yc_company_page_2026-12-03.html").read_text()
+    http = http_with({"https://www.ycombinator.com/robots.txt": (200, ""), yc: (200, page),
+                      "https://tinfoil.sh/robots.txt": (200, ""),
+                      "https://tinfoil.sh/": (200, "<title>Tinfoil</title><a href='mailto:work@tinfoil.sh'>jobs</a>")})
+    state = State(tmp_path)
+    queue = state.table("board_queue")
+    queue.upsert("tinfoil", {"name": "Tinfoil", "website": "https://tinfoil.sh/", "source": "yc_hiring", "link": yc},
+                 now=NOW)
+    def job(title, link, company="Tinfoil"):
+        return Signal("board:ashby:tinfoil", title, link, "Ashby", None, "REMOTE", kind="job", company=company)
+    jobs = [job("Platform Engineer", "https://jobs.ashbyhq.com/tinfoil/1"),
+            job("SRE", "https://jobs.ashbyhq.com/tinfoil/2"),
+            job("DevOps Engineer", "https://jobs.ashbyhq.com/nobody/1", company="Nobody Labs")]
+    settings = EnrichSettings(paths=[], guess_emails=False)
+    contacts = enrich_jobs(jobs, http, settings, state.table("company_info"), queue, NOW)
+    assert set(contacts) == {"https://jobs.ashbyhq.com/tinfoil/1", "https://jobs.ashbyhq.com/nobody/1"}
+    tinfoil = contacts["https://jobs.ashbyhq.com/tinfoil/1"]
+    assert tinfoil.website == "https://tinfoil.sh/" and tinfoil.website_how == "from yc_hiring"
+    assert [e.address for e in tinfoil.emails] == ["work@tinfoil.sh"]
+    assert tinfoil.people[0].linkedin == "https://www.linkedin.com/in/tanya-verma-130a23124/"
+    nobody = contacts["https://jobs.ashbyhq.com/nobody/1"]  # not queued: no website, LinkedIn search links only
+    assert not nobody.website and not nobody.people and nobody.linkedin
+
+    [msg], _ = build_messages([], {"new": 0, "stories": 0, "fetched": 0, "sources": 0}, DigestSettings(), jobs=jobs,
+                              now=NOW, job_contacts=contacts)
+    assert msg.text.count("🌐") == 1 and msg.text.count("👤") == 1  # Tinfoil's block once, under its first job
+    assert msg.text.index("Platform Engineer") < msg.text.index("👤") < msg.text.index(">SRE<")
+    assert "work@tinfoil.sh (found on tinfoil.sh)" in msg.text  # HARD RULE: label with every address
+
+
+def test_job_contacts_can_be_turned_off(tmp_path):
+    from anvesh.enrich import enrich_jobs
+    job = Signal("x", "SRE", "https://j.example/1", "x", None, "REMOTE", kind="job", company="Tinfoil")
+    assert enrich_jobs([job], http_with({}), EnrichSettings(jobs=False), None, None, NOW) == {}
