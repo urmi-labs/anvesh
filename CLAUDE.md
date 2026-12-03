@@ -667,6 +667,15 @@ max_days_old 2, sort_by date, 50 per page; fields title, redirect_url, company.d
 location.display_name; salaries not mapped: often Adzuna estimates). Fixture tests/fixtures/adzuna_in_sample.json is
 built from Adzuna's documented response shape, NOT a live reply: check field names on the first live call. Private
 setup: free key, gh secrets ADZUNA_APP_ID / ADZUNA_APP_KEY, the two env lines in radar.yml's run step. 656 tests.
+Session 46b (live 2026-12-03 03:47Z with the maintainer's key): what_or matched words anywhere in the ad (Deutsche
+Bank ops roles); title_only per term is clean ("Jr DevOps/SRE Engineer - SWF", "Software Engineer I (Devops)"). 2-day
+counts: devops 75, sre 12, site reliability 15, platform engineer 42, cloud engineer 59 -> example now has 5 sources
+adzuna_in_devops / _sre / _site_reliability / _platform / _cloud (title_only, 50 newest each; 45 calls/day). Link =
+link_template https://www.adzuna.in/details/{id}: redirect_url carries a per-search token (se=), so one job from two
+searches would get two links and two alerts. Some `created` values are hours AHEAD of now (07:05Z at 03:47Z; maybe
+IST labelled Z): parse_date drops > 1 h future -> undated -> first-seen freshness; title_only results had normal
+past times. Live reply keys: adref, category, company, contract_time, created, description, id, latitude, location,
+longitude, redirect_url, salary_is_predicted, title. 658 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

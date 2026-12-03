@@ -335,23 +335,78 @@ sources:
       time (Unix seconds). An empty locationRestrictions means worldwide. Jobs are only alerted to you, never
       reposted; the alert links to the Himalayas page.
 
-  - name: adzuna_in
+  - name: adzuna_in_devops
     adapter: json_api
-    url: "https://api.adzuna.com/v1/api/jobs/in/search/1?what_or=devops%20sre%20kubernetes%20platform%20cloud%20infrastructure&max_days_old=2&sort_by=date&results_per_page=50&content-type=application/json"
+    url: "https://api.adzuna.com/v1/api/jobs/in/search/1?title_only=devops&max_days_old=2&sort_by=date&results_per_page=50&content-type=application/json"
     region: IN
     kind: job
     status: documented
     enabled: false                # needs your own free key: developer.adzuna.com, then the 2 env vars below
     env_params: {app_id: ADZUNA_APP_ID, app_key: ADZUNA_APP_KEY}   # added at request time, never saved or printed
-    min_interval_minutes: 120     # free key: limits shown in your Adzuna account; one request per run
+    min_interval_minutes: 120
     items: results
-    fields: {title: title, link: redirect_url, company: company.display_name, published: created,
-             summary: description, location: location.display_name}
+    fields: {title: title, link_template: "https://www.adzuna.in/details/{id}", company: company.display_name,
+             published: created, summary: description, location: location.display_name}
     notes: >-
-      Adzuna job search API, India (/jobs/in/; other countries: gb, us, sg ...). Adzuna's API terms permit
-      personal job search; commercial use needs their licence. Every alert links to the Adzuna listing (its
-      redirect_url) and names the source "adzuna". Salaries are often Adzuna's own estimates, so not mapped.
-      Descriptions are short snippets, so the years-asked rule sees less text than on other boards.
+      Adzuna job search API, India (/jobs/in/; other countries: gb, us, sg ...), one title search per source
+      (title_only; what_or matched words anywhere in the ad and returned unrelated roles, 2026-12-03). Terms permit
+      personal job search; commercial use needs Adzuna's licence. Links are the Adzuna job page by id (their
+      redirect_url carries a per-search token, so one job found by two searches had two links). Some `created`
+      dates are hours in the future (local time labelled UTC?): such a job counts as undated (first seen).
+      Salaries are often Adzuna's estimates, so not mapped. Free key limits (about 250 calls a day): 5 sources x
+      9 runs = 45.
+
+  - name: adzuna_in_sre
+    adapter: json_api
+    url: "https://api.adzuna.com/v1/api/jobs/in/search/1?title_only=sre&max_days_old=2&sort_by=date&results_per_page=50&content-type=application/json"
+    region: IN
+    kind: job
+    status: documented
+    enabled: false                # needs your own free key: developer.adzuna.com, then the 2 env vars below
+    env_params: {app_id: ADZUNA_APP_ID, app_key: ADZUNA_APP_KEY}   # added at request time, never saved or printed
+    min_interval_minutes: 120
+    items: results
+    fields: {title: title, link_template: "https://www.adzuna.in/details/{id}", company: company.display_name,
+             published: created, summary: description, location: location.display_name}
+
+  - name: adzuna_in_site_reliability
+    adapter: json_api
+    url: "https://api.adzuna.com/v1/api/jobs/in/search/1?title_only=site%20reliability&max_days_old=2&sort_by=date&results_per_page=50&content-type=application/json"
+    region: IN
+    kind: job
+    status: documented
+    enabled: false                # needs your own free key: developer.adzuna.com, then the 2 env vars below
+    env_params: {app_id: ADZUNA_APP_ID, app_key: ADZUNA_APP_KEY}   # added at request time, never saved or printed
+    min_interval_minutes: 120
+    items: results
+    fields: {title: title, link_template: "https://www.adzuna.in/details/{id}", company: company.display_name,
+             published: created, summary: description, location: location.display_name}
+
+  - name: adzuna_in_platform
+    adapter: json_api
+    url: "https://api.adzuna.com/v1/api/jobs/in/search/1?title_only=platform%20engineer&max_days_old=2&sort_by=date&results_per_page=50&content-type=application/json"
+    region: IN
+    kind: job
+    status: documented
+    enabled: false                # needs your own free key: developer.adzuna.com, then the 2 env vars below
+    env_params: {app_id: ADZUNA_APP_ID, app_key: ADZUNA_APP_KEY}   # added at request time, never saved or printed
+    min_interval_minutes: 120
+    items: results
+    fields: {title: title, link_template: "https://www.adzuna.in/details/{id}", company: company.display_name,
+             published: created, summary: description, location: location.display_name}
+
+  - name: adzuna_in_cloud
+    adapter: json_api
+    url: "https://api.adzuna.com/v1/api/jobs/in/search/1?title_only=cloud%20engineer&max_days_old=2&sort_by=date&results_per_page=50&content-type=application/json"
+    region: IN
+    kind: job
+    status: documented
+    enabled: false                # needs your own free key: developer.adzuna.com, then the 2 env vars below
+    env_params: {app_id: ADZUNA_APP_ID, app_key: ADZUNA_APP_KEY}   # added at request time, never saved or printed
+    min_interval_minutes: 120
+    items: results
+    fields: {title: title, link_template: "https://www.adzuna.in/details/{id}", company: company.display_name,
+             published: created, summary: description, location: location.display_name}
 
   - name: fourdayweek
     adapter: json_api
