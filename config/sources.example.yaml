@@ -66,9 +66,11 @@ sources:
     status: documented
 
   - name: crunchbase_news
-    adapter: rss
-    url: "https://news.crunchbase.com/feed/"
+    adapter: google_news
+    query: "site:news.crunchbase.com (raises OR funding)"
+    regions: [US]
     region: GLOBAL
+    notes: "Direct feed returns 403 from home and from GitHub Actions since 2026-12-03; read through Google News"
 
   - name: finsmes
     adapter: google_news

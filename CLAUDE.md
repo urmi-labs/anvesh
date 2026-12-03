@@ -615,9 +615,22 @@ Morning checks 2026-12-03: Cutshort sitemap rebuilt once a day (newest lastmod 2
 that rebuild, 5 grep "infra" hits, only 1 a junior-passable infra title (SRE Production Support, VY Systems = staffing
 agency). Run check: watch "358 of 497 due boards read, out of time", run 5m56s (9 runs/day x 6 min ~ 1,670 Actions
 min/month: too close to 2,000).
+Session 43b (2026-12-03): people.listed_founders(html, page): founders a page lists as DATA — ycombinator.com/companies/
+<slug> has data-page="{props.company.founders: [{full_name, title "Founder/CEO", linkedin_url, is_active}]}" (robots
+allows /companies/<slug>; only /companies?* blocked). Former founders skipped; linkedin kept only if it is a
+linkedin.com/in/ URL. enrich: on the article page, listed founders replace the sentence patterns for that page.
+Person.linkedin + company_info people "linkedin"; digest.people_line links the name to that exact profile (found on the
+YC page, LinkedIn never fetched), else the people search as before. RECORD_VERSION 5 (drops the "Matching Resources"
+records). Investor check: "Name, CEO, Impact Fund Denmark" (comma, then a capitalised word that is not this company,
+a place or a stop word) = someone else's title (FarMart showed IFU's CEO; it came from the yourstory FEED summary —
+the article page itself is Cloudflare-blocked, 5.7 KB). FOUNDED_BY: a comma list must end with "and X" and stops there
+("founded by A and B, Secret Alchemist makes" no longer adds the company). clean_title splits "/". crunchbase_news:
+direct feed 403 from home and Actions (first seen 2026-12-03 run) -> google_news "site:news.crunchbase.com (raises OR
+funding)" in the example; private config needs the same. 630 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
+H2, H3, H5 DONE in Session 43b (H5 = crunchbase_news 403).
 H1. Board watch cost: private settings.yaml careers.watch_interval_minutes 240 (the fallback from Session 34; boards
    were already read only every ~3 h because of "out of time"). Expect ~250 due per run, runs ~4 min, ~1,100 min/month.
 H2. Investor-as-founder: FarMart showed "Lars Bo Bertram CEO" (CEO of IFU, the Danish investor). Get the sentence from

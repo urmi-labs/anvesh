@@ -110,8 +110,9 @@ def contact_line(contact) -> str:
 
 
 def people_line(contact) -> str:
-    """'  ↳ 👤 Asha Rao co-founder & CEO · Vikram Shah CTO (named on inc42.com)': each name links to a LinkedIn
-    people search for that name and the company (LinkedIn itself is never fetched)."""
+    """'  ↳ 👤 Asha Rao co-founder & CEO · Vikram Shah CTO (named on inc42.com)': each name links to the LinkedIn
+    profile the page itself listed (YC founders), else to a LinkedIn people search for name + company
+    (LinkedIn itself is never fetched)."""
     from urllib.parse import quote
 
     from anvesh.enrich import email_label, registered_host
@@ -120,8 +121,8 @@ def people_line(contact) -> str:
         return ""
     parts, hosts = [], []
     for person in contact.people:
-        url = ("https://www.linkedin.com/search/results/people/?keywords="
-               + quote(f"{person.name} {contact.company}"))
+        url = getattr(person, "linkedin", "") or ("https://www.linkedin.com/search/results/people/?keywords="
+                                                   + quote(f"{person.name} {contact.company}"))
         part = (f'<a href="{html.escape(url, quote=True)}">{html.escape(person.name, quote=False)}</a> '
                 f"{html.escape(person.title, quote=False)}")
         email = getattr(contact, "person_emails", {}).get(person.name)

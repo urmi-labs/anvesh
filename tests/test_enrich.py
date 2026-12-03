@@ -9,7 +9,7 @@ import httpx
 from anvesh.config import DigestSettings, EnrichSettings
 from anvesh.dedupe import Story, story_key
 from anvesh.digest import build_messages, contact_line
-from anvesh.enrich import (EMAIL, GUESSED_LABEL, Contact, Email, email_label, emails_in, enrich_stories,
+from anvesh.enrich import (RECORD_VERSION, EMAIL, GUESSED_LABEL, Contact, Email, email_label, emails_in, enrich_stories,
                            find_website, linkedin_links, mentions_topic, Robots, topic_words)
 from anvesh.http import Http
 from anvesh.signals import Signal
@@ -201,7 +201,7 @@ def test_old_records_are_looked_up_again(tmp_path):
                                "checked": "2026-12-02T10:00:00Z"}, now=NOW)  # E1 record: no "v"
     calls = []
     enrich_stories([story()], {}, http_with(SITE, calls), EnrichSettings(tlds=["ai"], paths=[]), cache, NOW)
-    assert calls and cache.get("lupa labs")["v"] == 4
+    assert calls and cache.get("lupa labs")["v"] == RECORD_VERSION
 
 
 def test_people_get_guesses_only_for_mail_domains(tmp_path):
@@ -275,3 +275,26 @@ def test_article_link_gives_the_website_and_founder_guesses(tmp_path):
     contact = enrich_stories([s], {}, http, EnrichSettings(paths=["/careers"]), None, NOW)[story_key(s)]
     assert (contact.website, contact.website_how) == ("https://lupalabs.ai/", "linked from inc42.com")
     assert contact.person_emails["Asha Rao"].how == "guessed"
+
+
+def test_yc_page_founders_with_their_listed_linkedin(tmp_path):
+    """yc_hiring story: the link is the YC page; founders come from its data, never the menu ("Matching Resources")."""
+    from pathlib import Path
+
+    from anvesh.digest import people_line
+    yc = "https://www.ycombinator.com/companies/tinfoil"
+    page = (Path(__file__).parent / "fixtures" / "yc_company_page_2026-12-03.html").read_text()
+    http = http_with({"https://www.ycombinator.com/robots.txt": (200, "User-Agent: *\nAllow: /\n"), yc: (200, page),
+                      "https://tinfoil.sh/robots.txt": (200, ""), "https://tinfoil.sh/": (200, "<title>Tinfoil</title>")})
+    signal = Signal(source="yc_hiring", title="Tinfoil (YC Spring 2025): Encrypted AI with verifiable privacy",
+                    link=yc, publisher="Y Combinator", published=None, region="GLOBAL", company="Tinfoil",
+                    website="https://tinfoil.sh/")
+    s = Story(signal, ["yc_hiring"], signals=[signal])
+    cache = State(tmp_path).table("company_info")
+    contact = enrich_stories([s], {}, http, EnrichSettings(paths=[], guess_emails=False), cache, NOW)[story_key(s)]
+    assert [(p.name, p.title) for p in contact.people] == [("Tanya Verma", "founder & CEO"), ("Jules Drean", "co-founder & CTO")]
+    line = people_line(contact)
+    assert "Matching" not in line
+    assert 'href="https://www.linkedin.com/in/tanya-verma-130a23124/"' in line  # exact profile, as the page listed it
+    assert "search/results/people/?keywords=Jules%20Drean%20Tinfoil" in line  # none listed -> search link
+    assert cache.get("tinfoil")["people"][0]["linkedin"] == "https://www.linkedin.com/in/tanya-verma-130a23124/"

@@ -9,6 +9,7 @@ A name is 2-3 capitalised words; words that are funding, place or company words 
 """
 
 import html as htmlmod
+import json
 import re
 from dataclasses import dataclass
 
@@ -17,13 +18,16 @@ FULL = rf"{WORD}(?:\s+{WORD}){{1,2}}"
 TITLE = (r"co-?\s?founder|founder|chief executive officer|chief technology officer|chief operating officer|"
          r"chief product officer|managing director|ceo|cto|coo|cpo")
 TITLES = rf"(?:{TITLE})(?:\s*(?:and|&|,)\s*(?:{TITLE}))*"
-FOUNDED_BY = re.compile(rf"(?i:founded\s+(?:in\s+\d{{4}}\s+)?by)\s+({FULL}(?:\s*(?:,|and|&)\s*{FULL})*)")
+# "founded by A, B and C" / "founded by A and B": a comma list must end with "and X"; after "and X" the list ends,
+# so "founded by A and B, Secret Alchemist makes ..." does not take the company as a third founder.
+FOUNDED_BY = re.compile(rf"(?i:founded\s+(?:in\s+\d{{4}}\s+)?by)\s+"
+                        rf"({FULL}(?:(?:\s*,\s*{FULL})*\s*,?\s*(?:and|&)\s*{FULL})?)")
 TITLE_THEN_NAME = re.compile(rf"(?<![A-Za-z])(?i:{TITLES})\s+({FULL})")
 NAME_THEN_TITLE = re.compile(rf"({FULL}),\s+(?:(?i:the|its)\s+)?(?:(?i:company's)\s+)?((?i:{TITLES}))(?![a-z])")
 # "Rapido co-founder X", "Rapido's X": a capitalised word (or possessive) right before the title names ANOTHER
 # company unless it is this company's own name. "..., co-founder of Rapido" likewise after the title.
 BEFORE = re.compile(r"([A-Z][\w&-]*?)(?:'s|’s)?\s*$")  # no "." : "...in Mumbai. Co-founder X" is a new sentence
-AFTER = re.compile(r"\s+(?:of|at)\s+([A-Z][\w&.-]*)")
+AFTER = re.compile(r"\s+(?:of|at)\s+([A-Z][\w&.-]*)|,\s+([A-Z][\w&.-]*)")  # "X, CEO, Impact Fund Denmark"
 OWN = {"The", "Its", "Their", "His", "Her", "Our", "Said", "Says", "Startup", "Company", "Its"}
 SPLIT = re.compile(r"\s*(?:,|\band\b|&)\s*")
 STOP = set("""The A An This That Its Series Seed Pre Round Funding Capital Ventures Venture Partners Fund Funds Group
@@ -48,6 +52,7 @@ class Person:
     name: str
     title: str
     found_on: str  # the page (or story link) the sentence was on
+    linkedin: str = ""  # exact profile URL, only when the page itself lists it (YC founders), never searched
 
 
 def page_text(html: str) -> str:
@@ -64,7 +69,7 @@ def clean_title(raw: str) -> str:
                         ("chief operating officer", "COO"), ("chief product officer", "CPO")):
         t = t.replace(long, short)
     t = re.sub(r"\b(ceo|cto|coo|cpo)\b", lambda m: m.group(1).upper(), t)
-    parts = [p for p in re.split(r"\s*(?:,|\band\b|&)\s*", t) if p]
+    parts = [p for p in re.split(r"\s*(?:,|/|\band\b|&)\s*", t) if p]  # "Founder/CEO" -> founder & CEO
     return " & ".join(dict.fromkeys(parts))
 
 
@@ -123,7 +128,10 @@ def people_in(text: str, company: str, found_on: str) -> list[Person]:
         add(m.group(1), title)
     for m in NAME_THEN_TITLE.finditer(text):
         after = AFTER.match(text, m.end())
-        if after and other_company(after.group(1)):
+        other = after and (after.group(1) or after.group(2))
+        if other and after.group(2) and _stop(other, company_words):
+            other = None  # "Asha Rao, CEO, Mumbai-based ...": a place or funding word, not another company
+        if other and other_company(other):
             continue  # "Aravind Sanka, co-founder of Rapido"
         add(m.group(1), clean_title(m.group(2)))
     return list(found.values())
@@ -142,5 +150,34 @@ def rank_people(people: list[Person], limit: int) -> list[Person]:
             title = p.title if _more_specific(p.title, keep.title) else keep.title
             name = min(same, p.name, key=len)  # "Bruno Alano", not "Bruno Alano Researcher"
             del unique[same]
-            unique[name] = Person(name, title, keep.found_on if title == keep.title else p.found_on)
+            unique[name] = Person(name, title, keep.found_on if title == keep.title else p.found_on,
+                                  keep.linkedin or p.linkedin)
     return sorted(unique.values(), key=lambda p: order.get(p.title, len(order)))[:limit]
+
+
+DATA_PAGE = re.compile(r'data-page="([^"]*)"')
+
+
+def listed_founders(html: str, found_on: str) -> list[Person]:
+    """Founders a page lists as data, not prose: ycombinator.com/companies/<slug> carries
+    data-page="{...props.company.founders: [{full_name, title, linkedin_url, is_active}]}" (checked 2026-12-03).
+    Former founders (is_active false) are skipped. No such data -> []."""
+    out: list[Person] = []
+    for m in DATA_PAGE.finditer(html):
+        try:
+            data = json.loads(htmlmod.unescape(m.group(1)))
+        except ValueError:
+            continue
+        company = (data.get("props") or {}).get("company") if isinstance(data, dict) else None
+        founders = company.get("founders") if isinstance(company, dict) else None
+        for f in founders if isinstance(founders, list) else []:
+            if not isinstance(f, dict) or f.get("is_active") is False:
+                continue
+            name = " ".join(str(f.get("full_name") or "").split())
+            if not name:
+                continue
+            title = clean_title(str(f.get("title") or "")) or "founder"
+            link = str(f.get("linkedin_url") or "")
+            link = link if re.match(r"https://(?:[a-z]{2,3}\.)?linkedin\.com/in/", link) else ""
+            out.append(Person(name, title, found_on, link))
+    return out

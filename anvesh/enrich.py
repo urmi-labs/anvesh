@@ -30,11 +30,12 @@ import httpx
 from anvesh.careers import _same_name, company_key, domain_stem, name_words
 from anvesh.guess import has_mx, person_emails
 from anvesh.http import Http
-from anvesh.people import Person, page_text, people_in, rank_people
+from anvesh.people import Person, listed_founders, page_text, people_in, rank_people
 from anvesh.state import from_iso, to_iso
 
-RECORD_VERSION = 4  # older company_info records are looked up again (v2 people, v3 people's emails,
-# v4 no more name-guessed websites: avra.com / stilo.com were other companies, 2026-12-02)
+RECORD_VERSION = 5  # older company_info records are looked up again (v2 people, v3 people's emails,
+# v4 no more name-guessed websites: avra.com / stilo.com were other companies, 2026-12-02;
+# v5 YC founders from the page data, menu words no longer names: "Matching Resources", 2026-12-03)
 
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])")
 MAILTO = re.compile(r'href=["\']mailto:([^"\'?]+)', re.IGNORECASE)
@@ -255,7 +256,8 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
     if article and robots.allowed(article):
         page = _get_html(http, article)
         if page is not None:
-            people += people_in(page_text(page[1]), name, page[0])
+            listed = listed_founders(page[1], page[0])  # YC company pages: the founders as data
+            people += listed or people_in(page_text(page[1]), name, page[0])
             if not website:
                 linked = linked_website(page[1], name, page[0])
 
@@ -292,7 +294,8 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
         how = {"given": f"from {source}", "linked": f"linked from {registered_host(article)}"}.get(how, how)
         record.update({"website": url, "website_how": how,
                        "emails": [{"address": e.address, "found_on": e.where} for e in emails[: settings.max_emails]]})
-    record["people"] = [{"name": p.name, "title": p.title, "found_on": p.found_on}
+    record["people"] = [{"name": p.name, "title": p.title, "found_on": p.found_on,
+                         **({"linkedin": p.linkedin} if p.linkedin else {})}
                         for p in rank_people(people, settings.max_people)]
     if record["people"] and not record.get("none"):  # found addresses always; guesses only with guess_emails
         domain = registered_host(record["website"])
@@ -356,7 +359,8 @@ def enrich_stories(stories, marks: dict, http: Http, settings, cache=None, now: 
             contact.website, contact.website_how = record.get("website", ""), record.get("website_how", "")
             contact.emails = [Email(e["address"], "found", e["found_on"]) for e in record.get("emails", [])]
         if record:
-            contact.people = [Person(p["name"], p["title"], p["found_on"]) for p in record.get("people", [])]
+            contact.people = [Person(p["name"], p["title"], p["found_on"], p.get("linkedin", ""))
+                              for p in record.get("people", [])]
             contact.person_emails = {p["name"]: _email(p["email"]) for p in record.get("people", []) if p.get("email")}
         contacts[key] = contact
     return contacts

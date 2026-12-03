@@ -74,3 +74,40 @@ def test_hyphenated_title_word_is_trimmed_from_a_name():
 
 def test_hyphenated_real_names_stay():
     assert names("co-founder and CEO Jean-Pierre Dubois said", "Whitespace") == [("Jean-Pierre Dubois", "co-founder & CEO")]
+
+
+def test_yc_page_founders_come_from_the_page_data():
+    from pathlib import Path
+
+    from anvesh.people import listed_founders
+    page = (Path(__file__).parent / "fixtures" / "yc_company_page_2026-12-03.html").read_text()
+    url = "https://www.ycombinator.com/companies/tinfoil"
+    assert listed_founders(page, url) == [
+        Person("Tanya Verma", "founder & CEO", url, "https://www.linkedin.com/in/tanya-verma-130a23124/"),
+        Person("Jules Drean", "co-founder & CTO", url, ""),  # no profile listed -> search link later
+    ]  # is_active false (former founder) skipped
+    assert listed_founders("<html><p>no data here</p></html>", url) == []
+    assert listed_founders('<div data-page="{not json"></div>', url) == []
+
+
+def test_investor_named_after_a_comma_is_not_the_startups_ceo():
+    # yourstory FarMart feed item, 2026-12-03: Impact Fund Denmark's CEO was shown as FarMart's CEO
+    text = ('"Our investment aims to accelerate that progress," said Lars Bo Bertram, CEO, Impact Fund Denmark. '
+            "Alekh Sanghera, co-founder and CEO, FarMart, said")
+    assert names(text, "FarMart") == [("Alekh Sanghera", "co-founder & CEO")]
+
+
+def test_place_after_the_comma_is_not_another_company():
+    assert names("Asha Rao, CEO, Mumbai-based Lupa Labs, said", "Lupa Labs") == [("Asha Rao", "CEO")]
+
+
+def test_founded_by_list_stops_after_the_and():
+    assert names("founded by Gautam Bhasin and Paras Jain, Secret Alchemist makes perfumes", "Secret Alchemist") == [
+        ("Gautam Bhasin", "co-founder"), ("Paras Jain", "co-founder")]
+    assert names("founded by Asha Rao, Vikram Shah and Meera Iyer in 2022") == [
+        ("Asha Rao", "co-founder"), ("Vikram Shah", "co-founder"), ("Meera Iyer", "co-founder")]
+    assert names("founded by Asha Rao, Prospurts Wealth offers") == [("Asha Rao", "founder")]
+
+
+def test_slash_titles_are_cleaned():
+    assert clean_title("Founder/CEO") == "founder & CEO"
