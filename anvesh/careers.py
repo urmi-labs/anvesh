@@ -625,6 +625,22 @@ def _rippling(slug: str, http: Http, name: str) -> Board | None:
         page += 1
     if not jobs:
         return None
+    # Rippling lists one entry per city ("Business Operations Manager | New York" and "| San Francisco"): one job
+    # with all its places, so Telegram shows the opening once (checked on ats.rippling.com/rippling, 2026-12-04)
+    from dataclasses import replace
+
+    merged: dict[str, Signal] = {}
+    for job in jobs:
+        key = job.title.casefold()
+        first = merged.get(key)
+        if first is None:
+            merged[key] = job
+            continue
+        places = [p for p in (first.location or "").split("; ") if p]
+        if job.location and job.location not in places:
+            places.append(job.location)
+        merged[key] = replace(first, location="; ".join(places), remote=first.remote or job.remote)
+    jobs = list(merged.values())
     return Board("rippling", slug, _named_in_jobs(name, jobs), jobs)
 
 

@@ -845,6 +845,10 @@ BUILT careers._breezy (verify by company.name), _teamtailor (verify by channel t
 texts; location from any <...location|city|country> child, remote from title/place/remote* tags unless none/false),
 _rippling (pages 0..totalPages-1, max 10; published None -> first seen; verify by job texts). ATS order ends
 keka, zoho, breezy, teamtailor, rippling. Portfolio BOARD_LINKS for all three. 748 tests.
+Session 56b: live check on vendor boards: breezy (3 jobs, dates ok; verified False = vendor board names itself
+"Breezy"), teamtailor career (16, verified, "Chicago, United States", exact pubDate), rippling (verified, 200 =
+the 10-page cap, mostly the SAME title once per city). _rippling now merges entries with the same title into one
+job whose location lists every place ("New York, NY; San Francisco, CA"), so Telegram shows an opening once. 749 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

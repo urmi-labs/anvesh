@@ -94,3 +94,18 @@ def test_portfolio_links_for_new_systems():
     assert links["breezy"].findall('href="https://acmezo.breezy.hr/p/a1"') == ["acmezo"]
     assert links["teamtailor"].findall('href="https://acmezo.teamtailor.com/jobs"') == ["acmezo"]
     assert links["rippling"].findall('href="https://ats.rippling.com/acmezo/jobs/r1"') == ["acmezo"]
+
+
+def test_rippling_one_job_per_title_with_all_places():
+    from anvesh.careers import ATS
+    two_cities = {0: {"items": [
+        {"id": "a", "name": "Business Operations Manager", "url": "https://ats.rippling.com/acmezo/jobs/a",
+         "locations": [{"name": "New York, NY"}]},
+        {"id": "b", "name": "Business Operations Manager", "url": "https://ats.rippling.com/acmezo/jobs/b",
+         "locations": [{"name": "San Francisco, CA"}]},
+        {"id": "c", "name": "SRE", "url": "https://ats.rippling.com/acmezo/jobs/c",
+         "locations": [{"name": "Remote (India)", "workplaceType": "REMOTE"}]}], "totalPages": 1}}
+    RIPPLING.clear(); RIPPLING.update(two_cities)
+    board = ATS["rippling"]("acmezo", http(), "Acmezo")
+    assert [(j.title, j.location) for j in board.jobs] == [
+        ("Business Operations Manager", "New York, NY; San Francisco, CA"), ("SRE", "Remote (India)")]
