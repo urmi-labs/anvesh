@@ -821,6 +821,16 @@ contact blocks + 20 jobs, fake cap 55): 0 rejected sends, all delivered once. de
 "can't find end tag" / "unsupported start tag" error on a message with a details block resends it once via
 without_quotes() (blocks opened up as "  ↳" lines, the compact look) and logs it; other parse errors fail as before.
 Check the 12:47 IST run log for "could not parse" (would mean <blockquote expandable> is refused). 739 tests.
+Session 55 (2026-12-04): manual run 47269630641 (10:22 IST): spaced layout accepted by Telegram (no "could not parse").
+It re-sent Pangram: "Pangram Raises $50M in Series A Funding" (finsmes, sent 2026-12-03 21:47 IST, words {pangram} +
+$50M) vs "Pangram raises Series A to catch AI writing" (gnews, words {pangram, catch, writing}, no amount): overlap
+1/3 < title_similarity 0.6, amount rule needs both amounts. NEW dedupe rule (filters dedupe.match_on_company, default
+true): same story when both headlines name the same startup (Fingerprint.company = companies.company_name, lowercase,
+3+ letters) and their amounts do not disagree (both stated and no overlap = two raises). story_record prints keep
+"company"; SeenStories works it out from the remembered title for older records. Replayed on the 710 seen stories:
+8 newly merged pairs, all real repeats (Pangram, Talenteo, FoodMarble x2, Olivaw x3, planqc), no wrong merge; the
+46-title live sample still gives 33 stories. Also: an empty careers board reads "careers board (Workable), no open
+jobs right now" instead of "no roles fit you · 0 open". 743 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

@@ -195,3 +195,10 @@ def test_mark_goes_under_its_story():
     [message], _ = build_messages([s], counts, DigestSettings(layout="compact"), marks={story_key(s): Mark("Lupa", None)})
     lines = message.text.splitlines()
     assert "Lupa Robotics Raises" in lines[-2] and lines[-1] == "  ↳ careers page not found"
+
+
+def test_empty_board_wording():
+    from anvesh.careers import Board, Mark
+    from anvesh.digest import mark_line
+    line = mark_line(Mark("Pangram", Board("workable", "pangram", True, [])))
+    assert line == '  ↳ <a href="https://apply.workable.com/pangram/">careers board</a> (Workable), no open jobs right now'

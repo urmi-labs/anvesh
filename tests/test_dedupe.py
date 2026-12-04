@@ -70,7 +70,8 @@ def test_amount_matching_can_be_turned_off():
     pair = [sig("Pai Defence Raises $5 Million in Pre-Seed Round"),
             sig("British-Ukrainian Defense Tech Startup Pai Defence Raises $5M for Drone Detection System")]
     assert len(dedupe(pair, DedupeSettings())) == 1
-    assert len(dedupe(pair, DedupeSettings(match_on_amount=False))) == 2
+    assert len(dedupe(pair, DedupeSettings(match_on_amount=False))) == 1  # still one: same startup named
+    assert len(dedupe(pair, DedupeSettings(match_on_amount=False, match_on_company=False))) == 2
 
 
 def test_real_sample_from_2026_11_28():
@@ -168,3 +169,33 @@ def test_dry_run_check_saves_nothing(tmp_path):
     assert seen.check(acme, NOW + timedelta(days=5)) is not None
     state.save()
     assert (tmp_path / "seen_stories.jsonl").read_text(encoding="utf-8") == before
+
+
+# --- Session 55: the same startup in two headlines, one with an amount and one without (Pangram, 2026-12-03/04) ---
+
+def test_same_startup_without_amount_is_one_story():
+    pair = [sig("Pangram Raises $50M in Series A Financing"), sig("Pangram raises Series A to catch AI writing")]
+    assert len(dedupe(pair, DedupeSettings())) == 1
+
+
+def test_same_startup_with_different_amounts_stays_two_raises():
+    pair = [sig("Acmezo raises $5M seed round for payments"), sig("Acmezo raises $40M Series A to expand in Europe")]
+    assert len(dedupe(pair, DedupeSettings())) == 2
+
+
+def test_seen_memory_matches_old_records_by_company():
+    from anvesh.dedupe import SeenStories
+
+    class Table:
+        def __init__(self):
+            self.records = {"k1": {"title": "Pangram Raises $50M in Series A Financing",
+                                   "prints": [{"words": ["pangram"], "amounts": [["usd", 50000000]]}]}}
+
+        def __contains__(self, key):
+            return key in self.records
+
+        def upsert(self, key, data, now=None):
+            self.records.setdefault(key, {}).update(data)
+
+    [story] = dedupe([sig("Pangram raises Series A to catch AI writing")], DedupeSettings())
+    assert SeenStories(Table(), DedupeSettings()).match(story) == "k1"  # record saved before "company" existed

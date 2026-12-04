@@ -549,6 +549,8 @@ class DedupeSettings(BaseModel):
     title_similarity: float = Field(0.6, gt=0, le=1)
     # Same story if they share one name word AND the same amount in the same currency
     match_on_amount: bool = True
+    # Same story if both headlines name the same startup and their amounts do not disagree (2026-12-04, Pangram)
+    match_on_company: bool = True
     ignore_words: list[str] = Field(default_factory=lambda: list(DEFAULT_IGNORE_WORDS))
 
 

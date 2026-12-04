@@ -42,6 +42,7 @@ dedupe:
   # "name word" (a title word NOT in ignore_words, usually the company name) and either
   title_similarity: 0.6    # ... this share of their name words overlap (0.0 - 1.0), or
   match_on_amount: true    # ... they state the same amount in the same currency ($9M = $9 Mn = $9 million).
+  match_on_company: true   # ... or they name the same startup and their amounts do not disagree (Pangram $50M / Pangram, no amount).
   # Currencies are never converted: $10.4M and €9.48M stay two entries rather than risk merging
   # two different startups. Add a word here if it keeps causing wrong merges; your list replaces this one.
   # Careful: YAML reads bare on / off / yes / no as true/false, so quote them: "on"

@@ -115,6 +115,8 @@ def mark_line(mark, careers: CareersSettings | None = None) -> str:
     label = html.escape(board.label, quote=False)
     if not mark.fits:
         url = html.escape(board.url, quote=True)
+        if not board.jobs:  # "0 open" read oddly (Pangram, 2026-12-04)
+            return f'  ↳ <a href="{url}">careers board</a> ({label}), no open jobs right now'
         return f'  ↳ no roles fit you · <a href="{url}">{len(board.jobs)} open</a> ({label})'
     shown = mark.fits[: careers.max_titles]
     titles = ", ".join(

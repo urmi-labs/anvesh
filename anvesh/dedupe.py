@@ -4,7 +4,9 @@ Two layers, both inside one run:
 1. Same link: Google News returns the identical article once per region.
 2. Same story: different outlets, different wording. Two headlines are the same story when
    - most of their "name words" overlap (title_similarity), or
-   - they share at least one name word AND state the same amount in the same currency.
+   - they share at least one name word AND state the same amount in the same currency, or
+   - they name the same startup (companies.company_name, 3+ letters) and their amounts do not disagree
+     ("Pangram Raises $50M in Series A" and, a day later, "Pangram raises Series A to catch AI writing").
    "Name words" are the title's words minus ignore_words (raises, startup, seed, ...),
    so what is left is mostly the company name, place and product.
 Currencies are never converted: a wrong merge hides a startup, a missed merge only repeats it.
@@ -68,10 +70,18 @@ class Fingerprint:
 
     words: frozenset[str]
     amounts: frozenset[tuple[str, int]]
+    company: str = ""  # the startup's name as the headline gives it, lowercase ('' = not clear)
+
+
+def headline_company(title: str) -> str:
+    from anvesh.companies import company_name  # local: companies is a heavier module
+
+    name = (company_name(title) or "").lower().strip()
+    return name if len(name.replace(" ", "")) >= 3 else ""
 
 
 def fingerprint(title: str, ignore: frozenset[str]) -> Fingerprint:
-    return Fingerprint(name_words(title, ignore), amounts(title))
+    return Fingerprint(name_words(title, ignore), amounts(title), headline_company(title))
 
 
 def same_story(a: Fingerprint, b: Fingerprint, settings: DedupeSettings) -> bool:
@@ -80,7 +90,11 @@ def same_story(a: Fingerprint, b: Fingerprint, settings: DedupeSettings) -> bool
         return False
     if len(shared) / len(a.words | b.words) >= settings.title_similarity:
         return True
-    return settings.match_on_amount and bool(a.amounts & b.amounts)
+    if settings.match_on_amount and bool(a.amounts & b.amounts):
+        return True
+    # Same startup named in both, and no two different amounts (a $5M seed and a $40M Series A are two raises)
+    disagree = bool(a.amounts) and bool(b.amounts) and not (a.amounts & b.amounts)
+    return settings.match_on_company and bool(a.company) and a.company == b.company and not disagree
 
 
 @dataclass
@@ -137,7 +151,8 @@ def story_record(story: Story) -> dict:
         "sources": list(story.sources),
         "published": min((s.published for s in (story.signals or [story.signal]) if s.published), default=None),
         "prints": [
-            {"words": sorted(p.words), "amounts": sorted([c, v] for c, v in p.amounts)} for p in story.prints
+            {"words": sorted(p.words), "amounts": sorted([c, v] for c, v in p.amounts), "company": p.company}
+            for p in story.prints
         ],
     }
 
@@ -161,7 +176,9 @@ class SeenStories:
         for key, record in table.records.items():
             for p in record.get("prints", []):
                 amounts_ = frozenset((c, int(v)) for c, v in p.get("amounts", []))
-                self._prints.append((key, Fingerprint(frozenset(p.get("words", [])), amounts_)))
+                # records saved before 2026-12-04 have no company: work it out from the remembered title
+                company = p.get("company", headline_company(record.get("title", "")) if len(record.get("prints", [])) == 1 else "")
+                self._prints.append((key, Fingerprint(frozenset(p.get("words", [])), amounts_, company)))
 
     def match(self, story: Story) -> str | None:
         """Key of the remembered story this one repeats, or None if it is new."""
