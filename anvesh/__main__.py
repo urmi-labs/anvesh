@@ -13,7 +13,7 @@ from anvesh.http import Http
 from anvesh.dedupe import SeenStories
 from anvesh.digest import build_messages, deliver, visible_length
 from anvesh.profile import load_profile
-from anvesh.roles import families_in
+from anvesh.roles import families_in, vetoed_in
 from anvesh.titles import TitleFilter, record_excluded
 from anvesh.dedupe import normalise_link
 from anvesh.pipeline import all_sources_failed, run_pass, summary_line
@@ -278,6 +278,8 @@ def cmd_explain(config_dir: str, titles: list[str]) -> int:
         families = ", ".join(f"{f} ('{w}')" for f, w in found.items()) or "none"
         print(f"\n{'✓' if decision.kept else '✗'} {title}")
         print(f"  families: {families}")
+        for word, veto in vetoed_in(title):
+            print(f"  ignored '{word}': '{veto}' in the title means another kind of job")
         print(f"  {decision.reason}")
         all_kept = all_kept and decision.kept
     return 0 if all_kept else 1

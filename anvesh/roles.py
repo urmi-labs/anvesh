@@ -68,6 +68,41 @@ FAMILIES: dict[str, list[str]] = {
     ],
 }
 
+# Business products whose admins/developers are called "platform" or "cloud" engineers ("Veeva Platform Engineer",
+# "Salesforce Marketing Cloud Engineer"): product work, not infrastructure. Not plain "oracle" (Oracle Cloud
+# Infrastructure is infra) or "adobe"/"dynamics" (too broad).
+PRODUCT_PLATFORMS = [
+    "veeva", "salesforce", "sfdc", "servicenow", "sap", "workday", "pega", "pegasystems", "oracle ebs",
+    "oracle fusion", "d365", "dynamics 365", "guidewire", "sitecore", "adobe experience", "aem", "hubspot", "appian", "mulesoft", "sharepoint",
+    "power platform", "outsystems", "mendix", "marketing cloud", "commerce cloud", "netsuite", "zoho", "duck creek",
+]
+
+# A family word that means something else when one of these words is also in the title. The match is ignored
+# (the title may still match another word of the family). Maintained by the project, like FAMILIES.
+VETOES: dict[str, list[str]] = {
+    # SRE at Meta, but also factory / test / media work: "M&S Test Case Development and Production Engineer/Analyst"
+    "production engineer": [
+        "analyst", "test", "testing", "test case", "m&s", "manufacturing", "mechanical", "process", "plant",
+        "quality", "chemical", "assembly", "video", "media", "broadcast", "audio", "film", "content",
+    ],
+    "infrastructure": [
+        "civil", "construction", "structural", "highway", "road", "rail", "railway", "water", "utilities",
+        "electrical", "transport", "bridge", "sales", "finance", "investment",
+    ],
+    "infra": ["civil", "construction", "sales"],
+    # a software build engineer, not an aircraft / vehicle / site build ("Airframe Build Engineer", Astro Mechanica)
+    "build engineer": [
+        "airframe", "aircraft", "aerospace", "vehicle", "automotive", "mechanical", "hardware", "construction",
+        "site", "prototype", "assembly", "manufacturing", "composite",
+    ],
+    "platform engineer": PRODUCT_PLATFORMS,
+    "platform engineering": PRODUCT_PLATFORMS,
+    "cloud engineer": PRODUCT_PLATFORMS,
+    "cloud developer": PRODUCT_PLATFORMS,
+    "cloud architect": PRODUCT_PLATFORMS,
+    "cloud administrator": PRODUCT_PLATFORMS,
+}
+
 # Common ways people write a family name. Used only for "did you mean ...?", never silently applied.
 ALIASES: dict[str, str] = {
     "site reliability": "sre", "site reliability engineering": "sre", "full stack": "fullstack",
@@ -95,17 +130,35 @@ def compile_words(words: list[str]) -> re.Pattern | None:
 
 
 _FAMILY_PATTERNS = {family: [(w, re.compile(word_pattern(w), re.IGNORECASE)) for w in words] for family, words in FAMILIES.items()}
+_VETO_PATTERNS = {word: compile_words(vetoes) for word, vetoes in VETOES.items()}
+
+
+def veto_in(word: str, title: str) -> str:
+    """The word in the title that cancels family word `word` ("analyst" for "production engineer"), or ''."""
+    pattern = _VETO_PATTERNS.get(word)
+    hit = pattern.search(title) if pattern else None
+    return hit.group(0) if hit else ""
 
 
 def families_in(title: str) -> dict[str, str]:
-    """Every family the title belongs to -> the first word that matched. {} = no family."""
+    """Every family the title belongs to -> the first word that matched (and was not vetoed). {} = no family."""
     found: dict[str, str] = {}
     for family, patterns in _FAMILY_PATTERNS.items():
         for word, pattern in patterns:
-            if pattern.search(title):
+            if pattern.search(title) and not veto_in(word, title):
                 found[family] = word
                 break
     return found
+
+
+def vetoed_in(title: str) -> list[tuple[str, str]]:
+    """(family word, veto word) for every family word in the title that a veto cancelled: for `anvesh explain`."""
+    out = []
+    for patterns in _FAMILY_PATTERNS.values():
+        for word, pattern in patterns:
+            if pattern.search(title) and (veto := veto_in(word, title)):
+                out.append((word, veto))
+    return out
 
 
 def suggest(name: str) -> str | None:

@@ -91,3 +91,24 @@ def test_seniority_words_are_whole_words():
 )
 def test_reasons_in_plain_words(title, reason):
     assert make().decide(title).reason == reason
+
+
+# --- Session 51: misses found in the jobs sent 2026-12-03/04 ---
+
+def test_session51_title_misses():
+    from anvesh.profile import Profile
+    f = TitleFilter(Profile.model_validate({"roles": ["devops", "sre", "platform", "cloud"], "experience_years": 1,
+                                            "based_in": "india", "locations": ["india", "remote"], "visa": True}))
+    dropped = ["Principle Devops Platform Engineer", "Engineer 4 - Site Reliability Engineering", "DevOps Manager",
+               "Airframe Build Engineer (Early Career)", "Veeva Platform Engineer - CTI MD",
+               "M&S Test Case Development and Production Engineer/Analyst", "Engineer 3 - DevOps"]
+    kept = ["DevOps Engineer", "Associate Site Reliability Engineer", "Build Engineer", "Production Engineer",
+            "Cloud Operations Engineer (L1)", "Founding Infrastructure Engineer", "Jr Engineer - Cloud Operations"]
+    assert [t for t in dropped if f.decide(t).kept] == []
+    assert [t for t in kept if not f.decide(t).kept] == []
+
+
+def test_years_in_a_title_need_no_experience_word():
+    from anvesh.years import years_asked
+    assert years_asked("", title="Software Engineer - SRE/Devops, CI/CD - 7 to 10 years").years == 7
+    assert years_asked("Founded 10 years ago.") is None  # descriptions still need "experience" nearby

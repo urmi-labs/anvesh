@@ -738,6 +738,24 @@ keeps its ↳ lines; _items checks bullets == stories + jobs, else no split) int
 down to one item; one item still too big goes without its ↳ lines (_bare). Other errors (429, network) are not
 split. Each split logs "Telegram said too big (N entities, M chars)" to stderr: read those lines to learn the real
 limit, then MAX_ENTITIES can be set to match (fewer rejected sends). 683 tests.
+Session 50c (2026-12-04 08:45 IST run 47259310699, green): "Telegram said too big (55 entities, 2229 chars)": rejected
+at 55 by our count, so the cap is not a plain entity count (maybe total hidden-URL length; Google News links are long).
+Split-and-retry handles it; collect more "too big" lines before tuning MAX_ENTITIES.
+Session 51 (2026-12-04, alert-quality review of the 46 jobs sent 2026-12-03/04): 7 were junk, all now dropped, the
+other 39 unchanged (replayed against state seen_jobs). 1) roles.VETOES: a family word that means another job when
+another word is in the title is ignored: "production engineer" + analyst/test/M&S/manufacturing/media...;
+"infrastructure"/"infra" + civil/construction/sales...; "build engineer" + airframe/aircraft/vehicle/hardware...;
+"platform engineer(ing)" and cloud engineer/developer/architect/administrator + PRODUCT_PLATFORMS (Veeva, Salesforce,
+SAP, ServiceNow, Workday, Pega, Guidewire, AEM, D365, ...; not plain oracle/adobe/dynamics: OCI is infra).
+`anvesh explain` prints "ignored 'word': 'veto' in the title means another kind of job" (roles.vetoed_in).
+2) gate `clearance` (TitleFilter.check_clearance, locations.clearance_needed, after years, before location): an ad
+needing US citizenship / green card / ITAR / TS/SCI / Secret / public trust / polygraph, or UK SC/DV/NPPV / UK
+nationals, is dropped unless based_in is that country; a clearance with no country named is dropped unless the
+job's location covers based_in. "no clearance required" / "citizenship not required" / "do not need a clearance"
+do not count. For the ARiA "Linux Infrastructure Engineer / ISSO" (HN, onsite Madison VA) kind of job.
+3) years in a TITLE need no "experience" word (years_asked(summary, title=title)): "SRE/Devops ... - 7 to 10 years".
+4) SENIORITY: principle (misspelling), engineer 2/3/4, devops/sre/infrastructure/platform/cloud manager.
+Users still add their own drop words in profile advanced.exclude. 710 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

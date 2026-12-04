@@ -205,3 +205,48 @@ def test_us_city_state_codes():
     assert "united states" not in parse_places("Berlin, DE").places  # Germany, not Delaware
     assert "united states" not in parse_places("Pune, IN").places  # India, not Indiana
     assert parse_places("remote or onsite").unclear  # lower-case words are not state codes
+
+
+# --- citizenship / security clearance (Session 51) ---
+
+@pytest.mark.parametrize(
+    "summary, country",
+    [
+        ("Must be a US citizen with an active Secret clearance.", "united states"),
+        ("Candidates must hold TS/SCI with polygraph.", "united states"),
+        ("This position requires access to ITAR-controlled data.", "united states"),
+        ("Green card holders only.", "united states"),
+        ("SC clearance required for this role.", "united kingdom"),
+        ("Ability to obtain a security clearance.", None),
+    ],
+)
+def test_clearance_needed(summary, country):
+    from anvesh.locations import clearance_needed
+    hit = clearance_needed(summary)
+    assert hit is not None and hit[0] == country
+
+
+@pytest.mark.parametrize("summary", [
+    "No security clearance required.", "US citizenship not required.", "You do not need a security clearance.",
+    "We sponsor visas and help with relocation.", "Our customers are in the US.", "",
+])
+def test_no_clearance(summary):
+    from anvesh.locations import clearance_needed
+    assert clearance_needed(summary) is None
+
+
+def test_clearance_drops_onsite_us_job_even_with_visa_words():
+    # the ARiA "Linux Infrastructure Engineer / ISSO" kind of job (HN, 2026-12-04): onsite US, VISA in the post
+    job = jobat("Madison, VA", region="GLOBAL", remote=False,
+                summary="ONSITE | VISA sponsorship. Must be a U.S. citizen able to obtain a Secret clearance.")
+    result = filter_jobs([job], me())
+    [(_, decision)] = result.dropped
+    assert decision.gate == "clearance" and "united states" in decision.reason
+
+
+def test_clearance_of_your_own_country_is_fine():
+    us = me(based_in="united states", locations=["united states", "remote"])
+    assert us.check_clearance(jobat("United States", summary="Must be a US citizen.")) is None
+    # a clearance with no country named: fine when the job is in your country, dropped when it is not
+    assert me().check_clearance(jobat("India", summary="Must hold a security clearance.")) is None
+    assert me().check_clearance(jobat("Germany", summary="Must hold a security clearance.")) is not None

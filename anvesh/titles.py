@@ -9,10 +9,12 @@ Checks, in order (first one that decides wins):
                                    no family at all -> advanced.unmatched (drop by default)
 Then, for jobs whose title passed (filter_jobs):
 5. years asked in title or description > experience_years + advanced.years_slack -> drop
-6. location: anywhere / region covering your country / your listed countries -> keep; remote limited to
+6. clearance: the ad needs citizenship or a security clearance of a country you are not in -> drop
+   (no visa can fix it; "no clearance required" does not count)
+7. location: anywhere / region covering your country / your listed countries -> keep; remote limited to
    other regions -> drop; onsite abroad -> keep only if visa: true and the ad offers sponsorship or
    relocation; unclear location -> keep (falls back to the source's region code first)
-7. freshness: posted more than jobs.hours ago (+ source lag_hours) -> drop; no posted date ->
+8. freshness: posted more than jobs.hours ago (+ source lag_hours) -> drop; no posted date ->
    counted from first seen (seen_jobs table), so it is alerted once and dropped when stale
 """
 
@@ -27,7 +29,8 @@ from anvesh.timezones import fmt, outside, ranges_in, user_offset
 from anvesh.profile import Profile
 from anvesh.roles import families_in, word_pattern
 from anvesh.dedupe import normalise_link
-from anvesh.locations import SOURCE_REGIONS, Places, countries_of, covers, mentions_sponsorship, parse_places
+from anvesh.locations import (SOURCE_REGIONS, Places, clearance_needed, countries_of, covers, mentions_sponsorship,
+                              parse_places)
 from anvesh.state import from_iso
 from anvesh.years import years_asked
 
@@ -37,11 +40,12 @@ if TYPE_CHECKING:
 # Title words that mean a job wants more experience: (minimum years, words). Maintained by the project,
 # like the role families. "II" needs 2 years, "Senior" 3, "Staff" 5, "Director" 8.
 SENIORITY: list[tuple[int, list[str]]] = [
-    (2, ["ii", "sde 2", "swe 2", "level 2", "l4"]),
+    (2, ["ii", "sde 2", "swe 2", "level 2", "l4", "engineer 2"]),
     (3, ["senior", "sr", "lead", "tech lead", "team lead"]),
-    (4, ["iii", "sde 3", "swe 3", "level 3", "l5"]),
-    (5, ["staff", "principal", "architect", "engineering manager"]),
-    (6, ["iv", "l6"]),
+    (4, ["iii", "sde 3", "swe 3", "level 3", "l5", "engineer 3"]),
+    (5, ["staff", "principal", "principle", "architect", "engineering manager", "devops manager", "sre manager",
+         "infrastructure manager", "platform manager", "cloud manager"]),  # "principle": a common misspelling
+    (6, ["iv", "l6", "engineer 4"]),
     (8, ["director", "head of", "vp", "vice president", "chief", "cto", "cio", "ciso"]),
 ]
 
@@ -49,7 +53,7 @@ SENIORITY: list[tuple[int, list[str]]] = [
 @dataclass(frozen=True)
 class Decision:
     kept: bool
-    gate: str  # avoided | timezone | salary | exclude | seniority | keep | role | other_role | no_role | years_asked | location | too_old | stale
+    gate: str  # avoided | clearance | timezone | salary | exclude | seniority | keep | role | other_role | no_role | years_asked | location | too_old | stale
     word: str = ""  # the title word that decided it
     family: str = ""  # role family involved, if any
     min_years: int = 0  # seniority / years_asked: years the job implies
@@ -62,7 +66,7 @@ class Decision:
             return f"dropped: your exclude word '{self.word}'"
         if self.gate == "seniority":
             return f"dropped: too senior ('{self.word}' usually means {self.min_years}+ years)"
-        if self.gate in ("location", "avoided", "salary", "timezone"):
+        if self.gate in ("location", "avoided", "salary", "timezone", "clearance"):
             return f"dropped: {self.note}"
         if self.gate == "too_old":
             return f"dropped: posted {self.age_hours}h ago, older than {self.word}"
@@ -131,11 +135,30 @@ class TitleFilter:
 
     def check_years(self, title: str, summary: str = "") -> Decision | None:
         """A drop Decision if the job asks for more years than allowed, else None. keep words do not rescue it."""
-        asked = years_asked(title, summary)
+        asked = years_asked(summary, title=title)
         limit = self.profile.experience_years + self.profile.advanced.years_slack
         if asked is not None and asked.years > limit:
             return Decision(False, "years_asked", word=asked.phrase, min_years=asked.years)
         return None
+
+    def check_clearance(self, signal: "Signal") -> Decision | None:
+        """A drop Decision if the job needs a citizenship or security clearance of a country you are not in.
+        A clearance with no country named counts for the job's own location: kept if that covers you."""
+        hit = clearance_needed(signal.title, signal.summary)
+        if hit is None:
+            return None
+        country, phrase = hit
+        home = self.profile.based_in
+        if country is not None:
+            if country == home:
+                return None
+            note = f"needs {country} citizenship or clearance ('{phrase}')"
+        else:
+            places = parse_places(signal.location)
+            if not places.unclear and covers(places, home):
+                return None
+            note = f"needs a security clearance ('{phrase}')"
+        return Decision(False, "clearance", word=phrase, note=note)
 
     def check_location(self, signal: "Signal") -> Decision | None:
         """A drop Decision if the job's location does not work for the user, else None."""
@@ -232,7 +255,7 @@ def filter_jobs(
     signals: list["Signal"], title_filter: TitleFilter, freshness: Freshness | None = None
 ) -> JobsResult:
     """Split job signals into kept and dropped, each with the Decision that says why.
-    Order: title, avoided industry/company, years asked, location, time zone, salary, then freshness (only jobs that passed the first two are recorded)."""
+    Order: title, avoided industry/company, years asked, clearance, location, time zone, salary, then freshness (only jobs that passed the first two are recorded)."""
     result = JobsResult(kept=[], dropped=[])
     for signal in signals:
         decision = title_filter.decide(signal.title)
@@ -240,6 +263,8 @@ def filter_jobs(
             decision = title_filter.check_avoid(signal) or decision
         if decision.kept:
             decision = title_filter.check_years(signal.title, signal.summary) or decision
+        if decision.kept:
+            decision = title_filter.check_clearance(signal) or decision
         if decision.kept:
             decision = title_filter.check_location(signal) or decision
         if decision.kept:

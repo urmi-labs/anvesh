@@ -47,13 +47,16 @@ def _near_experience(text: str, start: int, end: int) -> bool:
     return bool(_EXPERIENCE.search(" ".join(before + after)))
 
 
-def years_asked(*texts: str) -> YearsAsked | None:
-    """The smallest experience ask found in any of the texts, or None."""
+def years_asked(*texts: str, title: str = "") -> YearsAsked | None:
+    """The smallest experience ask found in any of the texts, or None.
+
+    title: a job title. A number of years in a title is always an experience ask ("SRE - 7 to 10 years"), so
+    there it needs no "experience" word nearby."""
     found: list[YearsAsked] = []
-    for text in texts:
+    for text, need_context in [(title, False)] + [(t, True) for t in texts]:
         for match in _YEARS.finditer(text or ""):
             years = _number(match.group(1))
-            if years > MAX_YEARS or not _near_experience(text, match.start(), match.end()):
+            if years > MAX_YEARS or (need_context and not _near_experience(text, match.start(), match.end())):
                 continue
             found.append(YearsAsked(years, " ".join(match.group(0).split())))
     return min(found, key=lambda f: f.years) if found else None

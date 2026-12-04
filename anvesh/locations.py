@@ -254,3 +254,40 @@ def mentions_sponsorship(*texts: str) -> bool:
     if _NO_SPONSOR.search(text):
         return False
     return bool(_SPONSOR.search(text))
+
+
+# --- citizenship or security clearance in a job ad -----------------------------------------------
+# A job that needs a country's citizenship or security clearance is closed to anyone from elsewhere: no visa
+# sponsorship can fix it. (country, pattern); country None = a clearance of the job's own country.
+_CLEARANCE: list[tuple[str | None, re.Pattern]] = [
+    ("united states", re.compile(
+        r"\b(u\.?s\.?|united states|american)\s+(citizen\w*|nationals?|persons?)\b"
+        r"|\bcitizens? of the (u\.?s\.?a?|united states)\b|\bgreen card (holders?|required)\b|\bitar\b"
+        r"|\bts\s*/\s*sci\b|\btop[- ]secret\b|\b(active )?secret clearance\b|\bpublic trust\b"
+        r"|\bdod (secret |security )?clearance\b|\bpolygraph\b",
+        re.IGNORECASE)),
+    ("united kingdom", re.compile(
+        r"\b(sc|dv|nppv)[- ]?(clearance|cleared|clearable)\b|\b(uk|british) (nationals?|citizens?)( only)?\b",
+        re.IGNORECASE)),
+    (None, re.compile(
+        r"\bsecurity clearance\b|\bclearance (is )?required\b|\b(obtain|hold|maintain)\s+(a |an |the )?(\w+ )?clearance\b",
+        re.IGNORECASE)),
+]
+_NO_CLEARANCE = re.compile(
+    r"\b(no|without)\s+(\w+\s+){0,2}?(clearance|citizenship)\b"
+    r"|\b(do(es)?n't|do(es)? not) (need|require) (a |an |any )?(\w+ )?(clearance|citizenship)\b"
+    r"|\b(clearance|citizenship) (is )?not (required|needed|necessary)\b",
+    re.IGNORECASE,
+)
+
+
+def clearance_needed(*texts: str) -> tuple[str | None, str] | None:
+    """(country or None, the phrase) if the ad needs a citizenship or security clearance, else None.
+    None also when the ad says none is needed ("no clearance required")."""
+    text = " ".join(t for t in texts if t)
+    if not text or _NO_CLEARANCE.search(text):
+        return None
+    for country, pattern in _CLEARANCE:
+        if hit := pattern.search(text):
+            return country, hit.group(0)
+    return None
