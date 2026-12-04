@@ -32,6 +32,7 @@ BOARD_LINKS = [
     ("smartrecruiters", re.compile(r"(?:jobs|careers)\.smartrecruiters\.com/([A-Za-z0-9][A-Za-z0-9_-]*)")),
     ("personio", re.compile(r"\b([a-z0-9][a-z0-9-]*)\.jobs\.personio\.(?:de|com)")),
     ("gem", re.compile(r"jobs\.gem\.com/([A-Za-z0-9][A-Za-z0-9_-]*)")),
+    ("keka", re.compile(r"\b([a-z0-9][a-z0-9-]*)\.keka\.com/careers")),
 ]
 NOT_SLUGS = {"embed", "api", "j", "o", "v0", "v1", "jobs", "www", "careers", "static", "assets", "app", "widget"}
 LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")

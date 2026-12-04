@@ -763,6 +763,20 @@ an infra profile; the old "your pick wins" keep is overridden by this decision).
 "process manager" (ITIL process roles). Replayed on the 46 sent jobs: 13 dropped, 33 kept, all infra. Still kept on
 purpose: AI Platform Engineer, Cloud & AI Platform Engineer, Storage Platform Engineer, Enterprise Platform Engineer.
 711 tests.
+Session 52 (2026-12-04): techfundingnews direct /feed/ 403 to GitHub Actions since 2026-12-03 -> private sources.yaml
+google_news "site:techfundingnews.com (raises OR funding OR secures)" (23 items/7d, pushed). J4 probe from the
+maintainer's machine (~/ats-probe): KEKA hr.keka.com robots.txt "Disallow: / Allow: /careers/";
+/careers/api/jobs/default/active = JSON list (41 jobs: id, title, publishedOn, publishedSinceDays, jobLocations
+[{city, state, countryCode, countryName}], experience, description, salaryRange, skillNames, jobNumber);
+/careers/api/organization/default/careerportalinfo (990 B; name field not seen yet: _keka_name tries common keys,
+else job-text check). BUILT: careers._keka (ATS "keka", last in settings careers.ats; job link
+https://<slug>.keka.com/careers/jobdetails/<id>; posted = publishedOn; portfolio BOARD_LINKS finds <slug>.keka.com/careers).
+Only /careers/ paths are requested (test). Not-found records get Keka tried once (untried, partial).
+ZOHO RECRUIT: careers.zohorecruit.com/jobs/Careers is a 2.6 KB JS shell; /jobs/Careers/rss is the same shell (no feed);
+robots.txt allows /recruit/Portal.na, ViewJob.na, PortalDetail.na, /recruit/downloadrssfeed: next probe = find the
+downloadrssfeed parameters (career site "save search as RSS"). DARWINBOX: /robots.txt answers the SPA HTML (no robots
+file), /ms/candidate/careers is a 951 B shell with no script names found: next probe = the JS bundle / XHR it calls;
+no public API documented (their APIs need a key + basic auth). 716 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

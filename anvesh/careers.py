@@ -9,6 +9,8 @@ Every ATS here publishes free, keyless data for exactly this (what their careers
   SmartRecruiters  https://api.smartrecruiters.com/v1/companies/<slug>/postings             (has company.name)
   Personio         https://<slug>.jobs.personio.de/xml                                      (XML, no name)
   Gem              https://api.gem.com/job_board/v0/<slug>/job_posts/                        (no name)
+  Keka             https://<slug>.keka.com/careers/api/jobs/default/active                  (+ careerportalinfo: name)
+                   (Indian HR suite; robots.txt allows only /careers/, checked 2026-12-04)
 A board is found by trying slugs: the source's own slug for the company (yc-oss), its website's domain
 (resend.com -> resend), then slugs made from the startup's name. A slug can belong to another company with
 the same name, so every board is checked: where the ATS states the company name it must match (whole
@@ -38,10 +40,11 @@ BOARD_PAGES = {
     "smartrecruiters": "https://careers.smartrecruiters.com/{slug}",
     "personio": "https://{slug}.jobs.personio.de/",
     "gem": "https://jobs.gem.com/{slug}",
+    "keka": "https://{slug}.keka.com/careers/",
 }
 ATS_NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workable": "Workable",
              "recruitee": "Recruitee", "smartrecruiters": "SmartRecruiters", "personio": "Personio",
-             "gem": "Gem"}
+             "gem": "Gem", "keka": "Keka"}
 MAX_XML_BYTES = 3_000_000  # Personio XML: larger answers are not a startup's job list
 
 
@@ -369,9 +372,59 @@ def _gem(slug: str, http: Http, name: str) -> Board | None:
     return Board("gem", slug, _named_in_jobs(name, jobs), jobs)
 
 
+def _keka_place(where) -> str:
+    """Keka jobLocations entry {city, state, countryName, name} -> 'Hyderabad, India'."""
+    if not isinstance(where, dict):
+        return ""
+    city = clean_text(where.get("city") or where.get("name"))
+    country = clean_text(where.get("countryName"))
+    return ", ".join(p for p in (city, country) if p)
+
+
+def _keka_name(info) -> str:
+    """The organisation name from careerportalinfo, whatever the field is called."""
+    if not isinstance(info, dict):
+        return ""
+    for key in ("organizationName", "organisationName", "companyName", "orgName", "name", "title"):
+        if isinstance(info.get(key), str) and info[key].strip():
+            return info[key]
+    for value in info.values():  # sometimes nested: {"data": {...}}
+        if isinstance(value, dict) and (found := _keka_name(value)):
+            return found
+    return ""
+
+
+def _keka(slug: str, http: Http, name: str) -> Board | None:
+    """Keka Hire careers portal (<slug>.keka.com/careers): JSON list of active jobs, posted date publishedOn."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
+        return None  # a Keka slug is a subdomain
+    data = _json(http.get(f"https://{slug}.keka.com/careers/api/jobs/default/active"))
+    if not isinstance(data, list):
+        return None
+    jobs = []
+    for job in data:
+        if not isinstance(job, dict):
+            continue
+        title, job_id = clean_text(job.get("title")), job.get("id")
+        if not title or not job_id:
+            continue
+        places = [_keka_place(w) for w in job.get("jobLocations") or [] if isinstance(w, dict)]
+        place = "; ".join(p for p in places if p)
+        text = " ".join(str(job.get(k) or "") for k in ("experience", "description"))
+        remote = True if re.search(r"\bremote\b", f"{title} {place}", re.IGNORECASE) else None
+        jobs.append(Signal(f"keka:{slug}", title, f"https://{slug}.keka.com/careers/jobdetails/{job_id}", "Keka",
+                           parse_date(job.get("publishedOn")), "GLOBAL", _plain(text), kind="job", company=name,
+                           location=place, remote=remote))
+    if not jobs:
+        return None
+    info = _json(http.get(f"https://{slug}.keka.com/careers/api/organization/default/careerportalinfo"))
+    org = _keka_name(info)
+    return Board("keka", slug, _same_name(name, org) if org else _named_in_jobs(name, jobs), jobs)
+
+
 ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby, "workable": _workable,
        "recruitee": _recruitee, "smartrecruiters": _smartrecruiters, "personio": _personio,
-       "gem": _gem}
+       "gem": _gem, "keka": _keka}
 
 
 def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:
