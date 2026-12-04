@@ -11,6 +11,8 @@ Every ATS here publishes free, keyless data for exactly this (what their careers
   Gem              https://api.gem.com/job_board/v0/<slug>/job_posts/                        (no name)
   Keka             https://<slug>.keka.com/careers/api/jobs/default/active                  (+ careerportalinfo: name)
                    (Indian HR suite; robots.txt allows only /careers/, checked 2026-12-04)
+  Zoho Recruit     https://<slug>.zohorecruit.in/jobs/Careers (also .com): the jobs are JSON in a hidden <input>
+                   of the careers page; <title> "Jobs at <company>" (robots.txt allows /jobs/*, checked 2026-12-04)
 A board is found by trying slugs: the source's own slug for the company (yc-oss), its website's domain
 (resend.com -> resend), then slugs made from the startup's name. A slug can belong to another company with
 the same name, so every board is checked: where the ATS states the company name it must match (whole
@@ -41,11 +43,14 @@ BOARD_PAGES = {
     "personio": "https://{slug}.jobs.personio.de/",
     "gem": "https://jobs.gem.com/{slug}",
     "keka": "https://{slug}.keka.com/careers/",
+    "zoho": "https://{slug}/jobs/Careers",  # slug is the whole host: selah.zohorecruit.in
 }
 ATS_NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workable": "Workable",
              "recruitee": "Recruitee", "smartrecruiters": "SmartRecruiters", "personio": "Personio",
-             "gem": "Gem", "keka": "Keka"}
+             "gem": "Gem", "keka": "Keka", "zoho": "Zoho Recruit"}
 MAX_XML_BYTES = 3_000_000  # Personio XML: larger answers are not a startup's job list
+MAX_ZOHO_BYTES = 6_000_000  # a Zoho Recruit careers page is ~1.7 MB of scripts around the job list
+ZOHO_HOSTS = ("zohorecruit.in", "zohorecruit.com")  # data centres tried for a guessed slug, India first
 
 
 @dataclass
@@ -422,9 +427,76 @@ def _keka(slug: str, http: Http, name: str) -> Board | None:
     return Board("keka", slug, _same_name(name, org) if org else _named_in_jobs(name, jobs), jobs)
 
 
+_ZOHO_INPUT = re.compile(r"<input\b[^>]*?\bvalue=\"([^\"]*Posting_Title[^\"]*)\"", re.IGNORECASE)
+_ZOHO_TITLE = re.compile(r"<title>\s*Jobs at\s+([^<]+?)\s*</title>", re.IGNORECASE)
+
+
+def zoho_jobs(page: str) -> list[dict]:
+    """The job records a Zoho Recruit careers page carries in a hidden <input value="[{...}]">."""
+    import json  # local: only Zoho needs it here
+
+    for raw in _ZOHO_INPUT.findall(page or ""):
+        try:
+            data = json.loads(html.unescape(raw))
+        except ValueError:
+            continue
+        if isinstance(data, list) and any(isinstance(j, dict) and "Posting_Title" in j for j in data):
+            return [j for j in data if isinstance(j, dict)]
+    return []
+
+
+def _zoho_link_title(title: str) -> str:
+    """'Lead Software Engineer (Full-Stack)' -> 'Lead-Software-Engineer-Full-Stack' (Zoho's job URL style)."""
+    return re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-") or "job"
+
+
+def _zoho(slug: str, http: Http, name: str) -> Board | None:
+    """Zoho Recruit careers site. slug: a whole host (selah.zohorecruit.in) or a guessed name (selah: .in, then .com)."""
+    if "." in slug:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*\.zohorecruit\.(in|com|eu|com\.au|jp)", slug):
+            return None
+        hosts = [slug]
+    elif re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug):
+        hosts = [f"{slug}.{domain}" for domain in ZOHO_HOSTS]
+    else:
+        return None
+    for host in hosts:
+        response = http.get(f"https://{host}/jobs/Careers")
+        if response.status_code != 200 or len(response.content) > MAX_ZOHO_BYTES:
+            continue
+        page = response.text
+        records = zoho_jobs(page)
+        if not records:
+            continue  # "does not exist" page, or a site with no open jobs
+        jobs = []
+        for job in records:
+            if job.get("Publish") is False or job.get("Keep_on_Career_Site") is False:
+                continue
+            title, job_id = clean_text(job.get("Posting_Title") or job.get("Job_Opening_Name")), job.get("id")
+            if not title or not job_id:
+                continue
+            place = ", ".join(p for p in (clean_text(job.get("City")), clean_text(job.get("State")),
+                                          clean_text(job.get("Country"))) if p)
+            remote = job.get("Remote_Job") if isinstance(job.get("Remote_Job"), bool) else None
+            years = clean_text(job.get("Work_Experience"))
+            summary = (f"Work experience: {years}. " if years else "") + _plain(job.get("Job_Description") or "")
+            jobs.append(Signal(f"zoho:{host}", title, f"https://{host}/jobs/Careers/{job_id}/{_zoho_link_title(title)}",
+                               # Date_Opened is a bare date the recruiter sets, often before the job is posted:
+                               # no posted date, so freshness counts from first seen (board watch: every run)
+                               "Zoho Recruit", None, "GLOBAL", summary, kind="job",
+                               company=name, location=place, remote=remote))
+        if not jobs:
+            continue
+        found = _ZOHO_TITLE.search(page)
+        company = html.unescape(found.group(1)) if found else ""
+        verified = _same_name(name, company) if company else _named_in_jobs(name, jobs)
+        return Board("zoho", host, verified, jobs)
+    return None
+
+
 ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby, "workable": _workable,
        "recruitee": _recruitee, "smartrecruiters": _smartrecruiters, "personio": _personio,
-       "gem": _gem, "keka": _keka}
+       "gem": _gem, "keka": _keka, "zoho": _zoho}
 
 
 def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:

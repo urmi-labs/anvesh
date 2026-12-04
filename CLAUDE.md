@@ -777,6 +777,19 @@ robots.txt allows /recruit/Portal.na, ViewJob.na, PortalDetail.na, /recruit/down
 downloadrssfeed parameters (career site "save search as RSS"). DARWINBOX: /robots.txt answers the SPA HTML (no robots
 file), /ms/candidate/careers is a 951 B shell with no script names found: next probe = the JS bundle / XHR it calls;
 no public API documented (their APIs need a key + basic auth). 716 tests.
+Session 52b (2026-12-04, J4 Zoho Recruit): real tenant selah.zohorecruit.in (careers.zohorecruit.com does not exist:
+Zoho answers unknown tenants 200 + "does not exist" page). robots.txt allows /jobs/*, /careers, Portal.na ...;
+/recruit/downloadrssfeed and /recruit/sitemapfeed redirect to Zoho SIGN-IN (out); /jobs/Careers/rss needs a saved
+search id. /jobs/Careers (1.7 MB) carries the jobs as HTML-escaped JSON in a hidden <input value="[...]"> (records:
+id, Posting_Title, Job_Opening_Name, City, State?, Country, Remote_Job, Work_Experience "4-5 years", Job_Type,
+Job_Description (excerpt), Date_Opened "2026-08-10", Publish, Keep_on_Career_Site); <title>Jobs at <company></title>.
+BUILT careers._zoho (ATS "zoho", after keka): slug = whole host (selah.zohorecruit.in); a guessed slug tries .in then
+.com; only *.zohorecruit.(in|com|eu|com.au|jp) hosts. Job link https://<host>/jobs/Careers/<id>/<Title-With-Dashes>.
+published = None ON PURPOSE: Date_Opened is a bare recruiter date, often before posting, so freshness counts from
+first seen (board watch reads every run). Summary "Work experience: N years." for the years rule. Publish false /
+Keep_on_Career_Site false skipped. MAX_ZOHO_BYTES 6 MB. Portfolio BOARD_LINKS finds <host>.zohorecruit.<tld>.
+DARWINBOX: still open: non-browser UA gets a 951 B link-preview stub; waiting for the job-list XHR URL from the
+maintainer's browser (devtools). Park if it needs a token/login. 722 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
