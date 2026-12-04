@@ -43,7 +43,7 @@ SENIORITY: list[tuple[int, list[str]]] = [
     (2, ["ii", "sde 2", "swe 2", "level 2", "l4", "engineer 2", "mid-level", "mid level", "mid-senior", "intermediate"]),
     (3, ["senior", "sr", "lead", "tech lead", "team lead"]),
     (4, ["iii", "sde 3", "swe 3", "level 3", "l5", "engineer 3"]),
-    (5, ["staff", "principal", "principle", "architect", "engineering manager", "devops manager", "sre manager",
+    (5, ["staff", "principal", "principle", "architect", "expert", "engineering manager", "devops manager", "sre manager",
          "infrastructure manager", "platform manager", "cloud manager"]),  # "principle": a common misspelling
     (6, ["iv", "l6", "engineer 4"]),
     (8, ["director", "head of", "vp", "vice president", "chief", "cto", "cio", "ciso"]),

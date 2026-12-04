@@ -863,6 +863,18 @@ line (_check_location_line) + this: drop "the ad says '<phrase>'" when X does no
 sponsored visa lets an onsite job through, never a remote one. Checked for false drops ("must be based in the US or
 India", "in our Bangalore office", "10am PST", "overlap with EST"): kept. 4) SENIORITY 2: mid-level, mid level,
 mid-senior, intermediate (not bare "mid": "Mid Market"). tests/test_location_traps.py holds all cases. 811 tests.
+Session 58 (2026-12-04 evening, maintainer: "filtering is still wrong", "only Adzuna?"). Sent so far: 55 jobs, 40
+Adzuna, 15 others (jobicy 3, ashby careers 3, hn 3, himalayas 2, wwr 2, 4dayweek 1, arbeitnow_uk 1): Adzuna is the
+only India search, global boards mostly fail location / seniority. Wrong sends: EY "DE-Cloud Infrastructure and
+DevOps Engineer-GDSF02" (ad: "industry experience of 6 to 8 years", Senior Technology Lead) and SAP "Platform
+Engineering Expert" (12+ years): Adzuna's API description is a ~500-char SNIPPET. NEW anvesh/fulltext.py +
+Source.full_text (bool): for NEW jobs about to be sent from such a source, the job's own page (link) is read once
+(max 60 a run, live runs only), job_text() = JSON-LD JobPosting description, else visible text cut at "Similar jobs";
+check_years + check_clearance + check_location run again on it; a failing job is not sent and is upserted in
+seen_jobs as sent+silenced with "dropped": reason (never read again); unreadable page = sent as before. Logged as
+"full text: dropped '<title>' (<company>): <reason>". Private sources.yaml: full_text: true on the 5 adzuna_in_*
+sources (robots.txt for www.adzuna.in/details/ checked on the maintainer's machine first). SENIORITY 5 adds
+"expert". 816 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

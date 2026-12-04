@@ -75,6 +75,7 @@ class Source(BaseModel):
     funded_only: bool = False  # hn_thread: keep only posts mentioning YC / seed / Series A / founding / early stage
     company_prefix: bool = False  # rss: titles look like "Company: Job title" (We Work Remotely); split them
     lag_hours: int = 0  # source publishes late; added to the 24-hour limit
+    full_text: bool = False  # jobs: the API sends only a snippet; read each job's own page before sending it
     min_interval_minutes: int = 0  # source's own limit on how often it may be read
     items: str = ""  # json_api: dotted path to the list of records ("jobs", "data", "hits"); "" = top level;
     # list positions are numbers: "props.pageProps.queries.0.data.jobs"

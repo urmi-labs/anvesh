@@ -5,6 +5,7 @@ the run: its error is recorded and the other sources still run.
 """
 
 import os
+import sys
 import re
 import time
 from collections import Counter
@@ -173,6 +174,16 @@ def run_pass(
         sector.kept = kept
     new = [s for s in sector.kept if seen is None or seen.check(s, now) is None]
     new_jobs, reposts = unsent_jobs(jobs, seen_jobs) if jobs is not None else ([], 0)
+    full_names = {s.name for s in sources.sources if s.full_text}
+    if new_jobs and full_names and profile is not None and discover_boards:  # dry runs read no job pages
+        from anvesh.fulltext import full_text_check
+        new_jobs, full_dropped = full_text_check(new_jobs, full_names, TitleFilter(profile), http,
+                                                 log=lambda line: print(line, file=sys.stderr))
+        for job, reason in full_dropped:  # remembered as handled: never read or sent again
+            if seen_jobs is not None:
+                seen_jobs.upsert(normalise_link(job.link), {"sent": to_iso(now), "silenced": True,
+                                                            "dropped": reason, "title": job.title,
+                                                            "company": job.company, "source": job.source}, now=now)
     first_run = first_run_sources(collected.ok, known_sources, now) if silent_first_run else set()
     silenced_stories = [s for s in new if set(s.sources) <= first_run]
     first_boards = watch.first_time if watch is not None else set()
