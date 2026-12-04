@@ -831,6 +831,20 @@ true): same story when both headlines name the same startup (Fingerprint.company
 8 newly merged pairs, all real repeats (Pangram, Talenteo, FoodMarble x2, Olivaw x3, planqc), no wrong merge; the
 46-title live sample still gives 33 stories. Also: an empty careers board reads "careers board (Workable), no open
 jobs right now" instead of "no roles fit you · 0 open". 743 tests.
+Session 56 (2026-12-04 afternoon): runs 12:47 / 15:47 green, no "too big" / "could not parse". Found: GitHub's own
+schedule fired late (12:17 IST) on top of cron-job.org -> removed from private radar.yml (workflow_dispatch only);
+board watch "383 of 669 due boards read, out of time" -> private settings.yaml watch_seconds 320, watch_workers 8,
+watch_max_boards 800, TEMPORARY discover_seconds 300 -> 180 (fresh jobs before backlog; pushed 6335959).
+J4 probe 3 (maintainer's machine, ~/ats-probe3): BREEZY <slug>.breezy.hr/json = JSON list (id, friendly_id, name,
+url, published_date, type{name}, location{name, city, state{name}, country{name}, is_remote}, locations[],
+department, salary, company{name}); TEAMTAILOR <slug>.teamtailor.com/jobs.rss = RSS with pubDate (career.teamtailor.com:
+16 items); RIPPLING ats.rippling.com/api/v2/board/<slug>/jobs = {items[id, name, url, department, locations, language],
+page, pageSize, totalItems, totalPages}, NO date. robots.txt allows all three. PINPOINT: robots.txt DISALLOWS
+postings.json -> not built. BAMBOOHR: vendor tenant redirects home; needs a real company to probe. HOMERUN: HTML only.
+BUILT careers._breezy (verify by company.name), _teamtailor (verify by channel title minus "- Jobs", else job
+texts; location from any <...location|city|country> child, remote from title/place/remote* tags unless none/false),
+_rippling (pages 0..totalPages-1, max 10; published None -> first seen; verify by job texts). ATS order ends
+keka, zoho, breezy, teamtailor, rippling. Portfolio BOARD_LINKS for all three. 748 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

@@ -11,6 +11,10 @@ Every ATS here publishes free, keyless data for exactly this (what their careers
   Gem              https://api.gem.com/job_board/v0/<slug>/job_posts/                        (no name)
   Keka             https://<slug>.keka.com/careers/api/jobs/default/active                  (+ careerportalinfo: name)
                    (Indian HR suite; robots.txt allows only /careers/, checked 2026-12-04)
+  Breezy HR        https://<slug>.breezy.hr/json                                            (company.name)
+  Teamtailor       https://<slug>.teamtailor.com/jobs.rss                                   (channel title)
+  Rippling         https://ats.rippling.com/api/v2/board/<slug>/jobs?page=N                 (no name, no date)
+                   (all three: robots.txt allows these paths, checked 2026-12-04; Pinpoint's robots.txt disallows)
   Zoho Recruit     https://<slug>.zohorecruit.in/jobs/Careers (also .com): the jobs are JSON in a hidden <input>
                    of the careers page; <title> "Jobs at <company>" (robots.txt allows /jobs/*, checked 2026-12-04)
 A board is found by trying slugs: the source's own slug for the company (yc-oss), its website's domain
@@ -44,10 +48,14 @@ BOARD_PAGES = {
     "gem": "https://jobs.gem.com/{slug}",
     "keka": "https://{slug}.keka.com/careers/",
     "zoho": "https://{slug}/jobs/Careers",  # slug is the whole host: selah.zohorecruit.in
+    "breezy": "https://{slug}.breezy.hr/",
+    "teamtailor": "https://{slug}.teamtailor.com/jobs",
+    "rippling": "https://ats.rippling.com/{slug}/jobs",
 }
 ATS_NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workable": "Workable",
              "recruitee": "Recruitee", "smartrecruiters": "SmartRecruiters", "personio": "Personio",
-             "gem": "Gem", "keka": "Keka", "zoho": "Zoho Recruit"}
+             "gem": "Gem", "keka": "Keka", "zoho": "Zoho Recruit",
+             "breezy": "Breezy HR", "teamtailor": "Teamtailor", "rippling": "Rippling"}
 MAX_XML_BYTES = 3_000_000  # Personio XML: larger answers are not a startup's job list
 MAX_ZOHO_BYTES = 6_000_000  # a Zoho Recruit careers page is ~1.7 MB of scripts around the job list
 ZOHO_HOSTS = ("zohorecruit.in", "zohorecruit.com")  # data centres tried for a guessed slug, India first
@@ -494,9 +502,136 @@ def _zoho(slug: str, http: Http, name: str) -> Board | None:
     return None
 
 
+_SUBDOMAIN = re.compile(r"[a-z0-9][a-z0-9-]*")
+RIPPLING_MAX_PAGES = 10  # 20 jobs a page; a startup board is far smaller
+
+
+def _place(where) -> str:
+    """A location given as text or as {name | city, state, country: {name} | text} -> 'Pune, India'."""
+    if isinstance(where, str):
+        return clean_text(where)
+    if not isinstance(where, dict):
+        return ""
+    if where.get("name") and isinstance(where["name"], str):
+        return clean_text(where["name"])
+    country = where.get("country")
+    country = country.get("name") if isinstance(country, dict) else country
+    state = where.get("state")
+    state = state.get("name") if isinstance(state, dict) else state
+    return ", ".join(clean_text(p) for p in (where.get("city"), state, country) if isinstance(p, str) and p.strip())
+
+
+def _remote_from(*values) -> bool | None:
+    text = " ".join(str(v) for v in values if v)
+    return True if re.search(r"\bremote\b", text, re.IGNORECASE) else None
+
+
+def _breezy(slug: str, http: Http, name: str) -> Board | None:
+    """Breezy HR: <slug>.breezy.hr/json, a JSON list of published positions with published_date."""
+    if not _SUBDOMAIN.fullmatch(slug):
+        return None
+    data = _json(http.get(f"https://{slug}.breezy.hr/json"))
+    if not isinstance(data, list):
+        return None
+    jobs, company = [], ""
+    for job in data:
+        if not isinstance(job, dict):
+            continue
+        title, link = clean_text(job.get("name")), job.get("url") or ""
+        if not title or not link:
+            continue
+        where = job.get("location") or {}
+        places = [_place(w) for w in job.get("locations") or [] if w] or [_place(where)]
+        place = "; ".join(p for p in places if p)
+        remote = True if isinstance(where, dict) and where.get("is_remote") else _remote_from(title, place)
+        kind = job.get("type")
+        kind = kind.get("name") if isinstance(kind, dict) else kind
+        info = job.get("company")
+        company = company or (clean_text(info.get("name")) if isinstance(info, dict) else "")
+        summary = " ".join(str(x) for x in (kind, job.get("salary")) if x)
+        jobs.append(Signal(f"breezy:{slug}", title, link, "Breezy HR", parse_date(job.get("published_date")),
+                           "GLOBAL", _plain(summary), kind="job", company=name, location=place, remote=remote))
+    if not jobs:
+        return None
+    return Board("breezy", slug, _same_name(name, company) if company else _named_in_jobs(name, jobs), jobs)
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _teamtailor(slug: str, http: Http, name: str) -> Board | None:
+    """Teamtailor career site RSS: <slug>.teamtailor.com/jobs.rss; pubDate is the posted date."""
+    import xml.etree.ElementTree as ET  # local: only XML boards need it
+
+    if not _SUBDOMAIN.fullmatch(slug):
+        return None
+    response = http.get(f"https://{slug}.teamtailor.com/jobs.rss")
+    if response.status_code != 200 or len(response.content) > MAX_XML_BYTES or b"<item" not in response.content:
+        return None
+    try:
+        root = ET.fromstring(response.content)
+    except ET.ParseError:
+        return None
+    channel = root.find("channel")
+    company = clean_text(channel.findtext("title")) if channel is not None else ""
+    jobs = []
+    for item in root.iter("item"):
+        title, link = clean_text(item.findtext("title")), clean_text(item.findtext("link"))
+        if not title or not link:
+            continue
+        places, remote_words = [], []
+        for child in item.iter():
+            tag = _local(child.tag)
+            if any(w in tag for w in ("location", "city", "country")) and child.text and child.text.strip():
+                places.append(clean_text(child.text))
+            if "remote" in tag:
+                remote_words.append(f"{tag} {child.text or ''}")
+        place = ", ".join(dict.fromkeys(places))
+        remote = _remote_from(title, place, *[w for w in remote_words if not re.search(r"\bnone\b|\bfalse\b", w)])
+        jobs.append(Signal(f"teamtailor:{slug}", title, link, "Teamtailor", parse_date(item.findtext("pubDate")),
+                           "GLOBAL", _plain(item.findtext("description") or ""), kind="job", company=name,
+                           location=place, remote=remote))
+    if not jobs:
+        return None
+    verified = _same_name(name, re.sub(r"\s*[-|–]?\s*(jobs|careers|career site)\b.*$", "", company, flags=re.I)) \
+        if company else False
+    return Board("teamtailor", slug, verified or _named_in_jobs(name, jobs), jobs)
+
+
+def _rippling(slug: str, http: Http, name: str) -> Board | None:
+    """Rippling ATS board API (paginated JSON). It gives no posted date: freshness counts from first seen."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", slug):
+        return None
+    jobs, page, pages = [], 0, 1
+    while page < min(pages, RIPPLING_MAX_PAGES):
+        data = _json(http.get(f"https://ats.rippling.com/api/v2/board/{slug}/jobs?page={page}"))
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            break
+        pages = data.get("totalPages") if isinstance(data.get("totalPages"), int) else 1
+        for job in data["items"]:
+            if not isinstance(job, dict):
+                continue
+            title, link = clean_text(job.get("name")), job.get("url") or ""
+            if not title or not link:
+                continue
+            places = [_place(w) for w in job.get("locations") or []]
+            place = "; ".join(p for p in places if p)
+            kinds = [str(w.get("workplaceType", "")) for w in job.get("locations") or [] if isinstance(w, dict)]
+            dept = job.get("department")
+            dept = dept.get("name") if isinstance(dept, dict) else dept
+            jobs.append(Signal(f"rippling:{slug}", title, link, "Rippling", None, "GLOBAL", _plain(str(dept or "")),
+                               kind="job", company=name, location=place, remote=_remote_from(place, *kinds)))
+        page += 1
+    if not jobs:
+        return None
+    return Board("rippling", slug, _named_in_jobs(name, jobs), jobs)
+
+
 ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby, "workable": _workable,
        "recruitee": _recruitee, "smartrecruiters": _smartrecruiters, "personio": _personio,
-       "gem": _gem, "keka": _keka, "zoho": _zoho}
+       "gem": _gem, "keka": _keka, "zoho": _zoho,
+       "breezy": _breezy, "teamtailor": _teamtailor, "rippling": _rippling}
 
 
 def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:
