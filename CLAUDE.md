@@ -875,6 +875,9 @@ seen_jobs as sent+silenced with "dropped": reason (never read again); unreadable
 "full text: dropped '<title>' (<company>): <reason>". Private sources.yaml: full_text: true on the 5 adzuna_in_*
 sources (robots.txt for www.adzuna.in/details/ checked on the maintainer's machine first). SENIORITY 5 adds
 "expert". 816 tests.
+Session 58b: www.adzuna.in answers 403 (919 B) to a non-browser user agent, robots.txt included -> full_text switched
+OFF for the adzuna_in_* sources (no browser disguise, ever). The feature stays for sources that allow their pages.
+Adzuna senior leaks (asks below the ~500-char snippet) remain possible; title seniority words still apply.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
