@@ -53,7 +53,10 @@ def parse_cards(page: str, card: str, fields: dict[str, str]) -> list[dict[str, 
     for block in page.split(card)[1:]:
         tag = block.split(">", 1)[0]
         attrs = {k: htmlmod.unescape(v).strip() for k, v in ATTR.findall(tag)}
-        rows.append({name: _card_value(block, attrs, spec) for name, spec in fields.items()})
+        row = {name: _card_value(block, attrs, spec) for name, spec in fields.items()}
+        if re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)+", row.get("name", "")):  # an id like "convin-ai" (India Quotient)
+            row["name"] = name_from_slug(row["name"])
+        rows.append(row)
     return rows
 
 

@@ -159,3 +159,28 @@ def test_raise_without_money_is_not_funding(title, kept):
     from anvesh.signals import Signal
     signal = Signal("ettech", title, "https://x.example/a", "Pub", None, "IN")
     assert (FundingMatcher(FundingFilter()).check(signal) is None) is kept
+
+
+# --- Session 53: investors raising their own funds are not startup raises (alert of 2026-12-04 09:47) ---
+
+import pytest as _pt
+
+
+@_pt.mark.parametrize("title, dropped", [
+    ("T. Rowe Price raises $880M for late-stage startups", True),
+    ("Revolut backer Balderton in talks to raise $1.5B across two funds: Report", True),
+    ("Khosla Ventures files to raise more than $6B across three new funds", True),
+    ("Elevation Capital raises $400M for its ninth fund", True),
+    ("Lightspeed raises $9B venture fund", True),
+    ("Accel raises $650M fund for India", True),
+    ("Inference startup Baseten raises $3B at $30B valuation", False),
+    ("Zepto raises $200M from growth fund Motilal Oswal", False),
+    ("Acme raises $5M to fund expansion into Europe", False),
+    ("Acme raises $8M led by fund X", False),
+    ("Platform for founders raises $3M seed", False),
+])
+def test_investor_fund_raises_are_excluded(title, dropped):
+    import re as _re
+
+    from anvesh.config import DEFAULT_EXCLUDE
+    assert any(_re.search(p, title, _re.IGNORECASE) for p in DEFAULT_EXCLUDE) is dropped

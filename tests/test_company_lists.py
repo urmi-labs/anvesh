@@ -204,3 +204,11 @@ def test_example_entries_parse_the_fixtures_shapes():
     assert [r["name"] for r in parse_page(by["elevation"], ELEVATION)] == ["Acko", "Adopt AI"]
     assert [r["name"] for r in parse_page(by["sparklabs"], SPARK)] == ["Bitsensing", "VECTARA"]
     assert [r["slug"] for r in parse_page(by["z47"], LINKS)] == ["razorpay", "the-whole-truth", "100ms", "all"]
+
+
+def test_card_names_that_are_ids_become_readable():
+    from anvesh.company_lists import parse_cards
+    page = '<div class="c"><div id="convin-ai"></div><a href="https://convin.ai/">x</a>' \
+           '<div class="c"><div id="agrim"></div><a href="https://agrim.app/">y</a>'
+    rows = parse_cards(page, 'class="c"', {"name": "first:id", "website": "href"})
+    assert [r["name"] for r in rows] == ["Convin Ai", "agrim"]  # one-word ids stay as they are

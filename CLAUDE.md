@@ -790,6 +790,23 @@ first seen (board watch reads every run). Summary "Work experience: N years." fo
 Keep_on_Career_Site false skipped. MAX_ZOHO_BYTES 6 MB. Portfolio BOARD_LINKS finds <host>.zohorecruit.<tld>.
 DARWINBOX: still open: non-browser UA gets a 951 B link-preview stub; waiting for the job-list XHR URL from the
 maintainer's browser (devtools). Park if it needs a token/login. 722 tests.
+Session 53 (2026-12-04): DARWINBOX PARKED (maintainer moved on; resume only with the job-list XHR URL from devtools).
+J7 lists added to the PRIVATE sources.yaml (pushed 1783981; robots.txt allows all): peak_xv (links,
+peakxv.com/our-companies, 432), nexus (links, nexusvp.com/companies, 40; /portfolio redirects home), three_one_four
+(links, 3one4capital.com/portfolio -> /portfolio-companies/<slug>, 64), india_quotient (cards
+'class="collection-item-13 w-dyn-item"', name first:id, website href, 122). Not readable: Blume (/startups = fund
+filters + Cloudflare challenge script), Lightspeed (no public list), Chiratae (/companies/ 85 websites but "captcha" on
+the page: check later), 100X.VC (no list URL). 09:47 IST run: lists 4 read, 658 companies, 572 new to discovery;
+discovery 2,063 waiting (incl. not-found companies getting their one Keka + Zoho try), ~57/run -> ~6 days with the
+TEMPORARY discover lines; run 9.5 min ~ 1,700 Actions min/month at 6 runs/day: maintainer to check Billing usage;
+if tight, watch_interval_minutes 350 (boards every 6 h). clearance gate dropped 13 jobs in its first run.
+Fixes from the 09:47 alert: 1) funding exclude (DEFAULT_EXCLUDE + config/filters.example.yaml + private filters.yaml,
+whose list REPLACES the defaults): "(across|two|three|new|its...) funds", "for (its|a|the)? <0-2 words> fund",
+"raise(s) $N <0-2 words not to/from/by/with/led/via> fund(s)", "raise ... for|to back|to invest in <0-2 words>
+startups|founders|companies". Replayed on all 709 seen stories: drops exactly Balderton, Khosla, T. Rowe Price; keeps
+"Zepto raises $200M from growth fund Motilal Oswal", "raises $5M to fund expansion". 2) enrich.SKIP adds template
+placeholders (name@, firstname.lastname@, email@, you@, example@ ...: "name@rogerhealthcare.com" was shown).
+3) company_lists.parse_cards: a card name that is an id ("convin-ai") -> name_from_slug ("Convin Ai"). 735 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

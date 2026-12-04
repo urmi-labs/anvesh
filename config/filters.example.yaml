@@ -29,6 +29,10 @@ funding:
     - '\blay(s|ing)? off\b|\blayoffs?\b|\bjob cuts?\b|\bshuts? down\b'      # layoffs, shutdowns
     - '\b(closes?|closed|launch(es|ed)?|announces?|unveils?)\b.*\bfund\b'    # VC funds raising, not startups
     - '\bfund (i|ii|iii|iv|v|vi)\b|\bvc fund\b|\bcorpus\b'
+    - '\b(across|two|three|four|new|multiple|several|its|separate) funds\b'   # an investor raising its own funds (Balderton, Khosla 2026-12)
+    - '\bfor (its |a |the |their )?([a-z0-9-]+ ){0,2}fund\b'   # "raises $400M for its ninth fund"; not "from growth fund X"
+    - '\brais(e|es|ed|ing) \$?[\d.,]+ ?(m|mn|million|b|bn|billion|cr|crore)? ?((?!(to|from|by|with|led|via)\b)[a-z-]+ ){0,2}funds?\b'   # "raises $200M fund"; not "to fund ..."
+    - '\brais(e|es|ed|ing)\b.*\b(for|to (back|invest in|fund)) ([a-z-]+ ){0,2}(startups|founders|companies)\b'   # "T. Rowe Price raises $880M for late-stage startups"
     - '\b(govt|government) (seed )?(grant|funding)\b|\bgrants?\b'   # government grants, not VC raises
     - '\b(this|last) week\b|\bweekly\b|\bround-?ups?\b|\b(funding|deal|weekly) wrap\b|\bfunding galore\b|\bstartups (raised|raise)\b'   # roundups, not one startup
     - '\brais(e|es|ed|ing) ([a-z]+ )?(fears?|concerns?|questions?|eyebrows|alarms?|doubts?|worries|hopes?|red flags?|objections?|awareness|prices?|rates?|tariffs?|taxes|the bar|the stakes|stakes|voices?|welfare|incomes?|wages|salaries|productivity|output|yields?|efficiency|standards|costs?|demand|issues?)\b'   # "AI breakthroughs raise fears ...", "could raise welfare" (2026-12-03): raise without money

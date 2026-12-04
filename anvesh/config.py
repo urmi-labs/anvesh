@@ -439,6 +439,12 @@ DEFAULT_EXCLUDE = [
     r"\blay(s|ing)? off\b|\blayoffs?\b|\bjob cuts?\b|\bshuts? down\b",
     r"\b(closes?|closed|launch(es|ed)?|announces?|unveils?)\b.*\bfund\b",
     r"\bfund (i|ii|iii|iv|v|vi)\b|\bvc fund\b|\bcorpus\b",
+    # an investor raising money to invest, not a startup (2026-12-04: "T. Rowe Price raises $880M for late-stage
+    # startups", "Balderton in talks to raise $1.5B across two funds")
+    r"\b(across|two|three|four|new|multiple|several|its|separate) funds\b",
+    r"\bfor (its |a |the |their )?([a-z0-9-]+ ){0,2}fund\b",  # "raises $400M for its ninth fund"; not "from growth fund X"
+    r"\brais(e|es|ed|ing) \$?[\d.,]+ ?(m|mn|million|b|bn|billion|cr|crore)? ?((?!(to|from|by|with|led|via)\b)[a-z-]+ ){0,2}funds?\b",  # "raises $200M fund"; not "to fund"
+    r"\brais(e|es|ed|ing)\b.*\b(for|to (back|invest in|fund)) ([a-z-]+ ){0,2}(startups|founders|companies)\b",
     r"\b(govt|government) (seed )?(grant|funding)\b|\bgrants?\b",
     r"\b(this|last) week\b|\bweekly\b|\bround-?ups?\b|\b(funding|deal|weekly) wrap\b|\bfunding galore\b|\bstartups (raised|raise)\b",
     r"\brais(e|es|ed|ing) ([a-z]+ )?(fears?|concerns?|questions?|eyebrows|alarms?|doubts?|worries|hopes?|red flags?|objections?|awareness|prices?|rates?|tariffs?|taxes|the bar|the stakes|stakes|voices?|welfare|incomes?|wages|salaries|productivity|output|yields?|efficiency|standards|costs?|demand|issues?)\b",  # "raise fears", not money

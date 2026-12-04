@@ -373,3 +373,10 @@ def test_raise_with_non_money_nouns_is_not_funding():
                  "Zeta raises risk capital to expand", "Startup raises fresh funding to cut costs",
                  "Fintech raises Series A, sparks interest from banks"):
         assert kept(real), real  # real raises stay
+
+
+def test_template_placeholder_emails_are_skipped():
+    from anvesh.enrich import emails_in
+    page = '<p>Write to name@rogerhealthcare.com or firstname.lastname@rogerhealthcare.com</p>' \
+           '<a href="mailto:careers@rogerhealthcare.com">careers</a>'
+    assert emails_in(page, "rogerhealthcare.com") == ["careers@rogerhealthcare.com"]

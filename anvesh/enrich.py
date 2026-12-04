@@ -61,7 +61,10 @@ NOT_EMAILS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js")
 RANK = ["founders", "founder", "ceo", "cto", "careers", "jobs", "hiring", "talent", "recruiting", "hr", "people",
         "hello", "hi", "team", "contact", "info"]
 SKIP = {"noreply", "no-reply", "donotreply", "privacy", "abuse", "legal", "security", "dmca", "unsubscribe",
-        "billing", "invoices", "accounts", "postmaster", "webmaster"}
+        "billing", "invoices", "accounts", "postmaster", "webmaster",
+        # template placeholders on team / about pages ("name@rogerhealthcare.com", 2026-12-04), not real inboxes
+        "name", "yourname", "your.name", "firstname", "first.last", "firstname.lastname", "first", "last",
+        "email", "youremail", "your.email", "you", "user", "username", "someone", "example", "test", "xxx", "abc"}
 
 
 @dataclass(frozen=True)
