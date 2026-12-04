@@ -723,6 +723,13 @@ founder, hiring, tech". Funding exclude "raise + non-money noun" now allows one 
 incomes, wages, salaries, productivity, output, yields, efficiency, standards, costs, demand, issues ("could raise
 welfare: IFPRI" was sent 2026-12-03); NOT growth / revenue / risk / interest (real raises: "growth capital",
 "revenue-based financing", "risk capital"). 46 saved real titles unchanged. 676 tests.
+Session 50 (2026-12-04, run #76 failed 06:56 IST): "sendMessage failed: HTTP 400, Bad Request: ENTITIES_TOO_LONG",
+"delivered 0 of 16 stories and 14 of 14 jobs". Telegram allows at most 100 entities (links, bold, auto-linked
+emails/URLs) per message; since Session 49 each story/job carries ~5-8 links (careers titles, 🌐, LinkedIn company +
+3 Google searches, 👤 names), so 16 stories fit in 4096 characters but not in 100 entities. digest.entity_count(text)
+(opening tags + emails/bare URLs in the visible text) and digest.fits(current, block, limit): a message is now
+packed by length AND by MAX_ENTITIES = 90 (margin of 10), for stories and jobs alike. Nothing was lost: deliver()
+remembers only sent messages, so the 16 stories come again next run. 679 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

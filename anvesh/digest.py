@@ -4,7 +4,8 @@ Funding stories come first (grouped by region), then a "New jobs that fit you: N
 
 Each story is one line: the headline is the link, so long news.google.com URLs never show as text.
 Messages are packed to at most Telegram's 4096 characters as Telegram counts them (visible text only;
-hidden hrefs do not count), and each Message knows which stories it carries, so the caller can remember
+hidden hrefs do not count) and at most MAX_ENTITIES formatting entities (links, bold, auto-linked emails and URLs;
+Telegram rejects more than 100 with ENTITIES_TOO_LONG), and each Message knows which stories it carries, so the caller can remember
 exactly the stories that were delivered. Send them with split=False: a raw split could cut a tag.
 """
 
@@ -24,6 +25,22 @@ from anvesh.telegram import MAX_LEN, TelegramError
 
 
 TAG = re.compile(r"<[^>]+>")
+OPEN_TAG = re.compile(r"<(?!/)[^>]+>")
+AUTO_LINK = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+|https?://\S+")
+MAX_ENTITIES = 90  # Telegram allows 100 entities per message; keep a margin for ones it detects itself
+
+
+def entity_count(text: str) -> int:
+    """Entities Telegram will see: every opening tag (<a>, <b>...) plus emails and bare URLs in the
+    visible text, which Telegram turns into links on its own."""
+    plain = html.unescape(TAG.sub("", text))
+    return len(OPEN_TAG.findall(text)) + len(AUTO_LINK.findall(plain))
+
+
+def fits(current: str, block: str, limit: int) -> bool:
+    """Does block fit after current in one message, by length and by entity count?"""
+    return (visible_length(current) + 1 + visible_length(block) <= limit
+            and entity_count(current) + entity_count(block) <= MAX_ENTITIES)
 
 
 def visible_length(text: str) -> int:
@@ -192,7 +209,7 @@ def job_line(job: Signal, settings: DigestSettings, now: datetime) -> str:
 def _add(messages: list[Message], block: str, restart: str, limit: int) -> Message:
     """Append block to the last message, or start a new one with `restart` if it would not fit."""
     current = messages[-1] if messages else None
-    if current is None or visible_length(current.text) + 1 + visible_length(block) > limit:
+    if current is None or not fits(current.text, block, limit):
         current = Message(restart)
         messages.append(current)
     else:
@@ -265,7 +282,7 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
         region = story.signal.region
         block = f"\n{heading}\n{line}" if new_region else line
         current = messages[-1]
-        if visible_length(current.text) + 1 + visible_length(block) > limit:
+        if not fits(current.text, block, limit):
             # start a new message; repeat the region heading so the stories keep their context
             current = Message(f"{heading}\n{line}" if heading else line)
             messages.append(current)

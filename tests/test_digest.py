@@ -171,3 +171,28 @@ def test_listed_header_placeholders_are_checked():
     import pytest
     with pytest.raises(ValueError, match="listed_header"):
         DigestSettings(listed_header=" · {lsited} on lists")
+
+
+def test_entity_count_sees_tags_and_auto_linked_emails():
+    from anvesh.digest import entity_count
+    text = '<b>Hi</b> <a href="https://a.example">A</a> ✉️ careers@acme.ai · see https://acme.ai/jobs'
+    assert entity_count(text) == 4  # <b>, <a>, the email, the bare URL
+
+
+def test_many_links_split_before_telegrams_100_entity_limit():
+    # short lines: far under 4096 characters, but 150 links would be ENTITIES_TOO_LONG in one message
+    from anvesh.digest import MAX_ENTITIES, entity_count
+    stories = [story(f"S{i} raises", link=f"https://x.example/{i}") for i in range(150)]
+    messages, _ = build_messages(stories, COUNTS, DigestSettings())
+    assert len(messages) > 1
+    assert all(entity_count(m.text) <= MAX_ENTITIES for m in messages)
+    assert sum(len(m.stories) for m in messages) == 150
+
+
+def test_many_job_links_split_too():
+    from anvesh.digest import MAX_ENTITIES, entity_count
+    jobs = [Signal("adzuna", f"SRE {i}", f"https://jobs.example/{i}", "Co", None, "IN") for i in range(150)]
+    messages, _ = build_messages([], COUNTS, DigestSettings(), jobs=jobs)
+    assert len(messages) > 1
+    assert all(entity_count(m.text) <= MAX_ENTITIES for m in messages)
+    assert sum(len(m.jobs) for m in messages) == 150
