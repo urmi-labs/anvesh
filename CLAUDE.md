@@ -816,6 +816,11 @@ contact_line / people_line keep the compact form). The "↳ ✓ N roles fit you"
 (_items) now ends an item at a blank line, so it works for both layouts; _bare drops the details block too. Old
 format tests pinned to layout="compact"; new spaced tests. Telegram supports <blockquote expandable> in HTML mode
 (Bot API 7.4+). 737 tests.
+Session 54b (2026-12-04): digest.MAX_ENTITIES 90 -> 50 (rejected at 55 this morning); stress test (25 stories with full
+contact blocks + 20 jobs, fake cap 55): 0 rejected sends, all delivered once. deliver(): a "can't parse entities" /
+"can't find end tag" / "unsupported start tag" error on a message with a details block resends it once via
+without_quotes() (blocks opened up as "  ↳" lines, the compact look) and logs it; other parse errors fail as before.
+Check the 12:47 IST run log for "could not parse" (would mean <blockquote expandable> is refused). 739 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

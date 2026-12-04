@@ -288,3 +288,30 @@ def test_spaced_messages_still_split_story_by_story():
     assert [s.signal.title for s in first.stories] == ["S0 raises", "S1 raises"]
     assert second.text.startswith("• <b>") and second.text.count("<blockquote") == 2
     assert first.text.count("• ") == 2 and second.text.count("• ") == 2
+
+
+def test_parse_error_resends_without_collapsed_blocks():
+    from anvesh.digest import Message, deliver, without_quotes
+
+    text = '• <b><a href="https://x">A raises</a></b>\n<i>inc42</i>\n<blockquote expandable>🌐 a.ai\nLinkedIn: b</blockquote>'
+    assert without_quotes(text).endswith("<i>inc42</i>\n  ↳ 🌐 a.ai\n  ↳ LinkedIn: b")
+    sent, logs, remembered = [], [], []
+
+    def send(t):
+        if "<blockquote" in t:
+            raise TelegramError("sendMessage failed: HTTP 400, Bad Request: can't parse entities: unsupported start tag")
+        sent.append(t)
+    delivered, error = deliver([Message(text, [story("A raises")])], send, remembered.append, log=logs.append)
+    assert error is None and delivered == 1 and len(remembered) == 1
+    assert "↳ 🌐 a.ai" in sent[0] and logs
+
+
+def test_parse_error_without_quotes_is_not_retried():
+    from anvesh.digest import Message, deliver
+    calls = []
+
+    def send(t):
+        calls.append(t)
+        raise TelegramError("sendMessage failed: HTTP 400, Bad Request: can't parse entities")
+    delivered, error = deliver([Message("• <b>x</b>", [story("A raises")])], send, lambda s: None)
+    assert delivered == 0 and isinstance(error, TelegramError) and len(calls) == 1

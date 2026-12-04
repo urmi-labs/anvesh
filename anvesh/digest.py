@@ -27,7 +27,8 @@ from anvesh.telegram import MAX_LEN, TelegramError
 TAG = re.compile(r"<[^>]+>")
 OPEN_TAG = re.compile(r"<(?!/)[^>]+>")
 AUTO_LINK = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+|https?://\S+")
-MAX_ENTITIES = 90  # Telegram allows 100 entities per message; keep a margin for ones it detects itself
+MAX_ENTITIES = 50  # Telegram's real cap is lower than its documented 100 for us: run 47259310699 (2026-12-04) was
+# rejected at 55 by entity_count; anything still too big is split by deliver()
 
 
 def entity_count(text: str) -> int:
@@ -365,6 +366,14 @@ def _jobs_section(messages: list[Message], jobs: list[Signal], settings: DigestS
 
 
 TOO_BIG = ("ENTITIES_TOO_LONG", "message is too long", "text is too long")
+CANT_PARSE = ("can't parse entities", "can't find end tag", "unsupported start tag", "unexpected end tag")
+QUOTE = re.compile(r"<blockquote(?: expandable)?>(.*?)</blockquote>", re.DOTALL)
+
+
+def without_quotes(text: str) -> str:
+    """The message with every details block opened up as plain '  ↳' lines (the compact look), for when
+    Telegram cannot parse <blockquote expandable>."""
+    return QUOTE.sub(lambda m: "\n".join("  ↳ " + line for line in m.group(1).split("\n")), text)
 
 
 def _items(message: Message) -> tuple[list[str], list[list[str]]] | None:
@@ -453,6 +462,10 @@ def deliver(
         try:
             send(message.text)
         except (TelegramError, httpx.HTTPError) as exc:
+            if any(word in str(exc).lower() for word in CANT_PARSE) and QUOTE.search(message.text):
+                if log is not None:
+                    log(f"Telegram could not parse the message ({exc}): sending it without the collapsed blocks")
+                return one(Message(without_quotes(message.text), message.stories, message.jobs))
             if not any(word in str(exc) for word in TOO_BIG):
                 return exc
             smaller = _halves(message) or ([_bare(message)] if _bare(message) else None)
