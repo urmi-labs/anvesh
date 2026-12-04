@@ -110,6 +110,7 @@ REGIONS: dict[str, tuple[set[str], list[str]]] = {
     "europe": (EUROPE, ["europe", "european"]),
     "eu": (EU, ["eu", "european union", "eea"]),
     "north america": ({"united states", "canada", "mexico"}, ["north america"]),
+    "americas": ({"united states", "canada", "mexico"} | LATAM, ["americas", "the americas"]),
     "latam": (LATAM, ["latam", "latin america", "south america", "central america"]),
     "emea": (EUROPE | MIDDLE_EAST | AFRICA, ["emea"]),
     "middle east": (MIDDLE_EAST, ["middle east", "mena", "gcc"]),
@@ -291,3 +292,48 @@ def clearance_needed(*texts: str) -> tuple[str | None, str] | None:
         if hit := pattern.search(text):
             return country, hit.group(0)
     return None
+
+
+
+# --- where the ad says you must live (2026-12-04): "Remote" in the location, "must be based in the US" below ---
+_PLACE = r"(?:the\s+)?([a-z][a-z ,.&/'-]{1,60}?)"
+_END = r"(?=[.;:!?)\n]|$|,?\s+(?:only|and\s+(?:have|be|are)|with|who|to\s|for\s|as\s|at\s|we\s|you\s|is\b|are\b|"
+_END += r"required|needed|preferred|without|from\s))"
+_RESIDENCY = [
+    re.compile(r"\b(?:must|need to|needs to|required to|have to|has to|should|will need to)\s+(?:be\s+)?(?:currently\s+)?"
+               r"(?:based|located|residing|reside|living|live|a resident)\s+(?:in|within|of)\s+" + _PLACE + _END, re.I),
+    re.compile(r"\b(?:only|exclusively)\s+(?:open\s+to|for|accepting|considering|hiring)\s+(?:candidates|applicants|people|"
+               r"residents|talent)\s+(?:who\s+(?:are|live)\s+)?(?:based|located|residing|living)?\s*(?:in|within|from)\s+"
+               + _PLACE + _END, re.I),
+    re.compile(r"\b(?:open|available)\s+(?:only\s+)?to\s+(?:candidates|applicants|residents)\s+(?:based|located|residing|living)?"
+               r"\s*(?:in|within|of)\s+" + _PLACE + _END, re.I),
+    re.compile(r"\b(?:authori[sz]ed|eligible|legally\s+(?:able|allowed|authori[sz]ed|permitted))\s+to\s+work\s+"
+               r"(?:full[- ]time\s+)?in\s+" + _PLACE + _END, re.I),
+    re.compile(r"\b(?:work\s+authori[sz]ation|right\s+to\s+work|work\s+permit)\s+(?:in|for)\s+" + _PLACE + _END, re.I),
+    re.compile(r"\b([a-z][a-z.-]*(?: [a-z][a-z.-]*){0,2}?)[- ](?:based\s+)?(?:residents?|citizens?|candidates|applicants)"
+               r"\s+only\b", re.I),
+]
+
+
+def residency_required(*texts: str) -> tuple[Places, str] | None:
+    """(where, the phrase) if the ad says the hire must live / be allowed to work somewhere, else None.
+    Only phrases whose place is recognised count ("must be based in the US"); "must be based in a great team"
+    parses to nothing and is ignored. Several such phrases are joined (any of them is enough for the user)."""
+    text = "\n".join(t for t in texts if t)  # a line break keeps a title from running into the description
+    found, phrases = set(), []
+    anywhere = False
+    for i, pattern in enumerate(_RESIDENCY):
+        for m in pattern.finditer(text):
+            places = parse_places(m.group(1))
+            if places.unclear and i == len(_RESIDENCY) - 1:  # "... only": "Open to EU citizens only" -> try "EU"
+                words = m.group(1).split()
+                places = next((p for k in range(1, len(words)) if not (p := parse_places(" ".join(words[k:]))).unclear),
+                              places)
+            if places.unclear:
+                continue
+            anywhere = anywhere or places.anywhere
+            found |= places.places
+            phrases.append(" ".join(m.group(0).split()))
+    if not phrases:
+        return None
+    return Places(frozenset(found), anywhere=anywhere), "; ".join(dict.fromkeys(phrases))

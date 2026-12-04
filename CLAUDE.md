@@ -849,6 +849,20 @@ Session 56b: live check on vendor boards: breezy (3 jobs, dates ok; verified Fal
 "Breezy"), teamtailor career (16, verified, "Chicago, United States", exact pubDate), rippling (verified, 200 =
 the 10-page cap, mostly the SAME title once per city). _rippling now merges entries with the same title into one
 job whose location lists every place ("New York, NY; San Francisco, CA"), so Telegram shows an opening once. 749 tests.
+Session 57 (2026-12-04, maintainer: make sure "remote" that is really "remote USA / UK / Europe only" is dropped, and
+only entry-level jobs come through). 35-case audit with his real profile found 6 wrong keeps, all fixed:
+1) locations.REGIONS "americas" (North America + LATAM). 2) timezones: zone names are now read in three hiring-window
+forms only: "CET ±2h" (NAMED_PLUS_MINUS), "EST to PST" / "(EST/PST)" (NAMED_RANGE, GMT/UTC excluded: exact rules
+exist), "US time zones" / "European working hours" (REGION_ZONE -> REGION_HOURS); a bare zone name still counts for
+nothing (meeting times). 3) locations.residency_required(title, summary): phrases like "must be based / located /
+reside in X", "only accepting candidates located in X", "open to candidates based in X", "(legally) authorized /
+eligible to work in X", "right to work / work authorization / work permit in X", "X residents / citizens /
+candidates only"; X goes through parse_places (unrecognised = ignored, lists with commas / "or" kept whole); the
+"... only" form tries shorter endings ("Open to EU citizens only" -> EU). TitleFilter.check_location now = location
+line (_check_location_line) + this: drop "the ad says '<phrase>'" when X does not cover based_in / locations; a
+sponsored visa lets an onsite job through, never a remote one. Checked for false drops ("must be based in the US or
+India", "in our Bangalore office", "10am PST", "overlap with EST"): kept. 4) SENIORITY 2: mid-level, mid level,
+mid-senior, intermediate (not bare "mid": "Mid Market"). tests/test_location_traps.py holds all cases. 811 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

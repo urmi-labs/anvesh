@@ -30,7 +30,7 @@ from anvesh.profile import Profile
 from anvesh.roles import families_in, word_pattern
 from anvesh.dedupe import normalise_link
 from anvesh.locations import (SOURCE_REGIONS, Places, clearance_needed, countries_of, covers, mentions_sponsorship,
-                              parse_places)
+                              parse_places, residency_required)
 from anvesh.state import from_iso
 from anvesh.years import years_asked
 
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 # Title words that mean a job wants more experience: (minimum years, words). Maintained by the project,
 # like the role families. "II" needs 2 years, "Senior" 3, "Staff" 5, "Director" 8.
 SENIORITY: list[tuple[int, list[str]]] = [
-    (2, ["ii", "sde 2", "swe 2", "level 2", "l4", "engineer 2"]),
+    (2, ["ii", "sde 2", "swe 2", "level 2", "l4", "engineer 2", "mid-level", "mid level", "mid-senior", "intermediate"]),
     (3, ["senior", "sr", "lead", "tech lead", "team lead"]),
     (4, ["iii", "sde 3", "swe 3", "level 3", "l5", "engineer 3"]),
     (5, ["staff", "principal", "principle", "architect", "engineering manager", "devops manager", "sre manager",
@@ -161,7 +161,26 @@ class TitleFilter:
         return Decision(False, "clearance", word=phrase, note=note)
 
     def check_location(self, signal: "Signal") -> Decision | None:
-        """A drop Decision if the job's location does not work for the user, else None."""
+        """A drop Decision if the job's location does not work for the user, else None.
+        A job the location line lets through is also dropped when its description limits where the hire must
+        live or be allowed to work ("Remote" + "must be based in the US") and that excludes the user."""
+        decision = self._check_location_line(signal)
+        if decision is not None or signal.remote is False and not parse_places(signal.location).unclear:
+            return decision
+        hit = residency_required(signal.title, signal.summary)
+        if hit is None:
+            return None
+        places, phrase = hit
+        home = self.profile.based_in
+        if covers(places, home) or any(covers(places, c) for c in self.countries):
+            return None
+        if self.profile.visa and mentions_sponsorship(signal.title, signal.summary) and not places.anywhere:
+            # relocation with a sponsored visa is fine for an onsite / hybrid job, never for a remote one
+            if signal.remote is False:
+                return None
+        return Decision(False, "location", word=phrase, note=f"the ad says '{phrase}'")
+
+    def _check_location_line(self, signal: "Signal") -> Decision | None:
         text = signal.location
         places = parse_places(text)
         if places.unclear and signal.region in SOURCE_REGIONS:
