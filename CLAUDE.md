@@ -730,6 +730,14 @@ emails/URLs) per message; since Session 49 each story/job carries ~5-8 links (ca
 (opening tags + emails/bare URLs in the visible text) and digest.fits(current, block, limit): a message is now
 packed by length AND by MAX_ENTITIES = 90 (margin of 10), for stories and jobs alike. Nothing was lost: deliver()
 remembers only sent messages, so the 16 stories come again next run. 679 tests.
+Session 50b (2026-12-04, run 47257713230 at 08:45 IST with Session 50 live): still ENTITIES_TOO_LONG, "delivered 0 of
+17 stories". So the cap is NOT 100 entities as counted by entity_count (Telegram's docs give no number: "too many
+styled message entities"). Instead of guessing a number: deliver() now reacts to the rejection. If send fails with
+ENTITIES_TOO_LONG / "message is too long" / "text is too long", the message is cut at its "• " lines (each story/job
+keeps its ↳ lines; _items checks bullets == stories + jobs, else no split) into two halves, each sent the same way,
+down to one item; one item still too big goes without its ↳ lines (_bare). Other errors (429, network) are not
+split. Each split logs "Telegram said too big (N entities, M chars)" to stderr: read those lines to learn the real
+limit, then MAX_ENTITIES can be set to match (fewer rejected sends). 683 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

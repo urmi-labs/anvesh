@@ -173,6 +173,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         send=lambda text: telegram.send(text, parse_mode="HTML", split=False),
         remember=lambda story: seen.remember(story, now=now),
         remember_job=remember_job,
+        log=lambda line: print(line, file=sys.stderr),
     )
     runs.upsert(to_iso(now), {"delivered": delivered, "held_back": held_back, "jobs_sent": len(jobs_sent)}, now=now)
     for story in result.silenced_stories:  # first run of a new source: remembered as if sent

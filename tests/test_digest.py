@@ -4,7 +4,7 @@ from anvesh.config import DigestSettings, Settings, load_settings
 from anvesh.dedupe import Story
 from anvesh.digest import build_messages, story_line, visible_length
 from anvesh.signals import Signal
-from anvesh.telegram import Telegram
+from anvesh.telegram import Telegram, TelegramError
 
 COUNTS = {"new": 3, "stories": 3, "fetched": 40, "sources": 5}
 
@@ -196,3 +196,65 @@ def test_many_job_links_split_too():
     assert len(messages) > 1
     assert all(entity_count(m.text) <= MAX_ENTITIES for m in messages)
     assert sum(len(m.jobs) for m in messages) == 150
+
+
+def _picky_telegram(max_links):
+    """A fake Telegram that rejects any message with more than max_links <a> tags, like ENTITIES_TOO_LONG."""
+    sent = []
+
+    def send(text):
+        if text.count("<a ") > max_links:
+            raise TelegramError("sendMessage failed: HTTP 400, Bad Request: ENTITIES_TOO_LONG")
+        sent.append(text)
+    return send, sent
+
+
+def test_deliver_splits_a_message_telegram_calls_too_big():
+    from anvesh.digest import deliver
+    stories = [story(f"S{i} raises", link=f"https://x.example/{i}") for i in range(17)]
+    messages, _ = build_messages(stories, COUNTS, DigestSettings())
+    send, sent = _picky_telegram(5)
+    remembered, logs = [], []
+    delivered, error = deliver(messages, send, remembered.append, log=logs.append)
+    assert error is None and delivered == 17 and len(remembered) == 17
+    assert len(sent) > 1 and all(t.count("<a ") <= 5 for t in sent)
+    titles = [line for t in sent for line in t.splitlines() if line.startswith("• ")]
+    assert len(titles) == 17 and len(set(titles)) == 17  # every story once, none twice
+    assert sent[0].startswith("<b>Anvesh") and logs
+
+
+def test_deliver_splits_jobs_and_keeps_their_contact_lines():
+    from anvesh.digest import deliver
+    jobs = [Signal("adzuna", f"SRE {i}", f"https://jobs.example/{i}", "Co", None, "IN") for i in range(6)]
+    [msg], _ = build_messages([], COUNTS, DigestSettings(), jobs=jobs)
+    msg.text = "\n".join(line + ('\n  ↳ <a href="https://l.example">company</a>' if line.startswith("• ") else "")
+                         for line in msg.text.split("\n"))
+    send, sent = _picky_telegram(4)
+    got = []
+    delivered, error = deliver([msg], send, lambda s: None, remember_job=got.append)
+    assert error is None and len(got) == 6
+    assert sum(t.count("  ↳") for t in sent) == 6  # ↳ lines stay with their job
+
+
+def test_one_story_still_too_big_goes_without_its_extra_lines():
+    from anvesh.digest import Message, deliver
+    s = story("Big raises")
+    text = '<b>IN</b>\n• <a href="https://x.example">Big raises</a>\n  ↳ ' + ", ".join(
+        f'<a href="https://l.example/{i}">l{i}</a>' for i in range(9))
+    send, sent = _picky_telegram(3)
+    remembered = []
+    delivered, error = deliver([Message(text, [s])], send, remembered.append)
+    assert error is None and delivered == 1 and "↳" not in sent[0] and "Big raises" in sent[0]
+
+
+def test_other_errors_are_not_split():
+    from anvesh.digest import deliver
+    stories = [story(f"S{i} raises") for i in range(4)]
+    messages, _ = build_messages(stories, COUNTS, DigestSettings())
+    calls = []
+
+    def send(text):
+        calls.append(text)
+        raise TelegramError("sendMessage failed: HTTP 429")
+    delivered, error = deliver(messages, send, lambda s: None)
+    assert delivered == 0 and isinstance(error, TelegramError) and len(calls) == 1

@@ -315,27 +315,109 @@ def _jobs_section(messages: list[Message], jobs: list[Signal], settings: DigestS
     return messages
 
 
+TOO_BIG = ("ENTITIES_TOO_LONG", "message is too long", "text is too long")
+
+
+def _items(message: Message) -> tuple[list[str], list[list[str]]] | None:
+    """Cut a message into its lead-in lines and one group of lines per story / job, in order.
+
+    Each story and job starts with a "• " line; its "  ↳" lines follow; a heading or blank line belongs to the
+    next item. None if the bullets do not match the message's stories + jobs one to one (never split blind)."""
+    lead: list[str] = []
+    items: list[list[str]] = []
+    pending: list[str] = []
+    for line in message.text.split("\n"):
+        if line.startswith("• "):
+            items.append(pending + [line])
+            pending = []
+        elif line.startswith("  ↳") and items and not pending:
+            items[-1].append(line)
+        elif items:
+            pending.append(line)
+        else:
+            lead.append(line)
+    if pending and items:
+        items[-1].extend(pending)
+    if len(items) != len(message.stories) + len(message.jobs):
+        return None
+    return lead, items
+
+
+def _halves(message: Message) -> list[Message] | None:
+    """Two smaller messages with the same stories and jobs, or None if it cannot be split (one item)."""
+    cut = _items(message)
+    if cut is None:
+        return None
+    lead, items = cut
+    owners = [("story", s) for s in message.stories] + [("job", j) for j in message.jobs]
+    if len(items) < 2:
+        return None
+    mid = len(items) // 2
+    parts = []
+    for i, (chunk, own) in enumerate(((items[:mid], owners[:mid]), (items[mid:], owners[mid:]))):
+        lines = (lead if i == 0 else []) + [line for item in chunk for line in item]
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        parts.append(Message("\n".join(lines),
+                             [o for kind, o in own if kind == "story"], [o for kind, o in own if kind == "job"]))
+    return parts
+
+
+def _bare(message: Message) -> Message | None:
+    """The message's one story or job with only its main line (no ↳ lines), or None if already bare."""
+    cut = _items(message)
+    if cut is None or len(cut[1]) != 1:
+        return None
+    lead, [item] = cut
+    lines = lead + [line for line in item if not line.startswith("  ↳")]
+    text = "\n".join(lines)
+    return None if text == message.text else Message(text, message.stories, message.jobs)
+
+
 def deliver(
     messages: list[Message],
     send: Callable[[str], None],
     remember: Callable[[Story], None],
     remember_job: Callable[[Signal], None] | None = None,
+    log: Callable[[str], None] | None = None,
 ) -> tuple[int, Exception | None]:
     """Send messages in order. After each one goes out, remember its stories and jobs.
 
-    Stops at the first failure and returns (stories delivered, the error). Stories and jobs of the
+    If Telegram says a message is too big (ENTITIES_TOO_LONG / too long), it is split in half and each half sent,
+    again and again down to one story or job; a single one that is still too big goes without its ↳ lines.
+    Stops at the first other failure and returns (stories delivered, the error). Stories and jobs of the
     failed and later messages are not remembered, so the next run sends them again: none lost, none twice.
     """
     delivered = 0
-    for message in messages:
+
+    def one(message: Message) -> Exception | None:
+        nonlocal delivered
         try:
             send(message.text)
         except (TelegramError, httpx.HTTPError) as exc:
-            return delivered, exc
+            if not any(word in str(exc) for word in TOO_BIG):
+                return exc
+            smaller = _halves(message) or ([_bare(message)] if _bare(message) else None)
+            if smaller is None:
+                return exc
+            if log is not None:
+                log(f"Telegram said too big ({entity_count(message.text)} entities, "
+                    f"{visible_length(message.text)} chars): sending it as {len(smaller)} smaller message(s)")
+            for part in smaller:
+                error = one(part)
+                if error is not None:
+                    return error
+            return None
         for story in message.stories:
             remember(story)
         if remember_job is not None:
             for job in message.jobs:
                 remember_job(job)
         delivered += len(message.stories)
+        return None
+
+    for message in messages:
+        error = one(message)
+        if error is not None:
+            return delivered, error
     return delivered, None
