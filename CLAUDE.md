@@ -756,6 +756,13 @@ do not count. For the ARiA "Linux Infrastructure Engineer / ISSO" (HN, onsite Ma
 3) years in a TITLE need no "experience" word (years_asked(summary, title=title)): "SRE/Devops ... - 7 to 10 years".
 4) SENIORITY: principle (misspelling), engineer 2/3/4, devops/sre/infrastructure/platform/cloud manager.
 Users still add their own drop words in profile advanced.exclude. 710 tests.
+Session 51b (2026-12-04, maintainer: "if they are not related to my job profile then why keep?"): roles.NOT_INFRA_PLATFORMS
+vetoes "platform engineer(ing)" next to data, visualization, bi, analytics, integration, iam, identity, client,
+chromeos, endpoint, desktop, it systems, nlp. So "Data Platform Engineer" is now data only (other_role, dropped for
+an infra profile; the old "your pick wins" keep is overridden by this decision). devops / dev ops / sre vetoed by
+"process manager" (ITIL process roles). Replayed on the 46 sent jobs: 13 dropped, 33 kept, all infra. Still kept on
+purpose: AI Platform Engineer, Cloud & AI Platform Engineer, Storage Platform Engineer, Enterprise Platform Engineer.
+711 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

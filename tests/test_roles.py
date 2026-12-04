@@ -25,7 +25,7 @@ def test_aliases_point_at_real_families():
         ("Backend Engineer, Payments", {"backend"}),
         ("Software Engineer II", {"backend"}),
         ("SDE-2", {"backend"}),
-        ("Data Platform Engineer", {"data", "platform"}),
+        ("Data Platform Engineer", {"data"}),  # platform vetoed by "data" (Session 51b)
         ("MLOps Engineer", {"mlops"}),
         ("Cloud Security Engineer", {"security"}),  # a security job, not a cloud one
         ("iOS Developer", {"mobile"}),

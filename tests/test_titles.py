@@ -20,7 +20,7 @@ def make(**changes) -> TitleFilter:
         ("DevOps / Cloud Engineer", True, "role"),
         ("MLOps/DevOps Engineer", True, "role"),  # your pick wins
         ("Software Engineer, Infrastructure", True, "role"),  # backend + devops ("infrastructure")
-        ("Data Platform Engineer", True, "role"),  # data + platform: platform is picked
+        ("Data Platform Engineer", False, "other_role"),  # data work: platform vetoed (Session 51b, maintainer 2026-12-04)
         ("Data Engineer", False, "other_role"),
         ("MLOps Engineer", False, "other_role"),
         ("Full Stack Developer", False, "other_role"),
@@ -112,3 +112,17 @@ def test_years_in_a_title_need_no_experience_word():
     from anvesh.years import years_asked
     assert years_asked("", title="Software Engineer - SRE/Devops, CI/CD - 7 to 10 years").years == 7
     assert years_asked("Founded 10 years ago.") is None  # descriptions still need "experience" nearby
+
+
+def test_not_infra_platform_titles_dropped():
+    from anvesh.profile import Profile
+    f = TitleFilter(Profile.model_validate({"roles": ["devops", "sre", "platform", "cloud"], "experience_years": 1,
+                                            "based_in": "india", "locations": ["india", "remote"], "visa": True}))
+    dropped = ["Data Visualization Platform Engineer", "Data Platform Engineer", "Integration Platform Engineer",
+               "Platform Engineer, IAM Identity Gov. & Admin", "IT Systems Engineer, Client Platform Engineer, ChromeOS",
+               "Natural Language Processing (NLP)-AI Platform Engineer",
+               "Process Manager - Monitoring and Event Management (DevOps/SRE)"]
+    kept = ["Storage Platform Engineer", "AI Platform Engineer", "Cloud & AI Platform Engineer (AWS)",
+            "Platform Engineer / SRE / DevOps Engineer", "Integration Devops Engineer", "Kubernetes Platform Engineer"]
+    assert [t for t in dropped if f.decide(t).kept] == []
+    assert [t for t in kept if not f.decide(t).kept] == []

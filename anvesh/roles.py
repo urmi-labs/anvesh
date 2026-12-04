@@ -77,6 +77,13 @@ PRODUCT_PLATFORMS = [
     "power platform", "outsystems", "mendix", "marketing cloud", "commerce cloud", "netsuite", "zoho", "duck creek",
 ]
 
+# "<X> Platform Engineer" titles that are data, integration, identity, IT or ML work, not infrastructure
+# (2026-12-04 review: Data Visualization / Data / Integration / IAM / Client (ChromeOS) / NLP-AI Platform Engineer).
+NOT_INFRA_PLATFORMS = [
+    "data", "visualization", "visualisation", "bi", "analytics", "integration", "integrations", "iam", "identity",
+    "client", "chromeos", "endpoint", "desktop", "it systems", "nlp",
+]
+
 # A family word that means something else when one of these words is also in the title. The match is ignored
 # (the title may still match another word of the family). Maintained by the project, like FAMILIES.
 VETOES: dict[str, list[str]] = {
@@ -95,8 +102,12 @@ VETOES: dict[str, list[str]] = {
         "airframe", "aircraft", "aerospace", "vehicle", "automotive", "mechanical", "hardware", "construction",
         "site", "prototype", "assembly", "manufacturing", "composite",
     ],
-    "platform engineer": PRODUCT_PLATFORMS,
-    "platform engineering": PRODUCT_PLATFORMS,
+    "platform engineer": PRODUCT_PLATFORMS + NOT_INFRA_PLATFORMS,
+    "platform engineering": PRODUCT_PLATFORMS + NOT_INFRA_PLATFORMS,
+    # "Process Manager - Monitoring and Event Management (DevOps/SRE)": ITIL process management, not engineering
+    "devops": ["process manager"],
+    "dev ops": ["process manager"],  # "dev ops" also matches "DevOps" (separators are optional)
+    "sre": ["process manager"],
     "cloud engineer": PRODUCT_PLATFORMS,
     "cloud developer": PRODUCT_PLATFORMS,
     "cloud architect": PRODUCT_PLATFORMS,
