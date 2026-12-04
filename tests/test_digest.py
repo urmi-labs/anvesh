@@ -1,7 +1,7 @@
 import httpx
 
 from anvesh.config import DigestSettings, Settings, load_settings
-from anvesh.dedupe import Story
+from anvesh.dedupe import Story, story_key
 from anvesh.digest import build_messages, story_line, visible_length
 from anvesh.signals import Signal
 from anvesh.telegram import Telegram, TelegramError
@@ -15,20 +15,20 @@ def story(title, region="IN", source="inc42", link="https://inc42.com/a", also=(
 
 
 def test_line_hides_link_behind_escaped_title():
-    line = story_line(story("Munich's R&D <AI> startup raises $5M", link="https://x.example/?a=1&b=2"), DigestSettings())
+    line = story_line(story("Munich's R&D <AI> startup raises $5M", link="https://x.example/?a=1&b=2"), DigestSettings(layout="compact"))
     assert line == ('• <a href="https://x.example/?a=1&amp;b=2">Munich\'s R&amp;D &lt;AI&gt; startup raises $5M</a>'
                     " · inc42")
 
 
 def test_line_counts_other_sources():
-    line = story_line(story("M raises $9 Mn", also=("finsmes", "gnews")), DigestSettings())
+    line = story_line(story("M raises $9 Mn", also=("finsmes", "gnews")), DigestSettings(layout="compact"))
     assert line.endswith(" · inc42 +2")
-    assert " · " not in story_line(story("M raises"), DigestSettings(show_sources=False))
+    assert " · " not in story_line(story("M raises"), DigestSettings(layout="compact", show_sources=False))
 
 
 def test_grouped_by_region_in_configured_order():
     stories = [story("A raises", "GLOBAL"), story("B raises", "IN"), story("C raises", "EU"), story("D raises", "IN")]
-    [msg], held = build_messages(stories, COUNTS, DigestSettings())
+    [msg], held = build_messages(stories, COUNTS, DigestSettings(layout="compact"))
     assert held == 0
     assert msg.text.startswith("<b>Anvesh: 3 newly funded startups</b>")
     order = [line for line in msg.text.splitlines() if line.startswith("<b>") and "Anvesh" not in line]
@@ -38,7 +38,7 @@ def test_grouped_by_region_in_configured_order():
 
 def test_ungrouped_keeps_source_order():
     stories = [story("A raises", "GLOBAL"), story("B raises", "IN")]
-    [msg], _ = build_messages(stories, COUNTS, DigestSettings(group_by_region=False))
+    [msg], _ = build_messages(stories, COUNTS, DigestSettings(layout="compact", group_by_region=False))
     assert "<b>IN</b>" not in msg.text
     assert [s.signal.title for s in msg.stories] == ["A raises", "B raises"]
 
@@ -46,7 +46,7 @@ def test_ungrouped_keeps_source_order():
 def test_hidden_links_do_not_count_toward_the_limit():
     stories = [story(f"Startup{i} raises $5M seed round", link=f"https://news.google.com/rss/articles/{'x' * 300}{i}")
                for i in range(40)]
-    [msg], _ = build_messages(stories, COUNTS, DigestSettings())  # ~13,000 raw chars, ~1,700 visible
+    [msg], _ = build_messages(stories, COUNTS, DigestSettings(layout="compact"))  # ~13,000 raw chars, ~1,700 visible
     assert len(msg.text) > 4096 and visible_length(msg.text) < 4096
     assert len(msg.stories) == 40
 
@@ -58,7 +58,7 @@ def test_visible_length_counts_like_telegram():
 
 def test_long_digest_splits_and_every_story_lands_in_exactly_one_message():
     stories = [story(f"Startup{i} raises a big seed round to build " + "y" * 120) for i in range(40)]
-    messages, _ = build_messages(stories, COUNTS, DigestSettings())
+    messages, _ = build_messages(stories, COUNTS, DigestSettings(layout="compact"))
     assert len(messages) > 1
     assert all(visible_length(m.text) <= 4096 for m in messages)
     assert sum(len(m.stories) for m in messages) == 40
@@ -67,14 +67,14 @@ def test_long_digest_splits_and_every_story_lands_in_exactly_one_message():
 
 def test_max_stories_holds_the_rest_back():
     stories = [story(f"S{i} raises") for i in range(5)]
-    [msg], held = build_messages(stories, COUNTS, DigestSettings(max_stories=2))
+    [msg], held = build_messages(stories, COUNTS, DigestSettings(layout="compact", max_stories=2))
     assert held == 3 and len(msg.stories) == 2
     assert "3 more next run" in msg.text
 
 
 def test_nothing_new_sends_nothing_unless_asked():
-    assert build_messages([], COUNTS, DigestSettings()) == ([], 0)
-    [msg], _ = build_messages([], {**COUNTS, "new": 0}, DigestSettings(send_when_empty=True))
+    assert build_messages([], COUNTS, DigestSettings(layout="compact")) == ([], 0)
+    [msg], _ = build_messages([], {**COUNTS, "new": 0}, DigestSettings(layout="compact", send_when_empty=True))
     assert msg.text == "<b>Anvesh: 0 newly funded startups</b>" and msg.stories == []
 
 
@@ -145,7 +145,7 @@ def test_list_entries_are_tagged_counted_apart_and_come_after_the_news():
     stories = [story("Tinfoil (YC Spring 2025): Encrypted AI", "GLOBAL", source="yc_hiring", link="https://yc.example/tinfoil"),
                story("Acme raises $5M", "GLOBAL", source="techcrunch", link="https://tc.example/acme"),
                story("FarMart raises $35M", "IN", source="yourstory", link="https://ys.example/farmart")]
-    [msg], _ = build_messages(stories, COUNTS, DigestSettings(), tags=TAGS)
+    [msg], _ = build_messages(stories, COUNTS, DigestSettings(layout="compact"), tags=TAGS)
     assert msg.text.startswith("<b>Anvesh: 2 newly funded startups · 1 new on startup lists</b>")
     assert msg.text.index("Acme") < msg.text.index("Tinfoil")  # news first inside GLOBAL
     assert "Encrypted AI</a> · new on YC's hiring list · yc_hiring" in msg.text
@@ -154,23 +154,23 @@ def test_list_entries_are_tagged_counted_apart_and_come_after_the_news():
 
 def test_a_list_entry_also_in_the_news_is_news():
     s = story("Tinfoil raises $10M", "GLOBAL", source="yc_hiring", also=("techcrunch",))
-    [msg], _ = build_messages([s], COUNTS, DigestSettings(), tags=TAGS)
+    [msg], _ = build_messages([s], COUNTS, DigestSettings(layout="compact"), tags=TAGS)
     assert msg.text.startswith("<b>Anvesh: 1 newly funded startups</b>")
     assert "hiring list" not in msg.text
 
 
 def test_no_tags_keeps_the_old_header_and_listed_header_can_be_off():
-    [msg], _ = build_messages([story("A raises")], COUNTS, DigestSettings())
+    [msg], _ = build_messages([story("A raises")], COUNTS, DigestSettings(layout="compact"))
     assert msg.text.startswith("<b>Anvesh: 3 newly funded startups</b>")  # counts as given
     s = story("Tinfoil (YC Spring 2025): AI", "GLOBAL", source="yc_hiring")
-    [msg], _ = build_messages([s], COUNTS, DigestSettings(listed_header=""), tags=TAGS)
+    [msg], _ = build_messages([s], COUNTS, DigestSettings(layout="compact", listed_header=""), tags=TAGS)
     assert msg.text.startswith("<b>Anvesh: 0 newly funded startups</b>")
 
 
 def test_listed_header_placeholders_are_checked():
     import pytest
     with pytest.raises(ValueError, match="listed_header"):
-        DigestSettings(listed_header=" · {lsited} on lists")
+        DigestSettings(layout="compact", listed_header=" · {lsited} on lists")
 
 
 def test_entity_count_sees_tags_and_auto_linked_emails():
@@ -183,7 +183,7 @@ def test_many_links_split_before_telegrams_100_entity_limit():
     # short lines: far under 4096 characters, but 150 links would be ENTITIES_TOO_LONG in one message
     from anvesh.digest import MAX_ENTITIES, entity_count
     stories = [story(f"S{i} raises", link=f"https://x.example/{i}") for i in range(150)]
-    messages, _ = build_messages(stories, COUNTS, DigestSettings())
+    messages, _ = build_messages(stories, COUNTS, DigestSettings(layout="compact"))
     assert len(messages) > 1
     assert all(entity_count(m.text) <= MAX_ENTITIES for m in messages)
     assert sum(len(m.stories) for m in messages) == 150
@@ -192,7 +192,7 @@ def test_many_links_split_before_telegrams_100_entity_limit():
 def test_many_job_links_split_too():
     from anvesh.digest import MAX_ENTITIES, entity_count
     jobs = [Signal("adzuna", f"SRE {i}", f"https://jobs.example/{i}", "Co", None, "IN") for i in range(150)]
-    messages, _ = build_messages([], COUNTS, DigestSettings(), jobs=jobs)
+    messages, _ = build_messages([], COUNTS, DigestSettings(layout="compact"), jobs=jobs)
     assert len(messages) > 1
     assert all(entity_count(m.text) <= MAX_ENTITIES for m in messages)
     assert sum(len(m.jobs) for m in messages) == 150
@@ -212,7 +212,7 @@ def _picky_telegram(max_links):
 def test_deliver_splits_a_message_telegram_calls_too_big():
     from anvesh.digest import deliver
     stories = [story(f"S{i} raises", link=f"https://x.example/{i}") for i in range(17)]
-    messages, _ = build_messages(stories, COUNTS, DigestSettings())
+    messages, _ = build_messages(stories, COUNTS, DigestSettings(layout="compact"))
     send, sent = _picky_telegram(5)
     remembered, logs = [], []
     delivered, error = deliver(messages, send, remembered.append, log=logs.append)
@@ -226,7 +226,7 @@ def test_deliver_splits_a_message_telegram_calls_too_big():
 def test_deliver_splits_jobs_and_keeps_their_contact_lines():
     from anvesh.digest import deliver
     jobs = [Signal("adzuna", f"SRE {i}", f"https://jobs.example/{i}", "Co", None, "IN") for i in range(6)]
-    [msg], _ = build_messages([], COUNTS, DigestSettings(), jobs=jobs)
+    [msg], _ = build_messages([], COUNTS, DigestSettings(layout="compact"), jobs=jobs)
     msg.text = "\n".join(line + ('\n  ↳ <a href="https://l.example">company</a>' if line.startswith("• ") else "")
                          for line in msg.text.split("\n"))
     send, sent = _picky_telegram(4)
@@ -250,7 +250,7 @@ def test_one_story_still_too_big_goes_without_its_extra_lines():
 def test_other_errors_are_not_split():
     from anvesh.digest import deliver
     stories = [story(f"S{i} raises") for i in range(4)]
-    messages, _ = build_messages(stories, COUNTS, DigestSettings())
+    messages, _ = build_messages(stories, COUNTS, DigestSettings(layout="compact"))
     calls = []
 
     def send(text):
@@ -258,3 +258,33 @@ def test_other_errors_are_not_split():
         raise TelegramError("sendMessage failed: HTTP 429")
     delivered, error = deliver(messages, send, lambda s: None)
     assert delivered == 0 and isinstance(error, TelegramError) and len(calls) == 1
+
+
+# --- spaced layout (Session 54, default): blank line between items, bold headline, meta line, details collapsed ---
+
+def test_spaced_story_layout():
+    from datetime import UTC, datetime
+
+    from anvesh.enrich import Contact
+
+    s = story("Baseten raises $3B", region="GLOBAL", source="techcrunch", also=("siliconangle",))
+    s2 = story("Roger raises $30M", region="GLOBAL", link="https://inc42.com/b")
+    contact = Contact(company="Baseten", website="https://www.baseten.co/",
+                      linkedin=[("company", "https://www.linkedin.com/search/results/companies/?keywords=Baseten")])
+    [msg], _ = build_messages([s, s2], COUNTS, DigestSettings(), contacts={story_key(s): contact},
+                              now=datetime.now(UTC))
+    assert msg.text.startswith("<b>Anvesh: 3 newly funded startups</b>\n\n<b>🌍 GLOBAL</b>\n\n• <b><a href=")
+    assert "</a></b>\n<i>techcrunch +1</i>\n<blockquote expandable>🌐 " in msg.text
+    assert "</blockquote>\n\n• <b><a href=\"https://inc42.com/b\">Roger raises $30M</a></b>" in msg.text
+
+
+def test_spaced_messages_still_split_story_by_story():
+    from anvesh.digest import Message, _halves
+
+    stories = [story(f"S{i} raises", link=f"https://x.example/{i}") for i in range(4)]
+    [msg], _ = build_messages(stories, COUNTS, DigestSettings())
+    msg.text = msg.text.replace("</i>", "</i>\n<blockquote expandable>🌐 a\nLinkedIn: b</blockquote>")
+    first, second = _halves(msg)
+    assert [s.signal.title for s in first.stories] == ["S0 raises", "S1 raises"]
+    assert second.text.startswith("• <b>") and second.text.count("<blockquote") == 2
+    assert first.text.count("• ") == 2 and second.text.count("• ") == 2

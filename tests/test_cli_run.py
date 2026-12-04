@@ -159,4 +159,4 @@ def test_dry_run_prints_source_ages(monkeypatch, tmp_path, capsys):
     assert cli.main(["dry-run", "--config", str(tmp_path), "--state-dir", str(tmp_path / "state")]) == 0
     out = capsys.readouterr().out
     assert "[dry-run] age of new stories by source, median (count): good 2h (1)" in out
-    assert "Acme raises $5M seed round</a> · 2h ago" in out
+    assert "Acme raises $5M seed round</a></b>\n<i>2h ago" in out  # spaced layout (default)

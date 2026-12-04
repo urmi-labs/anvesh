@@ -43,12 +43,12 @@ def test_digest_tags_and_boosts():
     antler = story("Kyma raises $2M", "Kyma, part of Antler's latest cohort, ...")
     accel = story("Zeta raises $8M led by Accel")
     counts = {"new": 3, "stories": 3, "fetched": 3, "sources": 1}
-    [message], _ = build_messages([plain, accel, antler], counts, DigestSettings(), watchlist=Watchlist())
+    [message], _ = build_messages([plain, accel, antler], counts, DigestSettings(layout="compact"), watchlist=Watchlist())
     lines = [line for line in message.text.split("\n") if line.startswith("•")]
     assert "Kyma raises $2M</a> · Antler" in lines[0]  # boosted to the top
     assert "Acme raises $5M seed round</a> · inc42" in lines[1]  # investors are not boosted: order kept
     assert "Zeta raises $8M led by Accel</a> · Accel" in lines[2]
-    [kept], held = build_messages([plain, accel, antler], counts, DigestSettings(max_stories=1),
+    [kept], held = build_messages([plain, accel, antler], counts, DigestSettings(layout="compact", max_stories=1),
                                   watchlist=Watchlist())
     assert "Kyma" in kept.text and held == 2  # the boosted story is never the one held back
 
@@ -56,9 +56,9 @@ def test_digest_tags_and_boosts():
 def test_max_backers():
     s = story("Kyma raises $2M from Accel, Lightspeed, Sequoia and Antler")
     counts = {"new": 1, "stories": 1, "fetched": 1, "sources": 1}
-    [m], _ = build_messages([s], counts, DigestSettings(max_backers=2), watchlist=Watchlist())
+    [m], _ = build_messages([s], counts, DigestSettings(layout="compact", max_backers=2), watchlist=Watchlist())
     assert "· Antler, Sequoia ·" in m.text  # boosted first, then watchlist order
-    [m], _ = build_messages([s], counts, DigestSettings(max_backers=0), watchlist=Watchlist())
+    [m], _ = build_messages([s], counts, DigestSettings(layout="compact", max_backers=0), watchlist=Watchlist())
     assert "Antler" not in m.text.split("</a>")[1]
 
 

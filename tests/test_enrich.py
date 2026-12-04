@@ -162,7 +162,7 @@ def test_hard_rule_no_email_in_a_message_without_its_label():
                       Person("Vikram Shah", "CTO", "https://inc42.com/x")]
     contact.person_emails = {"Asha Rao": Email("asha@lupalabs.ai", "guessed"),
                              "Vikram Shah": Email("vikram@lupalabs.ai", "found", "https://lupalabs.ai/team")}
-    messages, _ = build_messages([s], {"new": 1, "stories": 1, "fetched": 1, "sources": 1}, DigestSettings(),
+    messages, _ = build_messages([s], {"new": 1, "stories": 1, "fetched": 1, "sources": 1}, DigestSettings(layout="compact"),
                                  contacts={story_key(s): contact})
     text = "\n".join(m.text for m in messages)
     addresses = EMAIL.findall(text)
@@ -337,7 +337,7 @@ def test_job_contacts_once_per_company_from_the_queue(tmp_path):
     nobody = contacts["https://jobs.ashbyhq.com/nobody/1"]  # not queued: no website, LinkedIn search links only
     assert not nobody.website and not nobody.people and nobody.linkedin
 
-    [msg], _ = build_messages([], {"new": 0, "stories": 0, "fetched": 0, "sources": 0}, DigestSettings(), jobs=jobs,
+    [msg], _ = build_messages([], {"new": 0, "stories": 0, "fetched": 0, "sources": 0}, DigestSettings(layout="compact"), jobs=jobs,
                               now=NOW, job_contacts=contacts)
     assert msg.text.count("🌐") == 1 and msg.text.count("👤") == 1  # Tinfoil's block once, under its first job
     assert msg.text.index("Platform Engineer") < msg.text.index("👤") < msg.text.index(">SRE<")

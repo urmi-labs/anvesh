@@ -75,20 +75,28 @@ def story_tag(story: Story, tags: dict[str, str] | None) -> str:
 def story_line(story: Story, settings: DigestSettings, now: datetime | None = None, backers=(), tag: str = "") -> str:
     """'• <a href="link">Headline</a> · new on YC's hiring list · Antler, Accel · 5h ago · inc42 +2'"""
     link = html.escape(story.signal.link, quote=True)
-    line = f'• <a href="{link}">{html.escape(story.signal.title, quote=False)}</a>'
+    title = f'<a href="{link}">{html.escape(story.signal.title, quote=False)}</a>'
+    meta = []
     if tag:
-        line += " · " + html.escape(tag, quote=False)
+        meta.append(html.escape(tag, quote=False))
     names = [b.name for b in backers][: settings.max_backers]
     if names:
-        line += " · " + html.escape(", ".join(names), quote=False)
+        meta.append(html.escape(", ".join(names), quote=False))
     if settings.show_story_age and now is not None:
         age = age_text(story_published(story), now)
         if age:
-            line += f" · {age}"
+            meta.append(age)
     if settings.show_sources:
         others = len(story.also_in())
-        line += f" · {html.escape(story.signal.source, quote=False)}" + (f" +{others}" if others else "")
-    return line
+        meta.append(html.escape(story.signal.source, quote=False) + (f" +{others}" if others else ""))
+    return _headline(title, meta, settings)
+
+
+def _headline(title: str, meta: list[str], settings: DigestSettings) -> str:
+    """compact: '• <a>Title</a> · a · b'; spaced: '• <b><a>Title</a></b>' and '<i>a · b</i>' on the next line."""
+    if settings.layout == "compact":
+        return " · ".join([f"• {title}", *meta])
+    return f"• <b>{title}</b>" + (f"\n<i>{' · '.join(meta)}</i>" if meta else "")
 
 
 def mark_line(mark, careers: CareersSettings | None = None) -> str:
@@ -115,13 +123,12 @@ def mark_line(mark, careers: CareersSettings | None = None) -> str:
     return f"  ↳ ✓ {count} role{'s' if count != 1 else ''} fit you ({label}): {titles}{more}"
 
 
-def contact_line(contact) -> str:
-    """'  ↳ 🌐 acme.ai · ✉️ careers@acme.ai (found on acme.ai/careers) · LinkedIn: founder, hiring, tech'.
-    Every email goes through enrich.email_label (HARD RULE: no email without how it was found)."""
+def contact_parts(contact) -> list[str]:
+    """Website, emails and LinkedIn searches of a company, one item each ([] = nothing known)."""
     from anvesh.enrich import email_label, short_url
 
     if contact is None:
-        return ""
+        return []
     parts = []
     if contact.website:
         site = f'🌐 <a href="{html.escape(contact.website, quote=True)}">{html.escape(short_url(contact.website), quote=False)}</a>'
@@ -140,6 +147,13 @@ def contact_line(contact) -> str:
         if google:
             text += " · on LinkedIn via Google: " + ", ".join(google)
         parts.append(text)
+    return parts
+
+
+def contact_line(contact) -> str:
+    """'  ↳ 🌐 acme.ai · ✉️ careers@acme.ai (found on acme.ai/careers) · LinkedIn: founder, hiring, tech'.
+    Every email goes through enrich.email_label (HARD RULE: no email without how it was found)."""
+    parts = contact_parts(contact)
     return "  ↳ " + " · ".join(parts) if parts else ""
 
 
@@ -147,10 +161,18 @@ def people_line(contact) -> str:
     """'  ↳ 👤 Asha Rao co-founder & CEO · Vikram Shah CTO (named on inc42.com)': each name links to the LinkedIn
     profile the page itself listed (YC founders), else to a search for "name" "company" (Google on LinkedIn
     profiles by default; LinkedIn and Google are never fetched)."""
+    parts, hosts = people_parts(contact)
+    if not parts:
+        return ""
+    return "  ↳ 👤 " + " · ".join(parts) + f" (named on {html.escape(', '.join(hosts), quote=False)})"
+
+
+def people_parts(contact) -> tuple[list[str], list[str]]:
+    """(one item per person: linked name, title, email with its label), (hosts where they were named)."""
     from anvesh.enrich import email_label, person_search, registered_host
 
     if contact is None or not contact.people:
-        return ""
+        return [], []
     parts, hosts = [], []
     for person in contact.people:
         url = getattr(person, "linkedin", "") or person_search(person.name, contact.company,
@@ -164,7 +186,20 @@ def people_line(contact) -> str:
         host = registered_host(person.found_on)
         if host not in hosts:
             hosts.append(host)
-    return "  ↳ 👤 " + " · ".join(parts) + f" (named on {html.escape(', '.join(hosts), quote=False)})"
+    return parts, hosts
+
+
+def details(contact, settings: DigestSettings) -> str:
+    """Contacts and people under a story or job ('' = none). compact: the two '  ↳' lines; spaced: one line each
+    inside a collapsed <blockquote expandable> (tap to open), so the list stays easy to scan."""
+    if settings.layout == "compact":
+        return "\n".join(x for x in (contact_line(contact), people_line(contact)) if x)
+    lines = contact_parts(contact)
+    people, hosts = people_parts(contact)
+    lines += [f"👤 {p}" for p in people]
+    if people:
+        lines[-1] += f" (named on {html.escape(', '.join(hosts), quote=False)})"
+    return "<blockquote expandable>" + "\n".join(lines) + "</blockquote>" if lines else ""
 
 
 def age_text(published: str | None, now: datetime) -> str:
@@ -187,7 +222,8 @@ def is_founding(job: Signal, team_max: int = 10) -> bool:
 def job_line(job: Signal, settings: DigestSettings, now: datetime) -> str:
     """'• <a href="link">DevOps Engineer</a> · Knack · Anywhere · 5h ago · wwr_devops'"""
     link = html.escape(job.link, quote=True)
-    parts = [f'• <a href="{link}">{html.escape(job.title, quote=False)}</a>']
+    title = f'<a href="{link}">{html.escape(job.title, quote=False)}</a>'
+    parts = []
     if job.company:
         parts.append(html.escape(job.company, quote=False))
     if job.location:
@@ -203,18 +239,31 @@ def job_line(job: Signal, settings: DigestSettings, now: datetime) -> str:
         parts.append(age)
     if settings.show_sources:
         parts.append(html.escape(job.source, quote=False))
-    return " · ".join(parts)
+    return _headline(title, parts, settings)
 
 
-def _add(messages: list[Message], block: str, restart: str, limit: int) -> Message:
-    """Append block to the last message, or start a new one with `restart` if it would not fit."""
+def _add(messages: list[Message], block: str, restart: str, limit: int, sep: str = "\n") -> Message:
+    """Append block (after sep) to the last message, or start a new one with `restart` if it would not fit."""
     current = messages[-1] if messages else None
-    if current is None or not fits(current.text, block, limit):
+    if current is None or not fits(current.text, sep + block, limit):
         current = Message(restart)
         messages.append(current)
     else:
-        current.text += "\n" + block
+        current.text += sep + block
     return current
+
+
+def _sep(settings: DigestSettings) -> str:
+    return "\n" if settings.layout == "compact" else "\n\n"
+
+
+REGION_ICONS = {"IN": "🇮🇳", "GLOBAL": "🌍", "REMOTE": "🌐", "US": "🇺🇸", "EU": "🇪🇺", "UK": "🇬🇧", "ASIA": "🌏",
+                "LATAM": "🌎", "MENA": "🌍", "AFRICA": "🌍", "SG": "🇸🇬", "IL": "🇮🇱"}
+
+
+def region_heading(region: str, settings: DigestSettings) -> str:
+    icon = REGION_ICONS.get(region, "") if settings.layout == "spaced" else ""
+    return f"<b>{icon + ' ' if icon else ''}{html.escape(region, quote=False)}</b>"
 
 
 def _region_rank(region: str, order: list[str]) -> tuple[int, str]:
@@ -273,21 +322,21 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
         extra = mark_line((marks or {}).get(story_key(story)), careers)
         if extra:
             line += "\n" + extra
-        contact = (contacts or {}).get(story_key(story))
-        for extra_line in (contact_line(contact), people_line(contact)):
-            if extra_line:
-                line += "\n" + extra_line
-        heading = f"<b>{html.escape(story.signal.region, quote=False)}</b>" if settings.group_by_region else ""
+        more = details((contacts or {}).get(story_key(story)), settings)
+        if more:
+            line += "\n" + more
+        heading = region_heading(story.signal.region, settings) if settings.group_by_region else ""
         new_region = settings.group_by_region and story.signal.region != region
         region = story.signal.region
-        block = f"\n{heading}\n{line}" if new_region else line
+        sep = _sep(settings)
+        block = (f"\n{heading}" if settings.layout == "compact" else heading) + sep + line if new_region else line
         current = messages[-1]
-        if not fits(current.text, block, limit):
+        if not fits(current.text, sep + block, limit):
             # start a new message; repeat the region heading so the stories keep their context
-            current = Message(f"{heading}\n{line}" if heading else line)
+            current = Message(f"{heading}{sep}{line}" if heading else line)
             messages.append(current)
         else:
-            current.text += "\n" + block
+            current.text += sep + block
         current.stories.append(story)
     if settings.jobs_first and jobs:  # timing is the point: a job gets its own message and notification, first
         return _jobs_section([], jobs, settings, limit, now, job_contacts) + messages, held_back
@@ -304,12 +353,12 @@ def _jobs_section(messages: list[Message], jobs: list[Signal], settings: DigestS
     first = True
     for job in jobs:
         line = job_line(job, settings, now)
-        contact = (contacts or {}).get(job.link)
-        for extra_line in (contact_line(contact), people_line(contact)):  # once per company (enrich_jobs)
-            if extra_line:
-                line += "\n" + extra_line
-        block = (f"\n{heading}\n{line}" if messages else f"{heading}\n{line}") if first else line
-        current = _add(messages, block, f"{heading}\n{line}", limit)
+        more = details((contacts or {}).get(job.link), settings)  # once per company (enrich_jobs)
+        if more:
+            line += "\n" + more
+        sep = _sep(settings)
+        block = (f"\n{heading}{sep}{line}" if messages else f"{heading}{sep}{line}") if first else line
+        current = _add(messages, block, f"{heading}{sep}{line}", limit, sep if not first or messages else "")
         current.jobs.append(job)
         first = False
     return messages
@@ -321,19 +370,22 @@ TOO_BIG = ("ENTITIES_TOO_LONG", "message is too long", "text is too long")
 def _items(message: Message) -> tuple[list[str], list[list[str]]] | None:
     """Cut a message into its lead-in lines and one group of lines per story / job, in order.
 
-    Each story and job starts with a "• " line; its "  ↳" lines follow; a heading or blank line belongs to the
-    next item. None if the bullets do not match the message's stories + jobs one to one (never split blind)."""
+    Each story and job starts with a "• " line; the lines right after it (meta, "↳" lines, a details block) are
+    its own; a blank line ends it, and a heading after that belongs to the next item. Works for both layouts.
+    None if the bullets do not match the message's stories + jobs one to one (never split blind)."""
     lead: list[str] = []
     items: list[list[str]] = []
     pending: list[str] = []
+    open_item = False
     for line in message.text.split("\n"):
         if line.startswith("• "):
             items.append(pending + [line])
-            pending = []
-        elif line.startswith("  ↳") and items and not pending:
+            pending, open_item = [], True
+        elif open_item and line.strip():
             items[-1].append(line)
         elif items:
             pending.append(line)
+            open_item = False
         else:
             lead.append(line)
     if pending and items:
@@ -369,7 +421,13 @@ def _bare(message: Message) -> Message | None:
     if cut is None or len(cut[1]) != 1:
         return None
     lead, [item] = cut
-    lines = lead + [line for line in item if not line.startswith("  ↳")]
+    keep, inside = [], False  # drop "↳" lines and the details block: headline + meta only
+    for line in item:
+        inside = inside or line.startswith("<blockquote")
+        if not inside and not line.startswith("  ↳"):
+            keep.append(line)
+        inside = inside and "</blockquote>" not in line
+    lines = lead + keep
     text = "\n".join(lines)
     return None if text == message.text else Message(text, message.stories, message.jobs)
 

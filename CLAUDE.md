@@ -807,6 +807,15 @@ startups|founders|companies". Replayed on all 709 seen stories: drops exactly Ba
 "Zepto raises $200M from growth fund Motilal Oswal", "raises $5M to fund expansion". 2) enrich.SKIP adds template
 placeholders (name@, firstname.lastname@, email@, you@, example@ ...: "name@rogerhealthcare.com" was shown).
 3) company_lists.parse_cards: a card name that is an id ("convin-ai") -> name_from_slug ("Convin Ai"). 735 tests.
+Session 54 (2026-12-04, maintainer: digest "congested", wants items clearly apart): settings digest.layout
+spaced (DEFAULT) | compact (the old look). spaced: blank line between stories / jobs / region blocks; headline
+"• <b><a>Title</a></b>"; meta on its own line "<i>16h ago · techcrunch +2</i>" (digest._headline, used by story_line
+and job_line); region heading with an icon ("<b>🌍 GLOBAL</b>", REGION_ICONS); website / emails / LinkedIn / 👤 people
+one per line inside a collapsed "<blockquote expandable>" (digest.details; contact_parts / people_parts;
+contact_line / people_line keep the compact form). The "↳ ✓ N roles fit you" mark line stays visible. Splitting
+(_items) now ends an item at a blank line, so it works for both layouts; _bare drops the details block too. Old
+format tests pinned to layout="compact"; new spaced tests. Telegram supports <blockquote expandable> in HTML mode
+(Bot API 7.4+). 737 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

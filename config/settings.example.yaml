@@ -21,6 +21,7 @@ google_news:
 digest:
   # The Telegram message with each run's new stories. Headlines are links, so long URLs never show.
   header: "Anvesh: {new} newly funded startups"   # placeholders: {new} {listed} {stories} {fetched} {sources}
+  layout: spaced   # spaced: blank line between items, bold headline, details line, contacts in a tap-to-open block; compact: the old dense look
   listed_header: " · {listed} new on startup lists"   # added when sources with a `tag` (yc_hiring) have new entries
   group_by_region: true            # a bold region line (IN, GLOBAL, EU ...) before its stories
   region_order: [IN, REMOTE, GLOBAL, US, EU, UK]   # regions not listed come after these, A-Z

@@ -319,6 +319,8 @@ class DigestSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     header: str = "Anvesh: {new} newly funded startups"
+    layout: Literal["spaced", "compact"] = "spaced"  # spaced: a blank line between items, bold headline, details on
+    # their own line, contacts in a tap-to-open block; compact: one dense block (the look before 2026-12-04)
     listed_header: str = " · {listed} new on startup lists"  # added to the header when {listed} > 0; "" = never
     group_by_region: bool = True  # a bold region line (IN, GLOBAL, EU ...) before its stories
     region_order: list[str] = ["IN", "REMOTE", "GLOBAL", "US", "EU", "UK"]  # others follow, A-Z

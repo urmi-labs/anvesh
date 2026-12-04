@@ -192,6 +192,6 @@ def test_mark_lines():
 def test_mark_goes_under_its_story():
     s = story("Lupa Robotics Raises $1.67M to Train Robots")
     counts = {"new": 1, "stories": 1, "fetched": 1, "sources": 1}
-    [message], _ = build_messages([s], counts, DigestSettings(), marks={story_key(s): Mark("Lupa", None)})
+    [message], _ = build_messages([s], counts, DigestSettings(layout="compact"), marks={story_key(s): Mark("Lupa", None)})
     lines = message.text.splitlines()
     assert "Lupa Robotics Raises" in lines[-2] and lines[-1] == "  ↳ careers page not found"

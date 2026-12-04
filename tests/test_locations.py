@@ -51,7 +51,7 @@ def test_rss_location_tag():
 def test_job_line_shows_location():
     job = Signal("jobicy", "SRE", "https://j/1", "J", to_iso(NOW - timedelta(hours=4)), "REMOTE",
                  kind="job", company="Nebius", location="Europe")
-    assert job_line(job, DigestSettings(), NOW).endswith("SRE</a> · Nebius · Europe · 4h ago · jobicy")
+    assert job_line(job, DigestSettings(layout="compact"), NOW).endswith("SRE</a> · Nebius · Europe · 4h ago · jobicy")
 
 
 # --- step 2: catalogue ----------------------------------------------------------------------

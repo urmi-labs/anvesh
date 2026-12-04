@@ -34,16 +34,16 @@ def test_age_text(hours, text):
 
 
 def test_job_line():
-    line = job_line(job("Cloud & <Infra> Engineer", 5), DigestSettings(), NOW)
+    line = job_line(job("Cloud & <Infra> Engineer", 5), DigestSettings(layout="compact"), NOW)
     assert line == ('• <a href="https://j.example/Cloud-&amp;-&lt;Infra&gt;-Engineer">Cloud &amp; &lt;Infra&gt; Engineer</a>'
                     " · Knack · 5h ago · wwr_devops")
-    bare = job_line(job("SRE", None, company=""), DigestSettings(show_sources=False, show_job_age=False), NOW)
+    bare = job_line(job("SRE", None, company=""), DigestSettings(layout="compact", show_sources=False, show_job_age=False), NOW)
     assert bare == '• <a href="https://j.example/SRE">SRE</a>'
 
 
 def test_jobs_come_first_in_their_own_message():
     """Timing is the point (2026-12-02): a job gets its own message, and so its own notification, before the news."""
-    jobs_msg, news_msg = build_messages([story("Acme raises $5M")], COUNTS, DigestSettings(),
+    jobs_msg, news_msg = build_messages([story("Acme raises $5M")], COUNTS, DigestSettings(layout="compact"),
                                         jobs=[job("DevOps Engineer", 2), job("SRE", 3)], now=NOW)[0]
     assert jobs_msg.text.startswith("<b>New jobs that fit you: 2</b>\n• ")
     assert [j.title for j in jobs_msg.jobs] == ["DevOps Engineer", "SRE"] and jobs_msg.stories == []
@@ -51,7 +51,7 @@ def test_jobs_come_first_in_their_own_message():
 
 
 def test_jobs_follow_stories_when_jobs_first_is_off():
-    [message], _ = build_messages([story("Acme raises $5M")], COUNTS, DigestSettings(jobs_first=False),
+    [message], _ = build_messages([story("Acme raises $5M")], COUNTS, DigestSettings(layout="compact", jobs_first=False),
                                   jobs=[job("DevOps Engineer", 2), job("SRE", 3)], now=NOW)
     text = message.text
     assert text.index("Acme raises") < text.index("<b>New jobs that fit you: 2</b>") < text.index("DevOps Engineer")
@@ -59,18 +59,18 @@ def test_jobs_follow_stories_when_jobs_first_is_off():
 
 
 def test_jobs_only_message_starts_with_jobs_heading():
-    [message], _ = build_messages([], COUNTS, DigestSettings(), jobs=[job("DevOps Engineer", 2)], now=NOW)
+    [message], _ = build_messages([], COUNTS, DigestSettings(layout="compact"), jobs=[job("DevOps Engineer", 2)], now=NOW)
     assert message.text.startswith("<b>New jobs that fit you: 1</b>\n• ")
     assert "newly funded" not in message.text
 
 
 def test_nothing_new_nothing_sent():
-    assert build_messages([], COUNTS, DigestSettings(), jobs=[], now=NOW) == ([], 0)
+    assert build_messages([], COUNTS, DigestSettings(layout="compact"), jobs=[], now=NOW) == ([], 0)
 
 
 def test_jobs_split_across_messages_repeat_heading():
     jobs = [job(f"DevOps Engineer {i:03d} " + "x" * 60, 1) for i in range(60)]
-    messages, _ = build_messages([], COUNTS, DigestSettings(), limit=1000, jobs=jobs, now=NOW)
+    messages, _ = build_messages([], COUNTS, DigestSettings(layout="compact"), limit=1000, jobs=jobs, now=NOW)
     assert len(messages) > 1
     assert all(visible_length(m.text) <= 1000 for m in messages)
     assert all(m.text.startswith("<b>New jobs that fit you: 60</b>") for m in messages)
@@ -79,11 +79,11 @@ def test_jobs_split_across_messages_repeat_heading():
 
 def test_jobs_header_placeholder_checked():
     with pytest.raises(ValueError, match="jobs_header"):
-        DigestSettings(jobs_header="{count} jobs")
+        DigestSettings(layout="compact", jobs_header="{count} jobs")
 
 
 def test_deliver_remembers_jobs_only_after_their_message_went_out():
-    messages, _ = build_messages([], COUNTS, DigestSettings(), limit=200,
+    messages, _ = build_messages([], COUNTS, DigestSettings(layout="compact"), limit=200,
                                  jobs=[job(f"Engineer {i} " + "y" * 50, 1) for i in range(6)], now=NOW)
     assert len(messages) >= 2
     sent, remembered = [], []
@@ -122,14 +122,14 @@ def test_story_age_uses_earliest_outlet():
 
     s = dated_story("Acme raises $5M", 3, 20, 7)  # one outlet was 20h ago: the news is 20h old
     assert story_published(s) == to_iso(NOW - timedelta(hours=20))
-    assert story_line(s, DigestSettings(), NOW) == (
+    assert story_line(s, DigestSettings(layout="compact"), NOW) == (
         '• <a href="https://n.example/Acme raises $5M0">Acme raises $5M</a> · 20h ago · src0 +2')
-    assert "ago" not in story_line(s, DigestSettings(show_story_age=False), NOW)
-    assert "ago" not in story_line(story("No date raises $1M"), DigestSettings(), NOW)  # undated: no age
+    assert "ago" not in story_line(s, DigestSettings(layout="compact", show_story_age=False), NOW)
+    assert "ago" not in story_line(story("No date raises $1M"), DigestSettings(layout="compact"), NOW)  # undated: no age
 
 
 def test_digest_shows_story_age():
-    [message], _ = build_messages([dated_story("Acme raises $5M", 5)], COUNTS, DigestSettings(), now=NOW)
+    [message], _ = build_messages([dated_story("Acme raises $5M", 5)], COUNTS, DigestSettings(layout="compact"), now=NOW)
     assert "Acme raises $5M</a> · 5h ago · src0" in message.text
 
 
