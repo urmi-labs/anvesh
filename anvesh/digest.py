@@ -278,7 +278,8 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
                    now: datetime | None = None, marks: dict | None = None,
                    careers: CareersSettings | None = None, watchlist=None,
                    contacts: dict | None = None, tags: dict[str, str] | None = None,
-                   job_contacts: dict | None = None) -> tuple[list[Message], int]:
+                   job_contacts: dict | None = None,
+                   open_now: list[Signal] | None = None) -> tuple[list[Message], int]:
     """Messages to send, and how many stories were held back by max_stories.
 
     job_contacts: job link -> enrich.Contact, shown under that job (the first job of each company).
@@ -286,9 +287,12 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
     the news inside their region, and are counted as {listed}; counts["new"] becomes the news count.
 
     jobs: new jobs that fit the profile, sent after the stories under settings.jobs_header.
+    open_now: older jobs that fit, open on startups' careers boards (sent once), in their own message(s) under
+    settings.open_now_header, right after the new jobs: new jobs keep the first notification.
     watchlist: filters.yaml watchlist; named accelerators / investors are shown, boosted ones go first.
     """
     jobs = list(jobs or [])
+    open_msgs = _jobs_section([], list(open_now or []), settings, limit, now, header=settings.open_now_header)
     backers = {}
     if watchlist is not None:
         from anvesh.watchlist import Backers
@@ -298,10 +302,10 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
         stories = sorted(stories, key=lambda s: not any(b.boost for b in backers[story_key(s)]))
     shown = stories[: settings.max_stories] if settings.max_stories else list(stories)
     held_back = len(stories) - len(shown)
-    if not shown and not jobs and not settings.send_when_empty:
+    if not shown and not jobs and not open_msgs and not settings.send_when_empty:
         return [], held_back
-    if not shown and jobs:
-        return _jobs_section([], jobs, settings, limit, now, job_contacts), held_back
+    if not shown and (jobs or open_msgs):
+        return _jobs_section([], jobs, settings, limit, now, job_contacts) + open_msgs, held_back
 
     tagged = {story_key(s): story_tag(s, tags) for s in stories}
     listed = sum(1 for s in stories if tagged[story_key(s)])
@@ -342,17 +346,20 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
             current.text += sep + block
         current.stories.append(story)
     if settings.jobs_first and jobs:  # timing is the point: a job gets its own message and notification, first
-        return _jobs_section([], jobs, settings, limit, now, job_contacts) + messages, held_back
-    return _jobs_section(messages, jobs, settings, limit, now, job_contacts), held_back
+        return _jobs_section([], jobs, settings, limit, now, job_contacts) + open_msgs + messages, held_back
+    return _jobs_section(messages, jobs, settings, limit, now, job_contacts) + open_msgs, held_back
 
 
 def _jobs_section(messages: list[Message], jobs: list[Signal], settings: DigestSettings,
-                  limit: int, now: datetime | None, contacts: dict | None = None) -> list[Message]:
-    """Add the jobs after any stories. The heading is repeated if the jobs continue in a new message."""
+                  limit: int, now: datetime | None, contacts: dict | None = None,
+                  header: str | None = None) -> list[Message]:
+    """Add the jobs after any stories. The heading is repeated if the jobs continue in a new message.
+    header: the heading template (default settings.jobs_header; open-now jobs use settings.open_now_header)."""
     if not jobs:
         return messages
     now = now or datetime.now().astimezone()
-    heading = "<b>" + html.escape(settings.jobs_header.format(jobs=len(jobs)), quote=False) + "</b>"
+    template = settings.jobs_header if header is None else header
+    heading = "<b>" + html.escape(template.format(jobs=len(jobs)), quote=False) + "</b>"
     first = True
     for job in jobs:
         line = job_line(job, settings, now)

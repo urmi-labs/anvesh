@@ -32,6 +32,12 @@ digest:
   jobs_header: "New jobs that fit you: {jobs}"   # bold line before the jobs (needs profile.yaml)
   jobs_first: true                 # jobs in their own message, sent before the funding news (own notification)
   show_job_age: true               # "5h ago" after each job, from its posted date
+  open_now: true                   # fitting jobs already open on startups' careers boards (past the 24h rule) are
+                                   # sent ONCE, in their own message after the new jobs; false = 24h rule only
+  open_now_header: "Open now at startups, not new: {jobs}"
+  open_now_per_run: 30             # at most this many a run; the rest wait for later runs
+  open_now_per_company: 3          # at most this many from one company a run
+  open_now_max_days: 60            # skip board jobs posted longer ago than this (undated jobs pass)
   show_salary: true                # pay as the job board states it (Ashby, Lever), never converted
   show_team_size: true             # "team 12" when the YC list says how big the company is
   founding_team_max: 10            # "founding" tag: title says Founding, or team of at most 10 (0 = title only)

@@ -333,6 +333,13 @@ class DigestSettings(BaseModel):
     jobs_first: bool = True  # jobs in their own message(s), sent BEFORE the funding news (own notification);
     # false = at the end of the digest
     show_job_age: bool = True  # "5h ago" after each job (from its posted date; nothing if it has none)
+    open_now: bool = True  # fitting jobs on startups' careers boards that are older than the 24h rule are sent ONCE,
+    # in their own message under open_now_header ("open now, not new"); false = the 24h rule alone, as before
+    open_now_header: str = "Open now at startups, not new: {jobs}"  # placeholder {jobs}
+    open_now_per_run: int = Field(30, ge=0)  # at most this many a run; the rest wait for later runs (0 = none)
+    open_now_per_company: int = Field(3, ge=1)  # at most this many from one company a run, so one big board
+    # (OpenAI) cannot fill the message; its other jobs come in later runs
+    open_now_max_days: int = Field(60, ge=1)  # skip board jobs posted longer ago than this; undated jobs pass
     max_backers: int = Field(3, ge=0)  # watchlist names shown after a story ("· Antler, Accel"); 0 = none
     show_salary: bool = True  # pay as the job board states it, when it does (Ashby, Lever); never converted
     show_team_size: bool = True  # "team 12" when the source says how big the company is (YC list)
@@ -353,6 +360,11 @@ class DigestSettings(BaseModel):
             self.jobs_header.format(jobs=0)
         except (KeyError, IndexError, ValueError) as exc:
             raise ValueError(f"jobs_header {self.jobs_header!r} has an unknown placeholder {exc}; use {{jobs}}") from exc
+        try:
+            self.open_now_header.format(jobs=0)
+        except (KeyError, IndexError, ValueError) as exc:
+            raise ValueError(f"open_now_header {self.open_now_header!r} has an unknown placeholder {exc}; "
+                             "use {jobs}") from exc
         return self
 
 

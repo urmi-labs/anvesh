@@ -90,7 +90,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         board_queue=state.table("board_queue"), discover_boards=not dry_run,
         portfolio_pages=state.table("portfolio_pages"), roundup_cache=state.table("roundups"),
         list_state=state.table("company_lists"),
-        enrich=settings.enrich, company_info=state.table("company_info"),
+        enrich=settings.enrich, company_info=state.table("company_info"), digest=settings.digest,
     )
     excluded = state.table("excluded")
     if result.jobs is not None:
@@ -129,7 +129,7 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
                                          marks=result.marks, careers=settings.careers, watchlist=filters.watchlist,
                                          contacts=result.contacts,
                                          tags={s.name: s.tag for s in sources.sources if s.tag},
-                                         job_contacts=result.job_contacts)
+                                         job_contacts=result.job_contacts, open_now=result.open_now)
     if dry_run:
         shown: dict[str, int] = {}
         for signal in result.held:  # 3 samples per held source, to check the field mapping

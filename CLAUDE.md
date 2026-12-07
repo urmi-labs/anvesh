@@ -603,6 +603,8 @@ Platform, LMArena, Pythian), each one line at the end of a digest -> the maintai
 title/years/location; 127 were older than 24h when first seen (Sarvam, Supabase, GitLab roles on boards first read
 Nov 30). DECIDED 2026-12-02 by the maintainer: TIMING IS THE USP — the 24h rule stays everywhere, careers-board jobs
 included ("I need jobs as soon as they are posted"). Do not propose longer windows or catch-ups again.
+CHANGED 2026-12-07 (Session 60, maintainer said yes): careers-board jobs past 24h are sent once as "open now,
+not new" in their own message; every other source keeps the strict 24h rule.
 Session 42: settings digest.jobs_first (true): jobs go in their own message(s), sent BEFORE the funding news, so each
 job run notifies by itself (false = old place at the end). 621 tests.
 
@@ -885,6 +887,20 @@ site reliability 13, sre 5), ashby careers 5, hn 3, wwr 3, jobicy 2, arbeitnow_u
 profile.avoid_employers (jobs only, whole words on the hiring company's name; funding stories untouched, unlike
 avoid_companies). His list lives in private profile.yaml (~65 names + consulting/staffing/recruitment words).
 Checked against 7,737 company names in state: no false hits. 818 tests.
+
+Session 60 (2026-12-07, maintainer: "why am I not seeing jobs from other boards / accelerator pages?"). Since
+2026-12-03 the careers boards had 402 infra-titled jobs: 275 too senior, 31 asking 4+ years, ~65 other role/location,
+30 too old; and ~136 FITTING board jobs were never sent because they were already open (24h rule) when first read.
+DECIDED by the maintainer: exception to the 2026-12-02 timing rule for CAREERS BOARDS ONLY (source "<ats>:<slug>"):
+NEW pipeline.open_now_jobs: board jobs that pass every check except the 24h rule (gate too_old / stale), never sent
+(link or company+title), posted within digest.open_now_max_days (60; undated pass) are sent ONCE in their own
+message(s) under digest.open_now_header ("Open now at startups, not new: N"), right after the new jobs, capped by
+open_now_per_run (30) and open_now_per_company (3); the rest wait ("open now: X to send, Y waiting" in the summary).
+Job boards and searches (Adzuna, remote boards, HN) keep the strict 24h rule. A board's FIRST read is no longer
+silent (its fresh jobs are new; older ones go to open now). Private profile.yaml advanced.exclude: non-engineering and
+off-profile words (program/product/project manager, marketing, recruiter, sales, partnerships, mechanical/electrical
+engineer, manager, full stack, frontend, android, ios, mobile, billing, embedded, firmware, data infrastructure, data
+platform ...): of the 136 held board jobs 104 still fit; the 7 earlier sends it would drop were all junk. 821 tests.
 
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

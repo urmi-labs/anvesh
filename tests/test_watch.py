@@ -5,7 +5,8 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from test_discovery import make_http, yc_sources  # pytest puts tests/ on the import path
 
-from anvesh.config import CareersSettings, FiltersConfig, SourcesConfig
+from anvesh.config import CareersSettings, DigestSettings, FiltersConfig, SourcesConfig
+from anvesh.digest import build_messages
 from anvesh.http import Http
 from anvesh.pipeline import run_pass, summary_line
 from anvesh.profile import Profile
@@ -70,15 +71,15 @@ def run(state, now):
                     seen=None)
 
 
-def test_run_pass_first_read_silent_then_new_jobs_sent(tmp_path):
+def test_run_pass_first_read_sends_fresh_jobs_then_new_ones(tmp_path):
     state = State(tmp_path)
     boards(state)
-    first = run(state, NOW)
-    assert first.new_jobs == [] and [j.title for j in first.silenced_jobs] == ["Platform Engineer"]
-    assert "watch: 1 of 1 due boards read (1 first time, recorded silently), 1 jobs" in summary_line(first)
+    first = run(state, NOW)  # a board read for the first time is not silenced (2026-12-07): fresh jobs are new
+    assert [j.title for j in first.new_jobs] == ["Platform Engineer"] and first.silenced_jobs == []
+    assert "watch: 1 of 1 due boards read (1 first time), 1 jobs" in summary_line(first)
     seen_jobs = state.table("seen_jobs")
-    for job in first.silenced_jobs:  # what `anvesh run` does with silenced jobs
-        seen_jobs.upsert(job.link.rstrip("/"), {"sent": to_iso(NOW), "silenced": True}, now=NOW)
+    for job in first.new_jobs:  # what `anvesh run` does once a job is delivered
+        seen_jobs.upsert(job.link.rstrip("/"), {"sent": to_iso(NOW)}, now=NOW)
     # a new job appears on the board 3 hours later
     from test_careers import ASHBY
     ASHBY["/posting-api/job-board/lupa"]["jobs"].append(
@@ -90,6 +91,59 @@ def test_run_pass_first_read_silent_then_new_jobs_sent(tmp_path):
         ASHBY["/posting-api/job-board/lupa"]["jobs"].pop()
     assert [j.title for j in second.new_jobs] == ["Site Reliability Engineer"]
     assert second.silenced_jobs == [] and second.new_jobs[0].company == "Lupa Labs Inc"
+
+
+def run_open(state, now, digest=None):
+    return run_pass(SourcesConfig(sources=[]), FiltersConfig(), make_http(), now, profile=ME,
+                    known_sources=state.table("sources"),
+                    seen_jobs=state.table("seen_jobs"), fetches=state.table("source_fetches"),
+                    careers=CareersSettings(discover_per_run=0), company_boards=state.table("company_boards"),
+                    seen=None, digest=digest or DigestSettings())
+
+
+def test_open_now_sends_an_older_board_job_once(tmp_path):
+    state = State(tmp_path)
+    boards(state)
+    later = NOW + timedelta(days=3)  # the Lupa job is 3 days old: past the 24h rule, still on the board
+    p = run_open(state, later)
+    assert p.new_jobs == [] and [j.title for j in p.open_now] == ["Platform Engineer"]
+    assert "open now: 1 to send, 0 waiting" in summary_line(p)
+    messages, _ = build_messages([], {"new": 0, "stories": 0, "fetched": 0, "sources": 0}, DigestSettings(),
+                                 open_now=p.open_now, now=later)
+    assert len(messages) == 1 and messages[0].text.startswith("<b>Open now at startups, not new: 1</b>")
+    assert messages[0].jobs == p.open_now
+    state.table("seen_jobs").upsert("https://jobs.ashbyhq.com/lupa/1", {"sent": to_iso(later)}, now=later)
+    again = run_open(state, later + timedelta(hours=3))
+    assert again.open_now == [] and again.new_jobs == []  # sent once, never again
+
+
+def test_open_now_limits_and_switch(tmp_path):
+    state = State(tmp_path)
+    boards(state)
+    later = NOW + timedelta(days=3)
+    assert run_open(state, later, DigestSettings(open_now=False)).open_now == []
+    state2 = State(tmp_path / "b")
+    boards(state2)
+    old = run_open(state2, NOW + timedelta(days=90), DigestSettings(open_now_max_days=60))
+    assert old.open_now == [] and old.open_now_waiting == 0  # posted 90 days ago: too old even for open now
+
+
+def test_open_now_caps_per_company_and_run():
+    from anvesh.pipeline import open_now_jobs
+    from anvesh.signals import Signal
+    from anvesh.titles import Decision, JobsResult
+
+    def job(n, company, source="ashby:x", hours=48):
+        return Signal(source=source, title=f"SRE {n}", link=f"https://j.example/{company}/{n}", publisher="ashby",
+                      published=to_iso(NOW - timedelta(hours=hours + n)), region="GLOBAL", summary="",
+                      kind="job", company=company)
+    old = Decision(False, "too_old", word="24h", age_hours=48)
+    dropped = [(job(n, "Big"), old) for n in range(5)] + [(job(n, "Small"), old) for n in range(2)]
+    dropped += [(job(9, "Agg", source="adzuna_in_sre"), old)]  # a job board, not a careers board: never open now
+    dropped += [(job(8, "Big2"), Decision(False, "seniority", word="senior"))]  # failed another check
+    chosen, waiting = open_now_jobs(JobsResult(kept=[], dropped=dropped), None, [], NOW,
+                                    DigestSettings(open_now_per_company=2, open_now_per_run=3))
+    assert [j.company for j in chosen] == ["Big", "Small", "Big"] and waiting == 4
 
 
 def test_watch_off(tmp_path):
@@ -162,4 +216,4 @@ def test_run_pass_watches_listed_companies_without_company_boards():
     sources = SourcesConfig.model_validate({"sources": [], "watch_companies": [
         {"name": "Lupa", "ats": "ashby", "slug": "lupa"}]})
     p = run_pass(sources, FiltersConfig(), make_http(), NOW, profile=ME, careers=CareersSettings())
-    assert p.watch.read == ["ashby:lupa"] and [j.title for j in p.silenced_jobs] == ["Platform Engineer"]
+    assert p.watch.read == ["ashby:lupa"] and [j.title for j in p.new_jobs] == ["Platform Engineer"]

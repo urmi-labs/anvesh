@@ -10,7 +10,7 @@ import re
 import time
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from anvesh.adapters import IMPLEMENTED, SourceError, fetch
 from anvesh.dedupe import SeenStories, Story, dedupe, normalise_link
@@ -21,7 +21,7 @@ from anvesh.http import Http
 from anvesh.profile import Profile
 from anvesh.signals import Signal
 from anvesh.state import from_iso, to_iso
-from anvesh.careers import mark_stories
+from anvesh.careers import ATS, mark_stories
 from anvesh.config import CareersSettings
 from anvesh.titles import Freshness, JobsResult, TitleFilter, filter_jobs
 
@@ -108,6 +108,8 @@ class Pass:
     avoided: list = field(default_factory=list)  # (story, reason): tech stories naming an avoided industry/company
     job_contacts: dict = field(default_factory=dict)  # job link -> enrich.Contact, first job of each company only
     lists: object = None  # company_lists.ListsResult: portfolio pages read this run (None = no lists)
+    open_now: list = field(default_factory=list)  # board jobs that fit but are past the 24h rule: sent once
+    open_now_waiting: int = 0  # more such jobs, held for later runs by open_now_per_run / open_now_per_company
 
 
 def run_pass(
@@ -131,6 +133,7 @@ def run_pass(
     roundup_cache=None,
     enrich=None,
     company_info=None,
+    digest=None,
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language, now, fetches)
@@ -186,8 +189,8 @@ def run_pass(
                                                             "company": job.company, "source": job.source}, now=now)
     first_run = first_run_sources(collected.ok, known_sources, now) if silent_first_run else set()
     silenced_stories = [s for s in new if set(s.sources) <= first_run]
-    first_boards = watch.first_time if watch is not None else set()
-    silenced_jobs = [j for j in new_jobs if j.source in first_run or j.source in first_boards]
+    # a board read for the first time is not silenced: its fresh jobs are new, its older ones go to open_now
+    silenced_jobs = [j for j in new_jobs if j.source in first_run]
     to_send = [s for s in new if s not in silenced_stories]
     marks = {}
     if profile is not None and careers is not None and careers.enabled:
@@ -212,13 +215,59 @@ def run_pass(
             discovery = discover(board_queue, company_boards, http, careers, now)
         else:  # dry-run: no lookups, only how many are waiting
             discovery = Discovery(waiting=len(pending(board_queue, company_boards, now, careers)))
+    open_now, open_now_waiting = [], 0
+    if jobs is not None and digest is not None and digest.open_now and digest.open_now_per_run:
+        open_now, open_now_waiting = open_now_jobs(jobs, seen_jobs, new_jobs, now, digest)
     result = Pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         jobs_to_send, reposts, first_run, silenced_stories, silenced_jobs, marks,
         discovery, watch, harvested, roundups, contacts, avoided, job_contacts, lists,
+        open_now, open_now_waiting,
     )
     return result
+
+
+def is_board_job(signal: Signal) -> bool:
+    """A job read from a startup's own careers board ("ashby:lupa"), not from a job board or search."""
+    return ":" in signal.source and signal.source.split(":", 1)[0] in ATS
+
+
+def open_now_jobs(jobs: JobsResult, seen_jobs, new_jobs: list[Signal], now: datetime, digest) -> tuple[list[Signal], int]:
+    """(jobs to send as "open now, not new", how many more wait). Board jobs that passed every check except the
+    24h rule (gate too_old / stale), were never sent (link or same company + title), and were posted within
+    open_now_max_days (undated pass: they are on the board now). Newest first; at most open_now_per_company
+    from one company and open_now_per_run in all. Once sent they are remembered like any job: never again."""
+    sent_prints = set()
+    if seen_jobs is not None:
+        sent_prints = {job_fingerprint(r.get("company", ""), r.get("title", ""))
+                       for r in seen_jobs.records.values() if r.get("sent")}
+    taken_links = {normalise_link(j.link) for j in new_jobs}
+    taken_prints = {job_fingerprint(j.company, j.title) for j in new_jobs}
+    oldest = now - timedelta(days=digest.open_now_max_days)
+    eligible: dict[str, Signal] = {}
+    for signal, decision in jobs.dropped:
+        if decision.gate not in ("too_old", "stale") or not is_board_job(signal):
+            continue
+        if signal.published and from_iso(signal.published) < oldest:
+            continue
+        key = normalise_link(signal.link)
+        record = seen_jobs.get(key) if seen_jobs is not None else None
+        fingerprint = job_fingerprint(signal.company, signal.title)
+        if (record and record.get("sent")) or key in taken_links or fingerprint in sent_prints | taken_prints:
+            continue
+        eligible.setdefault(fingerprint, signal)  # one per company + title (a job listed in two cities)
+    dated = sorted((s for s in eligible.values() if s.published), key=lambda s: s.published, reverse=True)
+    ordered = dated + [s for s in eligible.values() if not s.published]
+    chosen: list[Signal] = []
+    per_company: dict[str, int] = {}
+    for signal in ordered:
+        company = (signal.company or signal.source).lower()
+        if len(chosen) >= digest.open_now_per_run or per_company.get(company, 0) >= digest.open_now_per_company:
+            continue
+        per_company[company] = per_company.get(company, 0) + 1
+        chosen.append(signal)
+    return chosen, len(ordered) - len(chosen)
 
 
 def first_run_sources(ok: list[str], known, now: datetime) -> set[str]:
@@ -286,6 +335,8 @@ def summary_line(p: Pass) -> str:
         gates = " ".join(f"{gate}={n}" for gate, n in p.jobs.dropped_by_gate().items()) or "none"
         repost_text = f", {p.reposts} reposts" if p.reposts else ""
         jobs_text = f"; jobs: {len(p.jobs.kept)} fit your profile ({len(p.new_jobs)} new{repost_text}), dropped {gates}"
+        if p.open_now or p.open_now_waiting:
+            jobs_text += f"; open now: {len(p.open_now)} to send, {p.open_now_waiting} waiting"
     if p.marks:
         looked = [m for m in p.marks.values() if m.looked_up]
         boards = [m for m in looked if m.board is not None]
@@ -309,7 +360,7 @@ def summary_line(p: Pass) -> str:
         jobs_text += f"; portfolios: {maps}{h.pages_read} pages read, {h.boards_found} with a board, {h.waiting} waiting{extra}"
     if p.watch is not None:
         w = p.watch
-        first = f" ({len(w.first_time)} first time, recorded silently)" if w.first_time else ""
+        first = f" ({len(w.first_time)} first time)" if w.first_time else ""
         extra = (f", {len(w.failed)} failed" if w.failed else "") + (", out of time" if w.out_of_time else "")
         jobs_text += f"; watch: {len(w.read)} of {w.due} due boards read{first}, {len(w.jobs)} jobs{extra}"
     if p.discovery is not None:

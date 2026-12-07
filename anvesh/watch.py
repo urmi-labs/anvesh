@@ -5,8 +5,9 @@ reads the boards that are due (not read in the last careers.watch_interval_minut
 first, at most careers.watch_max_boards and within careers.watch_seconds. Only verified boards are read
 unless careers.watch_unverified is true: an unverified match may be another company with the same name.
 The jobs are ordinary kind-job Signals (source "<ats>:<slug>"), so they go through the usual job path:
-title, years, location, the 24h rule, seen_jobs and the repost check. The first time a board is read,
-its jobs are recorded silently (like a new source), so a newly found board never floods Telegram.
+title, years, location, the 24h rule, seen_jobs and the repost check. A board read for the first time is
+not silenced (2026-12-07): its fresh jobs are new, and its older fitting jobs go to "open now" (pipeline
+open_now_jobs: sent once, capped per run and per company), so a newly found board still cannot flood Telegram.
 Read times live in the state table source_fetches under "board:<ats>:<slug>".
 Boards are read by up to careers.watch_workers threads at once, one thread per job system (Greenhouse, Ashby,
 Lever ...), each reading its boards one after another. Every job system is a different site, so the per-site
@@ -33,7 +34,7 @@ from anvesh.state import to_iso
 class Watch:
     jobs: list[Signal] = field(default_factory=list)
     read: list[str] = field(default_factory=list)  # board source names read this run ("ashby:lupa")
-    first_time: set[str] = field(default_factory=set)  # boards read for the first time: their jobs stay silent
+    first_time: set[str] = field(default_factory=set)  # boards read for the first time (counted in the summary)
     failed: list[str] = field(default_factory=list)  # network errors (tried again next run)
     due: int = 0  # boards that were due this run
     out_of_time: bool = False
