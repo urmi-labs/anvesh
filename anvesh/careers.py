@@ -17,6 +17,9 @@ Every ATS here publishes free, keyless data for exactly this (what their careers
                    (all three: robots.txt allows these paths, checked 2026-12-04; Pinpoint's robots.txt disallows)
   Zoho Recruit     https://<slug>.zohorecruit.in/jobs/Careers (also .com): the jobs are JSON in a hidden <input>
                    of the careers page; <title> "Jobs at <company>" (robots.txt allows /jobs/*, checked 2026-12-04)
+  Darwinbox        POST https://<tenant>.darwinbox.in/ms/candidateapi/job/alljobs?companyId=<id> (no name)
+                   slug "<tenant>" (company id "main") or "<tenant>/<id>"; Indian HR suite used by many Indian
+                   startups. No robots.txt (it redirects to the login page), checked 2026-12-07
 A board is found by trying slugs: the source's own slug for the company (yc-oss), its website's domain
 (resend.com -> resend), then slugs made from the startup's name. A slug can belong to another company with
 the same name, so every board is checked: where the ATS states the company name it must match (whole
@@ -51,11 +54,14 @@ BOARD_PAGES = {
     "breezy": "https://{slug}.breezy.hr/",
     "teamtailor": "https://{slug}.teamtailor.com/jobs",
     "rippling": "https://ats.rippling.com/{slug}/jobs",
+    "darwinbox": "https://{tenant}.darwinbox.in/ms/candidatev2/{company}/careers/allJobs",  # see darwinbox_parts
 }
 ATS_NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workable": "Workable",
              "recruitee": "Recruitee", "smartrecruiters": "SmartRecruiters", "personio": "Personio",
              "gem": "Gem", "keka": "Keka", "zoho": "Zoho Recruit",
-             "breezy": "Breezy HR", "teamtailor": "Teamtailor", "rippling": "Rippling"}
+             "breezy": "Breezy HR", "teamtailor": "Teamtailor", "rippling": "Rippling", "darwinbox": "Darwinbox"}
+DARWINBOX_PAGE = 50  # jobs per request
+DARWINBOX_MAX_PAGES = 6  # 300 jobs: more than any startup lists
 MAX_XML_BYTES = 3_000_000  # Personio XML: larger answers are not a startup's job list
 MAX_ZOHO_BYTES = 6_000_000  # a Zoho Recruit careers page is ~1.7 MB of scripts around the job list
 ZOHO_HOSTS = ("zohorecruit.in", "zohorecruit.com")  # data centres tried for a guessed slug, India first
@@ -70,6 +76,9 @@ class Board:
 
     @property
     def url(self) -> str:
+        if self.ats == "darwinbox":
+            tenant, company = darwinbox_parts(self.slug)
+            return BOARD_PAGES["darwinbox"].format(tenant=tenant, company=company)
         return BOARD_PAGES[self.ats].format(slug=self.slug)
 
     @property
@@ -385,6 +394,54 @@ def _gem(slug: str, http: Http, name: str) -> Board | None:
     return Board("gem", slug, _named_in_jobs(name, jobs), jobs)
 
 
+def darwinbox_parts(slug: str) -> tuple[str, str]:
+    """'scripbox' -> ('scripbox', 'main'); 'tvsm/5ffc190a05f27' -> ('tvsm', '5ffc190a05f27')."""
+    tenant, _, company = slug.partition("/")
+    return tenant, company or "main"
+
+
+def _darwinbox(slug: str, http: Http, name: str) -> Board | None:
+    """Darwinbox careers site: POST alljobs, 50 a page, newest first. posted_on is epoch seconds (moves when a
+    job is re-released; created_on is the fallback). The answer has no company name: checked in the job texts."""
+    tenant, company = darwinbox_parts(slug)
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", tenant) or not re.fullmatch(r"[A-Za-z0-9_-]+", company):
+        return None
+    endpoint = f"https://{tenant}.darwinbox.in/ms/candidateapi/job/alljobs?companyId={company}"
+    jobs: list[Signal] = []
+    seen: set[str] = set()
+    for page in range(1, DARWINBOX_MAX_PAGES + 1):
+        data = _json(http.post_json(endpoint, {"companyId": company, "page": page, "sort_option": "new",
+                                               "limit": DARWINBOX_PAGE}, retries=0 if page == 1 else None))
+        if not isinstance(data, dict) or data.get("status") != "success" or not isinstance(data.get("data"), list):
+            if page == 1:
+                return None  # not a Darwinbox tenant, or blocked
+            break
+        for row in data["data"]:
+            if not isinstance(row, dict):
+                continue
+            title, job_id = clean_text(row.get("title")), str(row.get("id") or "").strip()
+            if not title or not job_id or job_id in seen or not re.fullmatch(r"[A-Za-z0-9_-]+", job_id):
+                continue
+            seen.add(job_id)
+            tips = [clean_text(t) for t in row.get("tool_tip_locations") or [] if isinstance(t, str)]
+            place = "; ".join(dict.fromkeys(t for t in tips if t)) or clean_text(row.get("locations"))
+            posted = row.get("posted_on")
+            published = (to_iso(datetime.fromtimestamp(posted).astimezone())
+                         if isinstance(posted, (int, float)) and posted > 0 else parse_date(row.get("created_on")))
+            years = clean_text(row.get("experience") or row.get("work_experience") or "")
+            summary = (f"Experience: {years}. " if years else "") + _plain(row.get("jd") or "")
+            remote = True if re.search(r"\bremote\b", f"{title} {place}", re.IGNORECASE) else None
+            jobs.append(Signal(f"darwinbox:{slug}", title,
+                               f"https://{tenant}.darwinbox.in/ms/candidatev2/{company}/careers/jobDetails/{job_id}",
+                               "Darwinbox", published, "GLOBAL", summary, kind="job", company=name,
+                               location=place, remote=remote))
+        if len(data["data"]) < DARWINBOX_PAGE:
+            break
+    if not jobs:
+        return None
+    return Board("darwinbox", slug, _named_in_jobs(name, jobs) or _same_name(name, tenant), jobs)
+
+
 def _keka_place(where) -> str:
     """Keka jobLocations entry {city, state, countryName, name} -> 'Hyderabad, India'."""
     if not isinstance(where, dict):
@@ -647,7 +704,7 @@ def _rippling(slug: str, http: Http, name: str) -> Board | None:
 ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby, "workable": _workable,
        "recruitee": _recruitee, "smartrecruiters": _smartrecruiters, "personio": _personio,
        "gem": _gem, "keka": _keka, "zoho": _zoho,
-       "breezy": _breezy, "teamtailor": _teamtailor, "rippling": _rippling}
+       "breezy": _breezy, "teamtailor": _teamtailor, "rippling": _rippling, "darwinbox": _darwinbox}
 
 
 def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:

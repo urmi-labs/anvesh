@@ -913,6 +913,16 @@ dropped for new jobs too unless the ad offers sponsorship. Private repo: digest.
 (radar workflow input `preview`: dry run, open_now on, watch_interval 0, no state saved) shows a clean list;
 profile exclude + "research engineer". RULE: preview any change that adds a new kind of alert before it sends.
 
+Session 62 (2026-12-07). Darwinbox (Indian HR suite: Zepto, Rapido, Delhivery, udaan, Upstox, MoEngage ...):
+careers._darwinbox, POST https://<tenant>.darwinbox.in/ms/candidateapi/job/alljobs?companyId=<id> body
+{companyId, page, sort_option: new, limit: 50}, answer {status: success, data: [...]}; fields title, id,
+tool_tip_locations / locations, posted_on (epoch s) / created_on, jd, experience; job link
+/ms/candidatev2/<id>/careers/jobDetails/<job id>. slug "<tenant>" (id main) or "<tenant>/<id>"; Http.post_json;
+link detection in portfolio.BOARD_LINKS (darwinbox_slug); added to the default ats order (last). Request shape from
+career-ops providers/darwinbox.mjs. NOT run against the real site from the build sandbox: the private repo's preview
+run is the check (25 Indian Darwinbox companies added to watch_companies). Peak XV was already added 2026-12-04;
+Blume and Lightspeed still have no readable public list.
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:

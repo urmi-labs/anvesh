@@ -37,6 +37,8 @@ BOARD_LINKS = [
     ("teamtailor", re.compile(r"\b([a-z0-9][a-z0-9-]*)\.teamtailor\.com\b")),
     ("rippling", re.compile(r"ats\.rippling\.com/(?:api/v2/board/)?([A-Za-z0-9][A-Za-z0-9_-]*)")),
     ("zoho", re.compile(r"\b([a-z0-9][a-z0-9-]*\.zohorecruit\.(?:in|com|eu|com\.au|jp))(?![a-z0-9.-])")),
+    # tenant, plus the company id when it is not "main" ("tvsm/5ffc190a05f27"); see careers.darwinbox_parts
+    ("darwinbox", re.compile(r"\b([a-z0-9][a-z0-9-]*\.darwinbox\.in/ms/candidate(?:v2)?/[A-Za-z0-9_-]+)")),
 ]
 NOT_SLUGS = {"embed", "api", "j", "o", "v0", "v1", "jobs", "www", "careers", "static", "assets", "app", "widget"}
 LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
@@ -58,9 +60,19 @@ def board_links(html: str) -> list[tuple[str, str]]:
     for ats, pattern in BOARD_LINKS:
         for slug in pattern.findall(html or ""):
             slug = slug.rstrip(".")
+            if ats == "darwinbox":
+                slug = darwinbox_slug(slug)
             if slug.lower() not in NOT_SLUGS:
                 counts[(ats, slug)] += 1
     return [board for board, _ in counts.most_common()]
+
+
+def darwinbox_slug(found: str) -> str:
+    """'acme.darwinbox.in/ms/candidatev2/main' -> 'acme'; '.../candidatev2/5ffc19' -> 'acme/5ffc19';
+    the old '.../ms/candidate/careers' page -> 'acme' (company id "main")."""
+    tenant, _, rest = found.partition(".darwinbox.in/ms/")
+    company = rest.rsplit("/", 1)[-1]
+    return tenant if company in ("main", "careers", "") else f"{tenant}/{company}"
 
 
 def page_name(url: str) -> str:

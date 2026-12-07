@@ -123,3 +123,27 @@ class Http:
             if etag or last_modified:
                 self.cache.upsert(cache_key, {"etag": etag, "last_modified": last_modified})
         return response
+
+    def post_json(self, url: str, body: dict, retries: int | None = None,
+                  timeout: float | None = None) -> httpx.Response:
+        """POST a JSON body (a careers API that only answers POST, e.g. Darwinbox). Same politeness gap and
+        retries as get(); raises httpx.HTTPError only if every attempt failed to get any response."""
+        retries = self.settings.retries if retries is None else retries
+        extra = {"timeout": timeout} if timeout is not None else {}
+        backoff = self.settings.backoff_seconds
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        for attempt in range(retries + 1):
+            self._wait_for_host(url)
+            try:
+                response = self.client.post(url, json=body, headers=headers, **extra)
+            except httpx.TransportError:
+                if attempt == retries:
+                    raise
+                self.sleep(backoff[attempt])
+                continue
+            if response.status_code in RETRY_STATUSES and attempt < retries:
+                retry_after = _retry_after_seconds(response, self.settings.max_retry_after_seconds)
+                self.sleep(retry_after if retry_after is not None else backoff[attempt])
+                continue
+            return response
+        return response
