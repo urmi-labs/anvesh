@@ -149,7 +149,7 @@ class Source(BaseModel):
 
 # Job systems (ATS) Anvesh can read careers boards from (anvesh.careers.ATS).
 AtsName = Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio", "gem", "keka",
-                  "zoho", "breezy", "teamtailor", "rippling", "darwinbox"]
+                  "zoho", "breezy", "teamtailor", "rippling"]
 
 
 class WatchCompany(BaseModel):
@@ -159,7 +159,7 @@ class WatchCompany(BaseModel):
 
     name: str = Field(min_length=1)
     ats: AtsName
-    slug: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+    slug: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class CompanyListFields(BaseModel):
@@ -378,7 +378,7 @@ class CareersSettings(BaseModel):
     enabled: bool = True  # needs profile.yaml; without one, nothing is looked up
     ats: list[AtsName] = [
         "greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio", "gem",
-        "keka", "zoho", "breezy", "teamtailor", "rippling", "darwinbox"]  # tried in this order
+        "keka", "zoho", "breezy", "teamtailor", "rippling"]  # tried in this order
     recheck_days: int = Field(7, ge=1)  # a found / not-found result is reused this long (state: company_boards)
     max_companies_per_run: int = Field(15, ge=1)  # stories beyond this are sent without a mark
     min_name_length: int = Field(3, ge=1)  # shorter startup names ("M") are never looked up: too ambiguous

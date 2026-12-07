@@ -103,8 +103,7 @@ def test_partial_not_found_keeps_check_time_and_records_tried():
     log = []
     assert find_board("Ghostco", counting_http(log), cache, now, not_found_days=30) is None
     assert set(log) == {"api.gem.com", "ghostco.keka.com", "ghostco.zohorecruit.in", "ghostco.zohorecruit.com",
-                        "ghostco.breezy.hr", "ghostco.teamtailor.com", "ats.rippling.com",
-                        "ghostco.darwinbox.in"}  # only systems added since
+                        "ghostco.breezy.hr", "ghostco.teamtailor.com", "ats.rippling.com"}  # only systems added since
     assert cache.records["ghostco"] == {"none": True, "checked": "2026-11-30T00:00:00Z", "tried": sorted(ALL)}
     assert is_fresh(cache.records["ghostco"], now, 7, 30, list(ALL))
     log.clear()
