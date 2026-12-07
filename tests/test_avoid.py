@@ -86,3 +86,19 @@ def test_stories_naming_an_avoided_industry_or_company_are_not_sent():
     assert "3 avoided" in summary_line(result)
     plain = run_pass(sources, FiltersConfig(), http, NOW, profile=profile())
     assert len(plain.new) == 4 and plain.avoided == []
+
+
+def test_avoid_employers_checks_only_the_hiring_company():
+    tf = TitleFilter(profile(avoid_employers=["Infosys", "consulting", "bsr & co"]))
+    assert tf.check_avoid(job("Site Reliability Engineer", company="Infosys")).note == "employer you avoid: infosys"
+    assert tf.check_avoid(job("DevOps Engineer", company="GeekSoft Consulting")).note == "employer you avoid: consulting"
+    assert tf.check_avoid(job("Cloud DevOps Consultant", company="BSR & Co")).note == "employer you avoid: bsr & co"
+    # the title is not checked, and whole words only
+    assert tf.check_avoid(job("DevOps Engineer (ex-Infosys team)", company="Acme")) is None
+    assert tf.check_avoid(job("DevOps Engineer", company="Infosystems Labs")) is None
+
+
+def test_avoid_employers_leave_funding_stories_alone():
+    avoid = Avoid([], [])  # the story check is built without employers
+    assert not avoid
+    assert Avoid([], [], ["infosys"]).hit("Ex-Infosys founders raise $3M") is None

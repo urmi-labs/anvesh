@@ -71,11 +71,13 @@ class Profile(BaseModel):
     company_stage: list[str] = []  # e.g. [seed, series-a]; empty = any
     avoid_industries: list[str] = []  # e.g. [crypto, gambling]
     avoid_companies: list[str] = []
+    avoid_employers: list[str] = []  # jobs only: employer names, e.g. [infosys, consulting]; stories untouched
     min_salary: list[MinSalary] = []  # one per currency you care about
     utc_offset: float | None = Field(None, ge=-12, le=14)  # your time zone, e.g. 5.5; empty = from based_in
     advanced: Advanced = Field(default_factory=Advanced)
 
-    @field_validator("roles", "locations", "stack", "company_stage", "avoid_industries", "avoid_companies")
+    @field_validator("roles", "locations", "stack", "company_stage", "avoid_industries", "avoid_companies",
+                     "avoid_employers")
     @classmethod
     def clean_lists(cls, values: list[str]) -> list[str]:
         return _clean_words(values)

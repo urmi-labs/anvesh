@@ -3,7 +3,8 @@
 A funding story is dropped when any of its headlines or feed summaries names an avoided industry or an
 avoided company (avoid_companies). A job is dropped when its title or company name does: job descriptions
 are not read for this, because "experience with fintech clients" or "blockchain a plus" would drop
-ordinary infra jobs. Words match whole words, any case, with an optional plural s (roles.word_pattern).
+ordinary infra jobs. avoid_employers is for jobs only and checks only the hiring company's name (e.g. IT
+services firms or staffing agencies): a funding story that mentions one ("ex-Infosys founders") stays. Words match whole words, any case, with an optional plural s (roles.word_pattern).
 """
 
 import difflib
@@ -56,13 +57,14 @@ def check_industry_names(names: list[str]) -> None:
 class Avoid:
     """Built once per run from the profile. hit(text) -> plain reason ('crypto: blockchain') or None."""
 
-    def __init__(self, industries: list[str], companies: list[str]):
+    def __init__(self, industries: list[str], companies: list[str], employers: list[str] = ()):
         self.words = [(name, word, re.compile(word_pattern(word), re.IGNORECASE))
                       for name in industries for word in INDUSTRIES[name]]
         self.companies = [(name, re.compile(word_pattern(name), re.IGNORECASE)) for name in companies]
+        self.employers = [(name, re.compile(word_pattern(name), re.IGNORECASE)) for name in employers]
 
     def __bool__(self) -> bool:
-        return bool(self.words or self.companies)
+        return bool(self.words or self.companies or self.employers)
 
     def hit(self, text: str) -> str | None:
         for name, pattern in self.companies:
@@ -80,4 +82,7 @@ class Avoid:
 
     def job(self, signal) -> str | None:
         """A job's title and company name only (descriptions are too noisy, see module docstring)."""
+        for name, pattern in self.employers:
+            if pattern.search(signal.company or ""):
+                return f"employer you avoid: {name}"
         return self.hit(f"{signal.title} \n {signal.company}")

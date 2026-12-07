@@ -99,7 +99,7 @@ class TitleFilter:
         ]
         self.exclude = [(w, re.compile(word_pattern(w), re.IGNORECASE)) for w in profile.advanced.exclude]
         self.keep = [(w, re.compile(word_pattern(w), re.IGNORECASE)) for w in profile.advanced.keep]
-        self.avoid = Avoid(profile.avoid_industries, profile.avoid_companies)
+        self.avoid = Avoid(profile.avoid_industries, profile.avoid_companies, profile.avoid_employers)
         self.countries: set[str] = set()  # every country the user will work in (regions expanded)
         for place in profile.locations:
             if place != "remote":

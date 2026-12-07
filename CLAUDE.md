@@ -879,6 +879,13 @@ Session 58b: www.adzuna.in answers 403 (919 B) to a non-browser user agent, robo
 OFF for the adzuna_in_* sources (no browser disguise, ever). The feature stays for sources that allow their pages.
 Adzuna senior leaks (asks below the ~500-char snippet) remain possible; title seniority words still apply.
 
+Session 59 (2026-12-07, freeze triage). Sent 2026-12-03..07: 128 jobs: Adzuna 110 (devops 47, cloud 27, platform 18,
+site reliability 13, sre 5), ashby careers 5, hn 3, wwr 3, jobicy 2, arbeitnow_uk 2, arbeitnow 1, himalayas 1,
+4dayweek 1. About 34 were IT services / consulting / staffing employers. Maintainer chose to drop those: NEW
+profile.avoid_employers (jobs only, whole words on the hiring company's name; funding stories untouched, unlike
+avoid_companies). His list lives in private profile.yaml (~65 names + consulting/staffing/recruitment words).
+Checked against 7,737 company names in state: no false hits. 818 tests.
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:

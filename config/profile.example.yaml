@@ -34,6 +34,8 @@ avoid_industries: []    # e.g. [crypto, gambling]. Known: crypto, gambling, gami
                         # alcohol, fintech, healthtech, biotech, edtech, ecommerce, proptech. Drops funding stories
                         # naming one (headlines + summaries) and jobs naming one in the title or company name.
 avoid_companies: []     # e.g. [binance]: whole-word match on story text and job company names
+avoid_employers: []     # jobs only: drop jobs whose COMPANY name has one of these whole words; funding stories
+                        # are untouched. E.g. IT services and staffing: [infosys, tcs, accenture, consulting, staffing]
 
 # One minimum per currency, in whole units, never converted. Jobs paying in a currency you did not
 # list pass and show their salary as stated; jobs that do not state a salary pass too.
