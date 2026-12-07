@@ -217,7 +217,8 @@ def run_pass(
             discovery = Discovery(waiting=len(pending(board_queue, company_boards, now, careers)))
     open_now, open_now_waiting = [], 0
     if jobs is not None and digest is not None and digest.open_now and digest.open_now_per_run:
-        open_now, open_now_waiting = open_now_jobs(jobs, seen_jobs, new_jobs, now, digest)
+        place_ok = None if digest.open_now_abroad else TitleFilter(profile).clearly_mine
+        open_now, open_now_waiting = open_now_jobs(jobs, seen_jobs, new_jobs, now, digest, place_ok)
     result = Pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
@@ -233,7 +234,8 @@ def is_board_job(signal: Signal) -> bool:
     return ":" in signal.source and signal.source.split(":", 1)[0] in ATS
 
 
-def open_now_jobs(jobs: JobsResult, seen_jobs, new_jobs: list[Signal], now: datetime, digest) -> tuple[list[Signal], int]:
+def open_now_jobs(jobs: JobsResult, seen_jobs, new_jobs: list[Signal], now: datetime, digest,
+                  place_ok=None) -> tuple[list[Signal], int]:
     """(jobs to send as "open now, not new", how many more wait). Board jobs that passed every check except the
     24h rule (gate too_old / stale), were never sent (link or same company + title), and were posted within
     open_now_max_days (undated pass: they are on the board now). Newest first; at most open_now_per_company
@@ -248,6 +250,8 @@ def open_now_jobs(jobs: JobsResult, seen_jobs, new_jobs: list[Signal], now: date
     eligible: dict[str, Signal] = {}
     for signal, decision in jobs.dropped:
         if decision.gate not in ("too_old", "stale") or not is_board_job(signal):
+            continue
+        if place_ok is not None and not place_ok(signal):  # only jobs clearly where you work (open_now_abroad)
             continue
         if signal.published and from_iso(signal.published) < oldest:
             continue

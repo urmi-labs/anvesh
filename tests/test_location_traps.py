@@ -59,7 +59,7 @@ def test_residency_phrase_is_shown_in_the_reason():
 
 
 def test_unrecognised_places_are_ignored():
-    assert residency_required("Must be based in our Bangalore office three days a week.") is None
+    assert residency_required("Must be based in our Ravet office three days a week.") is None
     assert residency_required("You must be located in a great team.") is None
 
 

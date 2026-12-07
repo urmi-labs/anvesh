@@ -105,7 +105,8 @@ def test_open_now_sends_an_older_board_job_once(tmp_path):
     state = State(tmp_path)
     boards(state)
     later = NOW + timedelta(days=3)  # the Lupa job is 3 days old: past the 24h rule, still on the board
-    p = run_open(state, later)
+    abroad = DigestSettings(open_now_abroad=True)  # the Lupa job says only "Remote"
+    p = run_open(state, later, abroad)
     assert p.new_jobs == [] and [j.title for j in p.open_now] == ["Platform Engineer"]
     assert "open now: 1 to send, 0 waiting" in summary_line(p)
     messages, _ = build_messages([], {"new": 0, "stories": 0, "fetched": 0, "sources": 0}, DigestSettings(),
@@ -113,7 +114,7 @@ def test_open_now_sends_an_older_board_job_once(tmp_path):
     assert len(messages) == 1 and messages[0].text.startswith("<b>Open now at startups, not new: 1</b>")
     assert messages[0].jobs == p.open_now
     state.table("seen_jobs").upsert("https://jobs.ashbyhq.com/lupa/1", {"sent": to_iso(later)}, now=later)
-    again = run_open(state, later + timedelta(hours=3))
+    again = run_open(state, later + timedelta(hours=3), abroad)
     assert again.open_now == [] and again.new_jobs == []  # sent once, never again
 
 
@@ -217,3 +218,23 @@ def test_run_pass_watches_listed_companies_without_company_boards():
         {"name": "Lupa", "ats": "ashby", "slug": "lupa"}]})
     p = run_pass(sources, FiltersConfig(), make_http(), NOW, profile=ME, careers=CareersSettings())
     assert p.watch.read == ["ashby:lupa"] and [j.title for j in p.new_jobs] == ["Platform Engineer"]
+
+
+def test_open_now_only_where_you_work():
+    from anvesh.pipeline import open_now_jobs
+    from anvesh.signals import Signal
+    from anvesh.titles import Decision, JobsResult, TitleFilter
+
+    def job(n, location):
+        return Signal(source="ashby:x", title=f"SRE {n}", link=f"https://j.example/{n}", publisher="ashby",
+                      published=to_iso(NOW - timedelta(hours=48 + n)), region="GLOBAL", summary="", kind="job",
+                      company=f"C{n}", location=location)
+    old = Decision(False, "too_old", word="24h", age_hours=48)
+    places = ["San Francisco", "Bengaluru", "Remote, AMER", "Remote - India", "London", "Remote", "Pune, India",
+              "Anywhere", "Cambridge"]
+    dropped = [(job(n, where), old) for n, where in enumerate(places)]
+    me = TitleFilter(ME)
+    chosen, _ = open_now_jobs(JobsResult(kept=[], dropped=dropped), None, [], NOW, DigestSettings(), me.clearly_mine)
+    assert [j.location for j in chosen] == ["Bengaluru", "Remote - India", "Pune, India", "Anywhere"]
+    every, _ = open_now_jobs(JobsResult(kept=[], dropped=dropped), None, [], NOW, DigestSettings())
+    assert len(every) == len(places)  # open_now_abroad: true passes no check

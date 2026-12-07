@@ -38,6 +38,7 @@ digest:
   open_now_per_run: 30             # at most this many a run; the rest wait for later runs
   open_now_per_company: 3          # at most this many from one company a run
   open_now_max_days: 60            # skip board jobs posted longer ago than this (undated jobs pass)
+  open_now_abroad: false           # false: open-now only where the location clearly is yours (India, remote-India)
   show_salary: true                # pay as the job board states it (Ashby, Lever), never converted
   show_team_size: true             # "team 12" when the YC list says how big the company is
   founding_team_max: 10            # "founding" tag: title says Founding, or team of at most 10 (0 = title only)

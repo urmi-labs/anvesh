@@ -180,6 +180,19 @@ class TitleFilter:
                 return None
         return Decision(False, "location", word=phrase, note=f"the ad says '{phrase}'")
 
+    def clearly_mine(self, signal: "Signal") -> bool:
+        """True only if the job's location line names a place you work in (your country, a listed country, a
+        region covering them, or anywhere). Unclear, unknown or abroad-with-sponsorship places are False.
+        Used for "open now" jobs, which must be realistic without a second look (2026-12-07)."""
+        places = parse_places(signal.location)
+        if places.unclear and signal.region in SOURCE_REGIONS:
+            places = Places(frozenset({SOURCE_REGIONS[signal.region]}))
+        if places.anywhere:
+            return True
+        if places.unclear or places.unknown and not places.places:
+            return False
+        return covers(places, self.profile.based_in) or any(covers(places, c) for c in self.countries)
+
     def _check_location_line(self, signal: "Signal") -> Decision | None:
         text = signal.location
         places = parse_places(text)

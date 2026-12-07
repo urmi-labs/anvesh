@@ -902,6 +902,17 @@ off-profile words (program/product/project manager, marketing, recruiter, sales,
 engineer, manager, full stack, frontend, android, ios, mobile, billing, embedded, firmware, data infrastructure, data
 platform ...): of the 136 held board jobs 104 still fit; the 7 earlier sends it would drop were all junk. 821 tests.
 
+Session 61 (2026-12-07). The first open-now batch (25 jobs) was useless to the maintainer: nearly all onsite in
+San Francisco / New York / London at $200K+. Cause: city-only locations were "unclear" and unclear places are KEPT,
+and open now was shipped without a preview on real data. Fixes: locations.CITIES (~250 tech cities + US and Indian
+states) read in JOB locations only (_JOB_NAMES; profile.yaml still takes countries/regions only); names inside a longer
+part are found ("San Francisco (United States)", "Boston Area"); "AMER" = americas. NEW digest.open_now_abroad
+(false): open-now jobs only when TitleFilter.clearly_mine (location names India / a listed country / a covering region
+/ anywhere; unclear or abroad-with-sponsorship -> out). Side effect, intended: city-only US/UK onsite jobs are now
+dropped for new jobs too unless the ad offers sponsorship. Private repo: digest.open_now false until a PREVIEW run
+(radar workflow input `preview`: dry run, open_now on, watch_interval 0, no state saved) shows a clean list;
+profile exclude + "research engineer". RULE: preview any change that adds a new kind of alert before it sends.
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:

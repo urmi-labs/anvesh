@@ -75,8 +75,9 @@ def test_parse_places(text, places):
 def test_anywhere_unclear_and_unknown():
     assert parse_places("Anywhere in the World").anywhere
     assert parse_places("Worldwide").anywhere
-    toronto = parse_places("Toronto")
-    assert toronto.unclear and toronto.unknown == ("toronto",)
+    town = parse_places("Smallville")
+    assert town.unclear and town.unknown == ("smallville",)
+    assert parse_places("Toronto").places == {"canada"}  # cities are read in job locations (2026-12-07)
     assert parse_places("").unclear
 
 
@@ -128,7 +129,8 @@ def jobat(location="", region="REMOTE", remote=None, summary=""):
         (jobat("APAC"), True, ""),
         (jobat("Asia"), True, ""),
         (jobat("Remote - India"), True, ""),
-        (jobat("Toronto"), True, ""),  # unclear city on a remote board: kept, shown as written
+        (jobat("Smallville"), True, ""),  # unknown town on a remote board: kept, shown as written
+        (jobat("Toronto"), False, "remote, limited to Toronto"),  # a known city: Canada
         (jobat("", region="GLOBAL"), True, ""),  # hn_jobs: no location at all
         (jobat("Karlsruhe", region="EU", remote=False), False, "onsite in Karlsruhe, no visa sponsorship mentioned"),
         (jobat("Karlsruhe", region="EU", remote=False, summary="We offer visa sponsorship."), True, ""),
