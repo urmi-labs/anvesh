@@ -913,6 +913,18 @@ dropped for new jobs too unless the ad offers sponsorship. Private repo: digest.
 (radar workflow input `preview`: dry run, open_now on, watch_interval 0, no state saved) shows a clean list;
 profile exclude + "research engineer". RULE: preview any change that adds a new kind of alert before it sends.
 
+Session 62 (2026-12-07): Darwinbox built and REVERTED: every request (Python and curl, maintainer's machine) got
+403 "Attention Required! | Cloudflare". Blocked: do not retry.
+Session 63 (2026-12-08). Workday job sites (GCCs and large product companies), against the earlier "skip
+enterprise ATS" note: the maintainer targets GCCs too, and most use Workday. NEW adapter `workday` (one source =
+one company's site): POST https://<host>/wday/cxs/<tenant>/<site>/jobs {appliedFacets, limit 20, offset,
+searchText}. Source fields: url (the site as opened), company, searches (default devops, site reliability,
+platform engineer, cloud), countries (["India"] -> one facet-list request, then the country facet on every
+search; none there -> 1 request total). Keeps "Posted Today/Yesterday" only (day precision; lag_hours 12 in the
+private config). No description in the search answer (summary = requisition id). Checked on the maintainer's
+machine 2026-12-08: 200 + jobs (nvidia), no robots.txt. Http.post_json added. Private config: 20 companies,
+status confirm until the preview run shows each one works.
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:

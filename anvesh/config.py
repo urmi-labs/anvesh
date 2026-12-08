@@ -52,7 +52,7 @@ class Source(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a typo in a field name is an error, not ignored
 
     name: str = Field(pattern=r"^[a-z0-9_]+$")
-    adapter: Literal["rss", "json_api", "google_news", "hn_thread"]
+    adapter: Literal["rss", "json_api", "google_news", "hn_thread", "workday"]
     kind: Literal["funding", "job", "launch"] = "funding"  # funding goes to the digest; others held for now
     url: str | None = None  # rss and json_api
     query: str | None = None  # google_news
@@ -86,6 +86,10 @@ class Source(BaseModel):
     cursor_param: str = "cursor"  # json_api: query parameter that takes that cursor
     until_hours: int | None = Field(None, ge=1)  # json_api paging: stop once a page's jobs are all older than this
     fields: JsonFields | None = None  # json_api: field mapping
+    company: str | None = None  # workday: the company's name, shown on its jobs
+    searches: list[str] = ["devops", "site reliability", "platform engineer", "cloud"]  # workday: title searches,
+    # one request (more if a search has over 20 jobs and pages > 1) each; the title filter decides afterwards
+    countries: list[str] = []  # workday: only jobs in these countries (the site's country facet), e.g. ["India"]
     notes: str = ""
 
     @model_validator(mode="after")
@@ -100,6 +104,13 @@ class Source(BaseModel):
                 re.compile(pattern)
             except re.error as exc:
                 raise ValueError(f"where.{field_name}: {pattern!r} is not a valid regex: {exc}") from exc
+        if self.adapter == "workday":
+            from anvesh.adapters.workday import SITE
+            if not SITE.match((self.url or "").strip()):  # a wrong address is a config error, not a failed run
+                raise ValueError(f"workday url {self.url!r}: want https://<tenant>.wd<N>.myworkdayjobs.com/<site>")
+            if not self.searches:
+                raise ValueError("workday sources need at least one search")
+            return self
         if self.format == "next_data" and (self.adapter != "json_api" or self.pages > 1):
             raise ValueError("format next_data is for json_api sources reading one page (pages: 1)")
         if self.pages > 1 and not self.cursor_field:
