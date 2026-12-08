@@ -10,7 +10,11 @@ Three page formats (sources.yaml `company_lists`, see config.CompanyList):
   next_data  the page's __NEXT_DATA__ JSON; `items` = dotted path to the list; fields = dotted paths per item
              (Elevation, Prime VP).
   links      every link matching `link_pattern` (one group = the slug) is a company: name from the slug, no
-             website (Accel, Z47, Kalaari, Stellaris, speedrun, South Park Commons).
+             website (Accel, Z47, Kalaari, Stellaris, speedrun, South Park Commons, Pi Ventures, Heavybit ...).
+  websites   every <a href> to another site is a company's website (Boldstart, Unusual, Work-Bench): one row per
+             site, name = the link text when it reads like a name, else from the domain. The VC's own site, social
+             and news sites (SKIP_SITES) and `skip` domains are left out; `start` / `end` cut the page to the
+             portfolio part when nav or footer links to other sites.
 """
 
 import html as htmlmod
@@ -97,8 +101,57 @@ def parse_links(page: str, pattern: str, skip: list[str]) -> list[dict[str, str]
     return list(seen.values())
 
 
+SKIP_SITES = {
+    "linkedin.com", "twitter.com", "x.com", "facebook.com", "instagram.com", "youtube.com", "youtu.be",
+    "medium.com", "substack.com", "github.com", "crunchbase.com", "techcrunch.com", "google.com", "apple.com",
+    "spotify.com", "tiktok.com", "threads.net", "wikipedia.org", "notion.so", "notion.site", "calendly.com",
+    "typeform.com", "bit.ly", "linktr.ee", "wa.me", "t.me", "discord.gg", "discord.com", "reddit.com",
+    "angel.co", "wellfound.com", "ycombinator.com", "forbes.com", "bloomberg.com", "wsj.com", "nytimes.com",
+    "businessinsider.com", "venturebeat.com", "axios.com", "inc42.com", "yourstory.com", "economictimes.com",
+    "livemint.com", "vccircle.com", "entrackr.com", "webflow.com", "wix.com", "squarespace.com", "framer.com",
+    "wordpress.com", "wordpress.org", "hubspot.com", "mailchimp.com", "gstatic.com", "googleapis.com",
+    "cloudfront.net", "amazonaws.com", "w3.org", "schema.org", "cookiebot.com", "onetrust.com", "vimeo.com",
+    "soundcloud.com", "podcasts.apple.com", "eventbrite.com", "lu.ma", "luma.com", "docs.google.com",
+}
+GENERIC_TEXT = re.compile(r"^(visit|website|visit website|learn more|read more|view|more|link|site|open|go|"
+                          r"explore|\W*)$", re.IGNORECASE)
+A_LINK = re.compile(r'<a\b[^>]*\bhref="(https?://[^"]+)"[^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
+
+
+def site_of(url: str) -> str:
+    """'https://www.airops.com/x' -> 'airops.com' (the host without www.)."""
+    host = re.sub(r"^https?://", "", url).split("/", 1)[0].split(":", 1)[0].split("?", 1)[0].lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def _skipped(site: str, own: str, extra: set[str]) -> bool:
+    return any(site == d or site.endswith("." + d) for d in SKIP_SITES | extra | {own})
+
+
+def parse_websites(page: str, list_url: str, skip: list[str], start: str | None = None,
+                   end: str | None = None) -> list[dict[str, str]]:
+    """One row per other site linked from the page part between `start` and `end` (whole page when unset)."""
+    if start and start in page:
+        page = page.split(start, 1)[1]
+    if end and end in page:
+        page = page.split(end, 1)[0]
+    own, extra = site_of(list_url), {d.lower().removeprefix("www.") for d in skip}
+    rows: dict[str, dict[str, str]] = {}
+    for href, inner in A_LINK.findall(page):
+        site = site_of(htmlmod.unescape(href))
+        if not site or "." not in site or site in rows or _skipped(site, own, extra):
+            continue
+        text = htmlmod.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner))).strip()
+        if not text or len(text) > 40 or GENERIC_TEXT.match(text) or text.lower().startswith(("http", "www.")):
+            text = name_from_slug(site.split(".")[0])
+        rows[site] = {"name": text, "website": f"https://{site}", "slug": ""}
+    return list(rows.values())
+
+
 def parse_page(lst, page: str) -> list[dict[str, str]]:
     fields = lst.fields.model_dump(exclude_none=True)
+    if lst.format == "websites":
+        return parse_websites(page, lst.url, lst.skip, lst.start, lst.end)
     if lst.format == "next_data":
         return parse_next_data(page, lst.items, fields)
     if lst.format == "links":

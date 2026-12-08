@@ -199,18 +199,21 @@ class CompanyList(BaseModel):
     format cards: HTML blocks starting with `card` (Antler, SparkLabs). format next_data: the page's __NEXT_DATA__
     JSON, `items` = dotted path to the company list (Elevation, Prime VP). format links: each link matching
     `link_pattern` (one group = the company's slug, e.g. '/portfolio/([a-z0-9][a-z0-9-]*)') is a company; name from
-    the slug, no website (Accel, Z47, Kalaari ...)."""
+    the slug, no website (Accel, Z47, Kalaari ...). format websites: every link to another site (not social or
+    news) is a company's website (Boldstart, Unusual, Work-Bench); `start` / `end` cut out nav and footer."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(pattern=r"^[a-z0-9_]+$")
     url: str = Field(pattern=r"^https?://")
     enabled: bool = True
-    format: Literal["cards", "next_data", "links"] = "cards"
+    format: Literal["cards", "next_data", "links", "websites"] = "cards"
     card: str | None = None  # cards: text that starts each company's block, e.g. '<article class="company_wrap"'
     items: str | None = None  # next_data: dotted path to the list, e.g. "props.pageProps.pageData.CompanyPageData.data"
     link_pattern: str | None = None  # links: regex with one group = the slug
-    skip: list[str] = []  # links: slugs that are not companies (the VC itself, "all", "featured")
+    skip: list[str] = []  # links: slugs that are not companies (the VC itself, "all", "featured"); websites: domains
+    start: str | None = None  # websites: only the page after this text (e.g. '<section id="portfolio"')
+    end: str | None = None  # websites: only the page before this text (e.g. '<footer')
     fields: CompanyListFields = Field(default_factory=CompanyListFields)
     where: dict[str, str] = {}  # field -> regex, all must match, e.g. {year: "^20(2[4-9]|[3-9][0-9])$"}
     refresh_hours: int = Field(24, ge=1)  # read the page at most this often
@@ -229,8 +232,8 @@ class CompanyList(BaseModel):
                     raise ValueError("link_pattern needs exactly one group (the slug)")
             except re.error as exc:
                 raise ValueError(f"link_pattern {self.link_pattern!r} is not a valid regex: {exc}") from exc
-        known = {k for k, v in self.fields.model_dump().items() if v} | ({"name", "slug"} if self.format == "links"
-                                                                          else set())
+        known = {k for k, v in self.fields.model_dump().items() if v} | (
+            {"name", "slug"} if self.format == "links" else {"name", "website"} if self.format == "websites" else set())
         for key, pattern in self.where.items():
             if key not in known:
                 raise ValueError(f"where.{key}: not one of the list's fields ({', '.join(sorted(known))})")

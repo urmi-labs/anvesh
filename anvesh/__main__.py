@@ -26,6 +26,7 @@ COMMANDS = {
     "check-sources": "call every URL in sources.yaml and print its status",
     "report": "show which score parts predicted the leads you acted on",
     "explain": "say whether a job title fits your profile.yaml, and why",
+    "check-lists": "read the portfolio pages in sources.yaml company_lists and print what each one yields",
 }
 
 
@@ -62,6 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--window",
         metavar="PERIOD",
         help="google_news look-back for this check only, e.g. 1d, 2d, 7d (sources.yaml is not changed)",
+    )
+    commands["check-lists"].add_argument(
+        "--only", metavar="NAMES", help="check only these lists, comma-separated (also when enabled: false)"
     )
     commands["explain"].add_argument("titles", nargs="+", metavar="TITLE", help='job title in quotes, e.g. "Senior SRE"')
     return parser
@@ -255,6 +259,48 @@ def cmd_check_sources(
     return 1 if any(r.verdict == "FAIL" for r in results) else 0
 
 
+def cmd_check_lists(config_dir: str, only: str | None = None) -> int:
+    """Read each company list now (robots.txt respected; state untouched) and print how many companies it yields,
+    how many pass `where`, and a few names: the check to run before a new list goes live."""
+    from anvesh.company_lists import matches, parse_page
+    from anvesh.enrich import Robots
+
+    try:
+        settings = load_settings(config_dir)
+        config = load_sources(config_dir)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    names = {n.strip() for n in only.split(",") if n.strip()} if only else None
+    lists = [x for x in config.company_lists if (x.name in names if names else x.enabled)]
+    if names and len(lists) != len(names):
+        print(f"error: unknown list(s): {', '.join(sorted(names - {x.name for x in lists}))}", file=sys.stderr)
+        return 2
+    http = Http(settings=settings.http)
+    robots = Robots(http)
+    failed = 0
+    for lst in lists:
+        if not robots.allowed(lst.url):
+            print(f"FAIL {lst.name}: robots.txt disallows {lst.url}")
+            failed += 1
+            continue
+        try:
+            response = http.get(lst.url)
+        except httpx.HTTPError as exc:
+            print(f"FAIL {lst.name}: {type(exc).__name__}")
+            failed += 1
+            continue
+        rows = parse_page(lst, response.text) if response.status_code == 200 else []
+        if not rows:
+            print(f"FAIL {lst.name}: HTTP {response.status_code}, no companies found")
+            failed += 1
+            continue
+        kept = [r for r in rows if r.get("name") and matches(r, lst.where)]
+        sample = ", ".join(r["name"] + (f" ({r['website']})" if r.get("website") else "") for r in kept[:4])
+        print(f"OK   {lst.name}: {len(rows)} companies, {len(kept)} kept; e.g. {sample}")
+    return 1 if failed else 0
+
+
 def cmd_explain(config_dir: str, titles: list[str]) -> int:
     """Print how each title is judged against profile.yaml. Exit 0 if all kept, 1 if any dropped."""
     try:
@@ -295,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_run(args.config, args.state_dir, dry_run=args.command == "dry-run")
     if args.command == "check-sources":
         return cmd_check_sources(args.config, args.all, args.only, args.window)
+    if args.command == "check-lists":
+        return cmd_check_lists(args.config, args.only)
     if args.command == "explain":
         return cmd_explain(args.config, args.titles)
     print(f"{args.command}: not implemented yet (config={args.config}, state-dir={args.state_dir})")

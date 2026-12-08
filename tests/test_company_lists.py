@@ -237,3 +237,23 @@ def test_cards_text_fields_seedcamp():
     assert rows == [{"name": "Sablefell", "website": "http://sablefell.com", "year": "2026"},
                     {"name": "My Builder & Co", "website": "http://mybuilder.com", "year": "2007"}]
     assert parse_cards(SEEDCAMP, '<div class="company__item mix', {"name": "text:company__item"})[0]["name"] == ""
+
+
+def test_websites_format():
+    from anvesh.company_lists import parse_websites
+    page = ('<nav><a href="https://www.unusual.vc/about">About</a><a href="https://linkedin.com/company/x">in</a></nav>'
+            '<section id="portfolio">'
+            '<a href="http://airops.com" class="x">Visit website</a>'
+            '<a href="https://www.altoira.com/">  <b>Alto</b> </a>'
+            '<a href="https://www.altoira.com/team">Alto again</a>'
+            '<a href="https://techcrunch.com/2025/a">Press</a>'
+            '<a href="https://snyk.io"><img alt="Snyk"></a>'
+            '<a href="https://blog.unusual.vc/post">Blog</a>'
+            '</section><footer><a href="https://twitter.com/unusual">X</a><a href="https://sponsor.com">S</a></footer>')
+    rows = parse_websites(page, "https://www.unusual.vc/portfolio", ["snyk.io"], start='<section id="portfolio"',
+                          end="<footer")
+    assert rows == [{"name": "Airops", "website": "https://airops.com", "slug": ""},
+                    {"name": "Alto", "website": "https://altoira.com", "slug": ""}]
+    everything = parse_websites(page, "https://www.unusual.vc/portfolio", [])
+    assert [r["website"] for r in everything] == ["https://airops.com", "https://altoira.com", "https://snyk.io",
+                                                  "https://sponsor.com"]

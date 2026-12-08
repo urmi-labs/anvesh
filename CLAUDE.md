@@ -942,6 +942,15 @@ that class). Seedcamp (Europe, 326 companies, robots.txt allows all) added in th
 '<div class="company__item mix', name text:company__item__name, website href, year text:company__item__year,
 where year 2023+. Page structure from the maintainer's curl (the build sandbox cannot reach it).
 
+Session 67 (2026-12-08). Maintainer: startups are the USP, investor lists were added ad hoc, never swept. NEW
+company_lists format `websites` (every <a href> to another site = a company website; VC's own site, social/news
+SKIP_SITES and `skip` domains left out; `start`/`end` cut nav/footer; name from link text or domain). NEW command
+`anvesh check-lists [--only a,b]`: reads lists now (robots respected, state untouched), prints companies / kept /
+sample: run it before turning a list on. Private config: 15 candidate lists (Indian + infra VCs), enabled false
+until check-lists shows real companies. Not readable: Essence VC (JS only), Entrepreneur First (no websites, load
+more), Kae Capital (no list on /portfolio). Still to fix: yc_hiring keeps only 2025/26 batches (older hiring
+companies should go to discovery only, without digest stories).
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:
