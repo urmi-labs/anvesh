@@ -341,6 +341,8 @@ class DigestSettings(BaseModel):
     max_stories: int | None = Field(None, ge=1)  # None = all; extra stories wait for the next run
     send_when_empty: bool = False  # send the header even when there is nothing new
     jobs_header: str = "New jobs that fit you: {jobs}"  # bold line before the jobs; placeholder {jobs}
+    parts_label: str = " ({part} of {parts})"  # added to the header when the stories need more than one message
+    continued_header: str = "Anvesh: funding, {part} of {parts}"  # bold first line of each later story message
     jobs_first: bool = True  # jobs in their own message(s), sent BEFORE the funding news (own notification);
     # false = at the end of the digest
     show_job_age: bool = True  # "5h ago" after each job (from its posted date; nothing if it has none)
@@ -373,6 +375,12 @@ class DigestSettings(BaseModel):
             self.jobs_header.format(jobs=0)
         except (KeyError, IndexError, ValueError) as exc:
             raise ValueError(f"jobs_header {self.jobs_header!r} has an unknown placeholder {exc}; use {{jobs}}") from exc
+        for name in ("parts_label", "continued_header"):
+            try:
+                getattr(self, name).format(part=1, parts=2)
+            except (KeyError, IndexError, ValueError) as exc:
+                raise ValueError(f"{name} {getattr(self, name)!r} has an unknown placeholder {exc}; "
+                                 "use {part} and {parts}") from exc
         try:
             self.open_now_header.format(jobs=0)
         except (KeyError, IndexError, ValueError) as exc:

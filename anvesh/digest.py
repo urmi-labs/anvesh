@@ -273,6 +273,25 @@ def _region_rank(region: str, order: list[str]) -> tuple[int, str]:
     return (order.index(region), "") if region in order else (len(order), region)
 
 
+PART_ROOM = 40  # characters kept free in each story message for the part numbers
+
+
+def _number_parts(messages: list[Message], header: str, continued: str, settings: DigestSettings) -> None:
+    """Stories split over several messages: the first heading gets settings.parts_label ("(1 of 2)") and each
+    later message starts with settings.continued_header, so a split never looks like missing stories."""
+    parts = len(messages)
+    for number, message in enumerate(messages, 1):
+        if parts == 1:
+            message.text = message.text.replace(continued, "", 1)
+            continue
+        label = html.escape(settings.parts_label.format(part=number, parts=parts), quote=False)
+        if number == 1:
+            message.text = message.text.replace(header, header.replace("</b>", label + "</b>", 1), 1)
+        else:
+            heading = html.escape(settings.continued_header.format(part=number, parts=parts), quote=False)
+            message.text = message.text.replace(continued, f"<b>{heading}</b>{_sep(settings)}", 1)
+
+
 def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
                    limit: int = MAX_LEN, jobs: list[Signal] | None = None,
                    now: datetime | None = None, marks: dict | None = None,
@@ -324,6 +343,8 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
 
     messages = [Message(header)]
     region = None
+    room = limit - PART_ROOM  # space kept for "(1 of 2)" / the continued-message heading added afterwards
+    continued = "<b>" + html.escape(settings.continued_header.format(part=0, parts=0), quote=False) + "</b>" + _sep(settings)
     for story in shown:
         line = story_line(story, settings, now, backers.get(story_key(story), ()), tagged[story_key(story)])
         extra = mark_line((marks or {}).get(story_key(story)), careers)
@@ -338,13 +359,14 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
         sep = _sep(settings)
         block = (f"\n{heading}" if settings.layout == "compact" else heading) + sep + line if new_region else line
         current = messages[-1]
-        if not fits(current.text, sep + block, limit):
+        if not fits(current.text, sep + block, room):
             # start a new message; repeat the region heading so the stories keep their context
-            current = Message(f"{heading}{sep}{line}" if heading else line)
+            current = Message(continued + (f"{heading}{sep}{line}" if heading else line))
             messages.append(current)
         else:
             current.text += sep + block
         current.stories.append(story)
+    _number_parts(messages, header, continued, settings)
     if settings.jobs_first and jobs:  # timing is the point: a job gets its own message and notification, first
         return _jobs_section([], jobs, settings, limit, now, job_contacts) + open_msgs + messages, held_back
     return _jobs_section(messages, jobs, settings, limit, now, job_contacts) + open_msgs, held_back

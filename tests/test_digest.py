@@ -62,7 +62,16 @@ def test_long_digest_splits_and_every_story_lands_in_exactly_one_message():
     assert len(messages) > 1
     assert all(visible_length(m.text) <= 4096 for m in messages)
     assert sum(len(m.stories) for m in messages) == 40
-    assert all(m.text.startswith("<b>IN</b>") for m in messages[1:])  # heading repeated
+    parts = len(messages)
+    assert messages[0].text.startswith(f"<b>Anvesh: 3 newly funded startups (1 of {parts})</b>")
+    for number, m in enumerate(messages[1:], 2):  # each later message says which part it is, then the region
+        assert m.text.startswith(f"<b>Anvesh: funding, {number} of {parts}</b>\n<b>IN</b>")
+    assert all("{part}" not in m.text and "0 of 0" not in m.text for m in messages)
+
+
+def test_one_message_has_no_part_numbers():
+    [msg], _ = build_messages([story("Acme raises $2M")], COUNTS, DigestSettings(layout="compact"))
+    assert "(1 of" not in msg.text and "funding," not in msg.text
 
 
 def test_max_stories_holds_the_rest_back():

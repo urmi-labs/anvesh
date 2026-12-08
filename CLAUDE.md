@@ -925,6 +925,13 @@ private config). No description in the search answer (summary = requisition id).
 machine 2026-12-08: 200 + jobs (nvidia), no robots.txt. Http.post_json added. Private config: 20 companies,
 status confirm until the preview run shows each one works.
 
+Session 64 (2026-12-08). Funding stories split over several messages are numbered: first header gets
+digest.parts_label (" (1 of 2)"), later ones start with digest.continued_header ("Anvesh: funding, 2 of 2");
+PART_ROOM 40 chars kept free per message for it. One message: no numbers. Private config: adzuna_in_platform off
+(mostly SAP/Veeva/data platform jobs; its good ones also come via the cloud search). Workday: 4 of 20 sites on
+(nvidia, mastercard, salesforce, equifax); the rest got HTTP 429 from GitHub Actions (Workday limits by IP
+across its sites) and comcast 422 (wrong site): NEXT = space Workday requests + read a few companies per run.
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:

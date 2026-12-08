@@ -32,6 +32,8 @@ digest:
   jobs_header: "New jobs that fit you: {jobs}"   # bold line before the jobs (needs profile.yaml)
   jobs_first: true                 # jobs in their own message, sent before the funding news (own notification)
   show_job_age: true               # "5h ago" after each job, from its posted date
+  parts_label: " ({part} of {parts})"             # header suffix when stories need several messages
+  continued_header: "Anvesh: funding, {part} of {parts}"   # first line of each later story message
   open_now: true                   # fitting jobs already open on startups' careers boards (past the 24h rule) are
                                    # sent ONCE, in their own message after the new jobs; false = 24h rule only
   open_now_header: "Open now at startups, not new: {jobs}"
