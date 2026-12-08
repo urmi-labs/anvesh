@@ -4,8 +4,9 @@ careers boards and board watch reads their jobs (the same path yc-oss companies 
 the funding digest.
 
 Three page formats (sources.yaml `company_lists`, see config.CompanyList):
-  cards      HTML blocks, each starting with `card` (Antler, SparkLabs). Fields: an attribute of the card's opening
-             tag, `first:<attr>` (that attribute's first value anywhere in the card), `href` (first http(s) link).
+  cards      HTML blocks, each starting with `card` (Antler, SparkLabs, Seedcamp). Fields: an attribute of the card's
+             opening tag, `first:<attr>` (that attribute's first value anywhere in the card), `href` (first http(s)
+             link), `text:<class>` (the text inside the first element with that class, e.g. a name in a <span>).
   next_data  the page's __NEXT_DATA__ JSON; `items` = dotted path to the list; fields = dotted paths per item
              (Elevation, Prime VP).
   links      every link matching `link_pattern` (one group = the slug) is a company: name from the slug, no
@@ -41,6 +42,9 @@ def _card_value(block: str, attrs: dict[str, str], spec: str) -> str:
     if spec == "href":
         m = HREF.search(block)
         return htmlmod.unescape(m.group(1)) if m else ""
+    if spec.startswith("text:"):  # the text right inside the first element whose class has this name
+        m = re.search(rf'class="[^"]*(?<![\w-]){re.escape(spec[5:])}(?![\w-])[^"]*"[^>]*>([^<]*)<', block)
+        return htmlmod.unescape(re.sub(r"\s+", " ", m.group(1))).strip() if m else ""
     if spec.startswith("first:"):
         m = re.search(rf'\b{re.escape(spec[6:])}="([^"]*)"', block)
         return htmlmod.unescape(m.group(1)).strip() if m else ""

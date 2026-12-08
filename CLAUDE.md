@@ -937,6 +937,11 @@ requests (module-level clock, all sites), and pipeline.workday_turn reads at mos
 due Workday sites a run, never-read first, then longest since last read; the rest are "skipped: waiting its turn".
 Private config: 19 sites on, min_interval_minutes 1000 (about daily); comcast off (422, wrong site name).
 
+Session 66 (2026-12-08). company_lists cards: new field spec `text:<class>` (text inside the first element with
+that class). Seedcamp (Europe, 326 companies, robots.txt allows all) added in the private config: card
+'<div class="company__item mix', name text:company__item__name, website href, year text:company__item__year,
+where year 2023+. Page structure from the maintainer's curl (the build sandbox cannot reach it).
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:

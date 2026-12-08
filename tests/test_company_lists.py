@@ -212,3 +212,28 @@ def test_card_names_that_are_ids_become_readable():
            '<div class="c"><div id="agrim"></div><a href="https://agrim.app/">y</a>'
     rows = parse_cards(page, 'class="c"', {"name": "first:id", "website": "href"})
     assert [r["name"] for r in rows] == ["Convin Ai", "agrim"]  # one-word ids stay as they are
+
+
+SEEDCAMP = """<div class="container filters__body mt--em">
+		<div class="company__item mix ai security">
+	<a href="http://sablefell.com" target="_blank" class="noline company__item__link">
+		Link to Sablefell&#039;s website	</a>
+	<span class="company__item__name heading-semimedium">
+			Sablefell
+			<i class="fa-light fa-arrow-up-right-from-square"></i>
+	</span>
+	<h6 class="company__item__year heading-xsml case-upper font-bold mb--none">2026</h6>
+</div>
+		<div class="company__item mix fintech">
+	<a href="http://mybuilder.com" target="_blank" class="noline company__item__link">Link to MyBuilder&#039;s website</a>
+	<span class="company__item__name heading-semimedium">My Builder &amp; Co</span>
+	<h6 class="company__item__year heading-xsml">2007</h6>
+</div>"""
+
+
+def test_cards_text_fields_seedcamp():
+    rows = parse_cards(SEEDCAMP, '<div class="company__item mix',
+                       {"name": "text:company__item__name", "website": "href", "year": "text:company__item__year"})
+    assert rows == [{"name": "Sablefell", "website": "http://sablefell.com", "year": "2026"},
+                    {"name": "My Builder & Co", "website": "http://mybuilder.com", "year": "2007"}]
+    assert parse_cards(SEEDCAMP, '<div class="company__item mix', {"name": "text:company__item"})[0]["name"] == ""

@@ -177,7 +177,8 @@ class WatchCompany(BaseModel):
 
 class CompanyListFields(BaseModel):
     """Where each value is. format cards: an attribute of the card's opening tag, `first:<attr>` = that attribute's
-    first value anywhere in the card (first:alt = the logo's alt text), `href` = the first http(s) link in the card.
+    first value anywhere in the card (first:alt = the logo's alt text), `href` = the first http(s) link in the card,
+    `text:<class>` = the text inside the first element with that class (Seedcamp's name and year).
     format next_data: dotted paths into each item ("attributes.CompanyWebsite", "links.0.cta_link.0.url").
     format links: not used for name / slug (they come from the link); none of them is required."""
 
