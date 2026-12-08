@@ -38,7 +38,7 @@ def make_http(calls, pages_by_facet):
 
 def source(**kw):
     return Source(name="workday_nvidia", adapter="workday", kind="job", url=SITE, company="NVIDIA",
-                  searches=["devops"], **kw)
+                  **{"searches": ["devops"], **kw})
 
 
 def test_parts_and_days():
@@ -90,3 +90,36 @@ def test_blocked_site_is_a_source_error():
 def test_bad_address_is_a_config_error():
     with pytest.raises(ValueError):
         Source(name="w", adapter="workday", url="https://example.com/careers")
+
+
+def test_requests_are_spaced_across_sites():
+    from anvesh.adapters import workday
+    slept, now = [], [100.0]
+    http = make_http([], {"all": [[]], "india": []})
+    http.sleep, http.clock = slept.append, (lambda: now[0])
+    workday._last_request[0] = 0.0
+    fetch(source(searches=["devops", "sre"], request_gap_seconds=4), http)
+    assert slept[0] == 4.0  # first request at t=100 goes at once; the second waits 4 s (then the usual per-host gap)
+
+
+def test_only_a_few_sites_a_run_longest_waiting_first(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from anvesh.config import SourcesConfig
+    from anvesh.pipeline import collect
+    from anvesh.state import State, to_iso
+
+    now = datetime(2026, 12, 8, 6, tzinfo=UTC)
+    sites = [Source(name=f"workday_{n}", adapter="workday", kind="job", url=f"https://c{n}.wd1.myworkdayjobs.com/x")
+             for n in range(5)]
+    fetches = State(tmp_path).table("source_fetches")
+    fetches.upsert("workday_0", {"fetched": to_iso(now - timedelta(hours=5))}, now=now)
+    fetches.upsert("workday_1", {"fetched": to_iso(now - timedelta(hours=9))}, now=now)
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"total": 0, "jobPostings": []}))), user_agent="t", sleep=lambda s: None)
+    out = collect(SourcesConfig(sources=sites, workday_per_run=3), http, now=now, fetches=fetches)
+    assert sorted(out.ok) == ["workday_2", "workday_3", "workday_4"]  # never read come first
+    assert set(out.skipped) == {"workday_0", "workday_1"} and "turn" in out.skipped["workday_0"]
+    later = collect(SourcesConfig(sources=sites, workday_per_run=3), http, now=now + timedelta(hours=3),
+                    fetches=fetches)
+    assert sorted(later.ok)[:2] == ["workday_0", "workday_1"]  # their turn now

@@ -932,6 +932,11 @@ PART_ROOM 40 chars kept free per message for it. One message: no numbers. Privat
 (nvidia, mastercard, salesforce, equifax); the rest got HTTP 429 from GitHub Actions (Workday limits by IP
 across its sites) and comcast 422 (wrong site): NEXT = space Workday requests + read a few companies per run.
 
+Session 65 (2026-12-08). Workday pacing: adapter waits Source.request_gap_seconds (4) between ANY two Workday
+requests (module-level clock, all sites), and pipeline.workday_turn reads at most SourcesConfig.workday_per_run (4)
+due Workday sites a run, never-read first, then longest since last read; the rest are "skipped: waiting its turn".
+Private config: 19 sites on, min_interval_minutes 1000 (about daily); comcast off (422, wrong site name).
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:

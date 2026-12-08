@@ -43,6 +43,7 @@ def collect(sources: SourcesConfig, http: Http, language: str = "en",
     source_fetches, last fetch time per source). "failed" is kept for real breakage, so it stays worth reading.
     """
     out = Collected()
+    turn = workday_turn(sources, now, fetches)
     for source in sources.enabled():
         if source.adapter not in IMPLEMENTED:
             out.skipped[source.name] = f"adapter '{source.adapter}' not built yet"
@@ -56,6 +57,9 @@ def collect(sources: SourcesConfig, http: Http, language: str = "en",
             if wait:
                 out.skipped[source.name] = wait
                 continue
+            if source.adapter == "workday" and source.name not in turn:
+                out.skipped[source.name] = f"waiting its turn (workday_per_run {sources.workday_per_run})"
+                continue
             fetches.upsert(source.name, {"fetched": to_iso(now)}, now=now)
         try:
             out.signals.extend(fetch(source, http, language))
@@ -63,6 +67,18 @@ def collect(sources: SourcesConfig, http: Http, language: str = "en",
         except SourceError as exc:
             out.failed[source.name] = str(exc)
     return out
+
+
+def workday_turn(sources: SourcesConfig, now: datetime | None, fetches) -> set[str]:
+    """Workday sites read this run: due ones (past min_interval_minutes), never-read first, then the longest
+    since their last read, at most sources.workday_per_run. The rest wait (skipped, not failed): every site
+    gets its turn over a few runs."""
+    due = [s for s in sources.enabled() if s.adapter == "workday"
+           and (fetches is None or now is None or not too_soon(s.name, s.min_interval_minutes, fetches, now))]
+    def last(source):
+        record = fetches.get(source.name) if fetches is not None else None
+        return record.get("fetched", "") if record else ""
+    return {s.name for s in sorted(due, key=last)[:sources.workday_per_run]}
 
 
 def too_soon(name: str, min_minutes: int, fetches, now: datetime) -> str | None:

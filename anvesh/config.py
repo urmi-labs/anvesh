@@ -90,6 +90,8 @@ class Source(BaseModel):
     searches: list[str] = ["devops", "site reliability", "platform engineer", "cloud"]  # workday: title searches,
     # one request (more if a search has over 20 jobs and pages > 1) each; the title filter decides afterwards
     countries: list[str] = []  # workday: only jobs in these countries (the site's country facet), e.g. ["India"]
+    request_gap_seconds: float = Field(4.0, ge=0)  # workday: pause between ANY two Workday requests (all its
+    # sites share one limit, so the usual per-host gap is not enough)
     notes: str = ""
 
     @model_validator(mode="after")
@@ -274,6 +276,8 @@ class SourcesConfig(BaseModel):
     watch_companies: list[WatchCompany] = []  # boards always read by board watch (you checked they are right)
     portfolios: list[Portfolio] = []  # VC / accelerator boards whose company boards are collected for board watch
     company_lists: list[CompanyList] = []  # accelerator / VC portfolio pages: their startups go to careers discovery
+    workday_per_run: int = Field(4, ge=0)  # at most this many Workday sites read in one run, the longest-waiting
+    # first: Workday answers HTTP 429 to GitHub Actions when many of its sites are read at once (2026-12-08)
 
     @model_validator(mode="after")
     def names_are_unique(self) -> "SourcesConfig":

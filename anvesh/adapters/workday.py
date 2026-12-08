@@ -18,6 +18,10 @@ lets yesterday's pass the 24h rule). "Posted 2 Days Ago" and older are skipped h
   location = locationsText; "2 Locations" under a country facet -> the country name (one of them is there)
   company  = the source's `company`
 Workday sends no description in the search answer: summary is the requisition id only.
+
+Workday limits requests by IP across all its sites (2026-12-08: 16 of 20 sites got HTTP 429 from GitHub Actions
+when read back to back). So: every Workday request waits request_gap_seconds after the previous one (any site),
+and pipeline.workday_turn reads at most sources.workday_per_run sites a run, longest-waiting first.
 """
 
 import re
@@ -81,7 +85,20 @@ def country_facets(facets, names: list[str]) -> dict[str, list[str]]:
     return chosen
 
 
-def _page(http: Http, endpoint: str, search: str, facets: dict, offset: int, name: str, limit: int = PAGE) -> dict:
+_last_request = [0.0]  # time.monotonic() of the last Workday request, across all Workday sources this run
+
+
+def _space(http: Http, gap: float) -> None:
+    """Wait so that two Workday requests are at least `gap` seconds apart, whichever sites they go to."""
+    wait = _last_request[0] + gap - http.clock()
+    if wait > 0:
+        http.sleep(wait)
+    _last_request[0] = http.clock()
+
+
+def _page(http: Http, endpoint: str, search: str, facets: dict, offset: int, name: str, limit: int = PAGE,
+          gap: float = 0.0) -> dict:
+    _space(http, gap)
     try:
         response = http.post_json(endpoint, {"appliedFacets": facets, "limit": limit, "offset": offset,
                                              "searchText": search})
@@ -106,18 +123,18 @@ def fetch_workday(source: Source, http: Http) -> list[Signal]:
     signals: dict[str, Signal] = {}
     facets: dict = {}
     if source.countries:  # one request for the site's facet list, then every search uses the country facet
-        listing = _page(http, endpoint, "", {}, 0, source.name, limit=1)
+        listing = _page(http, endpoint, "", {}, 0, source.name, limit=1, gap=source.request_gap_seconds)
         facets = country_facets(listing.get("facets"), source.countries)
         if not facets:
             return []  # no open jobs in those countries at all
     for search in source.searches:
-        data = _page(http, endpoint, search, facets, 0, source.name)
+        data = _page(http, endpoint, search, facets, 0, source.name, gap=source.request_gap_seconds)
         total = data.get("total") if isinstance(data.get("total"), int) else 0
         for page in range(source.pages):
             if page:
                 if page * PAGE >= total:
                     break
-                data = _page(http, endpoint, search, facets, page * PAGE, source.name)
+                data = _page(http, endpoint, search, facets, page * PAGE, source.name, gap=source.request_gap_seconds)
             for row in data.get("jobPostings") or []:
                 if not isinstance(row, dict):
                     continue
