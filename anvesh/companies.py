@@ -79,10 +79,20 @@ def company_name(title: str) -> str | None:
         return None
     last = tokens[-1]
     word = _strip(last)
-    if not word or word.lower() in PRONOUNS or _is_descriptor(last) or last.endswith((",", ":")):
-        return None
+    rest = tokens[:-1]
     name = [word]
-    for token in reversed(tokens[:-1]):
+    if word == "AI" and rest and not rest[-1].endswith((",", ":", ";")):
+        # "Inco AI raises", "French startup Mistral AI raises": a capitalised "AI" after a name word is part of it
+        prev = _strip(rest[-1])
+        if prev and (prev[0].isupper() or prev[0].isdigit()) and not _is_descriptor(rest[-1]):
+            name, last, rest = [prev, word], rest[-1], rest[:-1]
+    if not word or word.lower() in PRONOUNS or len(name) == 1 and _is_descriptor(last) or last.endswith((",", ":")):
+        return None
+    if len(name) == 1 and word.islower() and rest:
+        prev = _strip(rest[-1])
+        if prev.lower() in ("a", "an") or prev.islower() and not _is_descriptor(rest[-1]):
+            return None  # "A crypto wunderkind raised": a lowercase description, not a name
+    for token in reversed(rest):
         if token.endswith((",", ":", ";")) or token in ("—", "–", "-", "|"):
             break  # "Crypto VC funding: Rialto raises"
         clean = _strip(token)

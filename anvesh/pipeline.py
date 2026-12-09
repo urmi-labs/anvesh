@@ -126,6 +126,7 @@ class Pass:
     lists: object = None  # company_lists.ListsResult: portfolio pages read this run (None = no lists)
     open_now: list = field(default_factory=list)  # board jobs that fit but are past the 24h rule: sent once
     open_now_waiting: int = 0  # more such jobs, held for later runs by open_now_per_run / open_now_per_company
+    hidden: list = field(default_factory=list)  # (story, reason): new stories story_fit holds back, remembered as sent
 
 
 def run_pass(
@@ -211,6 +212,10 @@ def run_pass(
     marks = {}
     if profile is not None and careers is not None and careers.enabled:
         marks = mark_stories(to_send, TitleFilter(profile), http, careers, company_boards, now)
+    hidden: list[tuple[Story, str]] = []
+    if marks and filters.story_fit.active:  # before contacts: hidden stories cost no lookups
+        from anvesh.story_fit import fit_stories
+        to_send, hidden = fit_stories(to_send, marks, filters.story_fit)
     contacts, job_contacts = {}, {}
     jobs_to_send = [j for j in new_jobs if j not in silenced_jobs]
     if profile is not None and enrich is not None and enrich.enabled:
@@ -240,7 +245,7 @@ def run_pass(
         to_send, len(sector.kept) - len(new), jobs,
         jobs_to_send, reposts, first_run, silenced_stories, silenced_jobs, marks,
         discovery, watch, harvested, roundups, contacts, avoided, job_contacts, lists,
-        open_now, open_now_waiting,
+        open_now, open_now_waiting, hidden,
     )
     return result
 
@@ -388,6 +393,9 @@ def summary_line(p: Pass) -> str:
         timing = ", out of time" if d.out_of_time else ""
         jobs_text += f"; discovery: {len(d.probed)} looked up, {len(d.found)} boards found, {d.waiting} waiting{timing}"
     avoided_text = f", {len(p.avoided)} avoided" if p.avoided else ""
+    if p.hidden:
+        why = Counter(reason for _, reason in p.hidden)
+        jobs_text += f"; hidden stories: {len(p.hidden)} ({', '.join(f'{r} {n}' for r, n in sorted(why.items()))})"
     return (
         f"fetched {len(collected.signals)} signals from {ok} sources "
         f"({len(collected.failed)} failed, {len(collected.skipped)} skipped); "

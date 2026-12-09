@@ -153,6 +153,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
             print(f"[dry-run] not tech, dropped: [{story.signal.source}] {story.signal.title}")
         for story, reason in result.avoided:
             print(f"[dry-run] avoided ({reason}): [{story.signal.source}] {story.signal.title}")
+        for story, reason in result.hidden:
+            print(f"[dry-run] hidden ({reason}): [{story.signal.source}] {story.signal.title}")
         for number, message in enumerate(messages, 1):
             print(f"\n[dry-run] message {number}/{len(messages)} ({visible_length(message.text)} chars, "
                   f"{len(message.stories)} stories, {len(message.jobs)} jobs) would be sent:\n{message.text}")
@@ -181,6 +183,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     )
     runs.upsert(to_iso(now), {"delivered": delivered, "held_back": held_back, "jobs_sent": len(jobs_sent)}, now=now)
     for story in result.silenced_stories:  # first run of a new source: remembered as if sent
+        seen.remember(story, now=now)
+    for story, _ in result.hidden:  # story_fit: not worth a message, never judged again
         seen.remember(story, now=now)
     for job in result.silenced_jobs:
         seen_jobs.upsert(normalise_link(job.link), {"sent": to_iso(now), "silenced": True}, now=now)

@@ -700,6 +700,46 @@ class RoundupSettings(BaseModel):
         return self
 
 
+# Default `story_fit.software` patterns: words that say a startup builds software (so it may hire infra people).
+DEFAULT_SOFTWARE = [
+    r"\bai\b|\bai-(powered|native|first|driven|based)\b|\bartificial intelligence\b|\bmachine learning\b|\bllms?\b|\bgenai\b|\bagents?\b|\bagentic\b|\binference\b|\bgpus?\b",
+    r"\bsaas\b|\bsoftware\b|\bcloud\b|\bdevops\b|\bdevelopers?\b|\bdev ?tools?\b|\bapis?\b|\bopen[- ]source\b|\binfrastructure\b|\bkubernetes\b|\bobservability\b|\bdatabases?\b",
+    r"\bdata (infrastructure|platform|stack|pipelines?|engineering|centers?)\b|\banalytics\b|\bcyber|\bsecurity\b|\bfintech\b|\bpayments?\b|\bapps?\b|\bweb3\b|\bblockchain\b",
+]
+
+
+class StoryFitFilter(BaseModel):
+    """Which new funding stories are worth a message, judged after their careers board was looked up.
+
+    Needs profile.yaml and careers lookups (settings.yaml careers.enabled). A story with a role that fits you is
+    ALWAYS sent, whatever the startup does. The rest, by these switches (all off = every story is sent, as before):
+      hide_no_fit    its careers board was read and no role fits you
+      hide_unnamed   the headline names no startup ("IIT Bombay startup raises ..."): nothing to look up or contact
+      unknown_board  no board found, or not looked up this run: send | match (only if `software` matches) | hide
+    Hidden stories are remembered like sent ones (never looked at again) and listed in dry-run; boards that were
+    found stay in board watch, so a role that fits later still arrives as a job alert.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    hide_no_fit: bool = False
+    hide_unnamed: bool = False
+    unknown_board: Literal["send", "match", "hide"] = "send"
+    match_fields: list[Literal["title", "summary"]] = ["title", "summary"]
+    software: list[str] = Field(default_factory=lambda: list(DEFAULT_SOFTWARE))
+
+    @model_validator(mode="after")
+    def patterns_compile(self) -> "StoryFitFilter":
+        if not self.match_fields:
+            raise ValueError("match_fields needs at least one of: title, summary")
+        _check_patterns("software", self.software)
+        return self
+
+    @property
+    def active(self) -> bool:
+        return self.hide_no_fit or self.hide_unnamed or self.unknown_board != "send"
+
+
 class FiltersConfig(BaseModel):
     """filters.yaml: what counts as a match. Every field has a default, so the file is optional."""
 
@@ -709,6 +749,7 @@ class FiltersConfig(BaseModel):
     funding: FundingFilter = Field(default_factory=FundingFilter)
     dedupe: DedupeSettings = Field(default_factory=DedupeSettings)
     sector: SectorFilter = Field(default_factory=SectorFilter)
+    story_fit: StoryFitFilter = Field(default_factory=StoryFitFilter)
     jobs: JobsWindow = Field(default_factory=JobsWindow)
     watchlist: Watchlist = Field(default_factory=Watchlist)
     roundups: RoundupSettings = Field(default_factory=RoundupSettings)

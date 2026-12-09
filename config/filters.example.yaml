@@ -77,6 +77,22 @@ sector:
     - '\bapparel\b|\bfashion\b|\bclothing\b|\bfootwear\b|\bjewel(le)?ry\b|\bhandbags?\b|\bcosmetics?\b|\bskincare\b|\bbeauty\b|\bhaircare\b|\bpersonal care\b|\bperiod products?\b|\bmenstrual\b'
     - '\bfurniture\b|\bhome decor\b|\bd2c\b|\bdtc\b|\bconsumer brands?\b|\breal estate\b|\bhotels?\b|\bhospitality\b'
 
+# Story fit: send a funding story only when it can lead somewhere for you. Judged after Anvesh looked up the
+# startup's careers board (needs profile.yaml). A story whose startup has a role that fits you is ALWAYS sent,
+# whatever it does. The rest:
+#   hide_no_fit    true = its board was read and no role fits you -> not sent (the board stays watched, so a
+#                  role that fits later still comes as a job alert)
+#   hide_unnamed   true = the headline names no startup ("IIT Bombay startup raises ...") -> not sent
+#   unknown_board  no board found, or not looked up this run: send (all) | match (only if a `software` pattern
+#                  matches its headlines/summaries) | hide (none)
+# Hidden stories are remembered as handled and listed in dry-run ("hidden (...)"). All off = send every story.
+story_fit:
+  hide_no_fit: false
+  hide_unnamed: false
+  unknown_board: send
+  match_fields: [title, summary]
+  # software: [...]       # your list REPLACES the default (AI, SaaS, cloud, devops, APIs, infrastructure, security, fintech, apps ...)
+
 jobs:
   # Fresh jobs only. A job counts if it was posted in the last N hours (plus the source's lag_hours).
   # A job with no posted date counts from when Anvesh first saw it, so it is alerted once and then

@@ -951,6 +951,25 @@ until check-lists shows real companies. Not readable: Essence VC (JS only), Entr
 more), Kae Capital (no list on /portfolio). Still to fix: yc_hiring keeps only 2025/26 batches (older hiring
 companies should go to discovery only, without digest stories).
 
+Session 68 (2026-12-09, maintainer: "few funding stories are irrelevant to me", "a lot of them in morning"). The
+09:47 IST run sent 26 stories (overnight backlog): D2C lunchbox, scooter rentals, metals, energy, robotics,
+diagnostics, a Tamil Nadu school scheme. Of 26: 6 had a careers board (0 fitting), 16 no board, 4 no name.
+DECIDED by the maintainer: hide stories whose board was read and no role fits; stories with an unnamed startup are
+noise. NEW filters.yaml story_fit (config.StoryFitFilter, anvesh/story_fit.py), after mark_stories and BEFORE
+enrichment (hidden stories cost no lookups): a story with a fitting role is ALWAYS sent (any industry; the 2026-12-02
+"no avoid_industries" decision stands); hide_no_fit; hide_unnamed; unknown_board send|match|hide, match = only when
+`software` patterns (DEFAULT_SOFTWARE: AI/LLM/agents/inference/GPU, SaaS/software/cloud/devops/developer/API/open
+source/infrastructure/kubernetes/observability/database, data infra, analytics, cyber/security, fintech, payments,
+apps, web3) hit title+summary. Hidden stories: Pass.hidden (story, reason), remembered in seen_stories like sent ones,
+"[dry-run] hidden (...)", summary "; hidden stories: N (reason n, ...)". Defaults all off (open-source users unchanged);
+private filters.yaml turns all three on with unknown_board: match. Replay of the 30 stories of 2026-12-09 on headlines
+only: 7 sent, 22 hidden. Also companies.company_name: a capitalised "AI" after a name word is part of the name
+("Inco AI", "Overland AI", "Mistral AI"; "Swiss AI" stays None); a single lowercase word after "a/an" or another
+lowercase non-descriptor word is not a name ("A crypto wunderkind raised" -> None). 853 tests.
+Same day, found while checking: runs take 11-12 min against timeout-minutes 12; 4 of 7 runs 2026-12-08/09 were
+"cancelled" just after sending (state was saved, nothing lost), and 6 runs/day x ~12 min ~= 2,100 min/month, over the
+2,000 free minutes. Private repo: timeout 14, watch_seconds 320->240, discover_seconds 180->90 (~9 min/run).
+
 ## Next
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:
