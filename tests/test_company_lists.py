@@ -289,3 +289,10 @@ def test_websites_placeholder_link_text_named_from_domain():
     page = '<a href="https://www.agnext.com">Text Link</a><a href="https://supercell.com/">Know More</a>'
     assert [r["name"] for r in parse_websites(page, "https://www.ankurcapital.com/portfolio", [])] == [
         "Agnext", "Supercell"]
+
+
+def test_websites_blog_text_and_google_forms():
+    """Rainmatter's Zerodha card reads "Blog"; First Cheque links a Google Form (2026-12-10)."""
+    from anvesh.company_lists import parse_websites
+    page = '<a href="https://zerodha.com">Blog</a><a href="https://forms.gle/abc">Forms</a>'
+    assert [r["name"] for r in parse_websites(page, "https://rainmatter.com/portfolio/", [])] == ["Zerodha"]

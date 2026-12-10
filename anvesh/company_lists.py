@@ -111,11 +111,11 @@ SKIP_SITES = {
     "livemint.com", "vccircle.com", "entrackr.com", "webflow.com", "wix.com", "squarespace.com", "framer.com",
     "wordpress.com", "wordpress.org", "hubspot.com", "mailchimp.com", "mailchi.mp", "gstatic.com", "googleapis.com",
     "cloudfront.net", "amazonaws.com", "w3.org", "schema.org", "cookiebot.com", "onetrust.com", "vimeo.com",
-    "soundcloud.com", "podcasts.apple.com", "eventbrite.com", "lu.ma", "luma.com", "docs.google.com",
+    "soundcloud.com", "podcasts.apple.com", "eventbrite.com", "lu.ma", "luma.com", "docs.google.com", "forms.gle",
 }
 GENERIC_TEXT = re.compile(r"^(visit|website|visit website|learn more|read more|view|more|link|site|open|go|"
                           r"explore|know more|text link|talk to us|view website|view more|see more|read story|"
-                          r"case study|details|\W*)$", re.IGNORECASE)
+                          r"case study|details|blog|\W*)$", re.IGNORECASE)
 EDGE_SYMBOLS = re.compile(r"^[\s→←↗↘↑↓›»‹«>·•|–—-]+|[\s→←↗↘↑↓›»‹«>·•|–—-]+$")  # arrows and marks around link text: "achira.ai →" -> "achira.ai"
 NEW_TAB = re.compile(r"\(?\s*opens? in (?:a )?new (?:tab|window)\s*\)?", re.IGNORECASE)  # screen-reader note (Felicis)
 DOMAIN_TEXT = re.compile(r"(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+/?", re.IGNORECASE)  # "vark.io/", "achira.ai"

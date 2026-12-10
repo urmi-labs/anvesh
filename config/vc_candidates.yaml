@@ -1,7 +1,7 @@
 # Investors whose portfolio pages `anvesh scout-lists` checks (home page -> portfolio page -> readable or not).
 # Investors already in company_lists / portfolios are skipped by domain. Add any investor here, run
 #   anvesh scout-lists --config <your config> [--region IN|US|EU|ME|IL]
-# and paste the entries it writes (scouted_lists.yaml) into sources.yaml after looking at each sample.
+# (--batch 2 = only the second batch) and paste the entries it writes (scouted_lists.yaml) into sources.yaml after looking at each sample.
 # Checked 2026-12-10 and not readable (so not listed): Blume, Chiratae, Battery (robots.txt); BVP, Redpoint,
 # First Round, Lightspeed, 100X.VC, Essence VC, Kae Capital, Speciale, Arkam, Info Edge, Unusual (no readable list / 403).
 
@@ -227,3 +227,166 @@
 - {name: lool ventures, home: lool.vc, region: IL}
 - {name: State of Mind Ventures, home: stateofmindventures.com, region: IL}
 - {name: 10D, home: 10d.vc, region: IL}
+
+# ---------- Batch 2 (2026-12-10): incubators, angel networks, corporate VCs, SEA, Canada, Australia ----------
+# India: accelerators, angel networks, university incubators
+- {name: Indian Angel Network, home: indianangelnetwork.com, batch: 2, region: IN}
+- {name: LetsVenture, home: letsventure.com, batch: 2, region: IN}
+- {name: Mumbai Angels, home: mumbaiangels.com, batch: 2, region: IN}
+- {name: Venture Catalysts Plus, home: vcats.in, batch: 2, region: IN}
+- {name: 100Unicorns, home: 100unicorns.vc, batch: 2, region: IN}
+- {name: CIIE.CO, home: ciie.co, batch: 2, region: IN}
+- {name: NSRCEL IIM Bangalore, home: nsrcel.org, batch: 2, region: IN}
+- {name: T-Hub, home: t-hub.co, batch: 2, region: IN}
+- {name: SINE IIT Bombay, home: sineiitb.org, batch: 2, region: IN}
+- {name: IIT Madras Incubation Cell, home: incubation.iitm.ac.in, batch: 2, region: IN}
+- {name: IITM Pravartak, home: iitmpravartak.org.in, batch: 2, region: IN}
+- {name: Zone Startups India, home: zonestartups.com, batch: 2, region: IN}
+- {name: Axilor Ventures (vc), home: axilor.vc, batch: 2, region: IN}
+- {name: Accel Atoms, home: atoms.accel.com, batch: 2, region: IN}
+- {name: Nandan Nilekani Fundamentum, home: fundamentum.in, batch: 2, region: IN}
+- {name: Z3Partners, home: z3partners.com, batch: 2, region: IN}
+- {name: Kotak Investment Advisors, home: kotakalt.com, batch: 2, region: IN}
+- {name: Anicut Capital, home: anicutcapital.com, batch: 2, region: IN}
+- {name: InnoVen Capital, home: innoven.com, batch: 2, region: IN}
+- {name: BlackSoil, home: blacksoil.co.in, batch: 2, region: IN}
+- {name: Endurance Capital, home: endurancecapital.vc, batch: 2, region: IN}
+- {name: Atrium Angels, home: atriumangels.com, batch: 2, region: IN}
+- {name: Lead Angels, home: leadangels.in, batch: 2, region: IN}
+- {name: We Founder Circle, home: wefoundercircle.com, batch: 2, region: IN}
+- {name: Climate Angels, home: climateangels.in, batch: 2, region: IN}
+
+# US: more infra / developer / security seed funds, corporate VCs, accelerators
+- {name: NVentures (NVIDIA), home: nventures.nvidia.com, batch: 2, region: US}
+- {name: Cisco Investments, home: ciscoinvestments.com, batch: 2, region: US}
+- {name: Intel Capital, home: intelcapital.com, batch: 2, region: US}
+- {name: Samsung Next, home: samsungnext.com, batch: 2, region: US}
+- {name: Qualcomm Ventures, home: qualcommventures.com, batch: 2, region: US}
+- {name: CapitalG, home: capitalg.com, batch: 2, region: US}
+- {name: Battery Ventures (vc), home: battery.vc, batch: 2, region: US}
+- {name: Crosslink Capital, home: crosslinkcapital.com, batch: 2, region: US}
+- {name: Two Sigma Ventures, home: twosigmaventures.com, batch: 2, region: US}
+- {name: Glasswing Ventures, home: glasswing.vc, batch: 2, region: US}
+- {name: Ten Eleven Ventures, home: ten-eleven.com, batch: 2, region: US}
+- {name: ForgePoint Capital, home: forgepointcap.com, batch: 2, region: US}
+- {name: SYN Ventures, home: synvc.com, batch: 2, region: US}
+- {name: Evolution Equity Partners, home: evolutionequity.com, batch: 2, region: US}
+- {name: Cota Capital, home: cotacapital.com, batch: 2, region: US}
+- {name: Engineering Capital, home: engcapital.com, batch: 2, region: US}
+- {name: Operator Collective, home: operatorcollective.com, batch: 2, region: US}
+- {name: Fika Ventures, home: fika.vc, batch: 2, region: US}
+- {name: Precursor Ventures, home: precursorvc.com, batch: 2, region: US}
+- {name: Long Journey Ventures, home: longjourney.vc, batch: 2, region: US}
+- {name: Boost VC, home: boost.vc, batch: 2, region: US}
+- {name: Alchemist Accelerator, home: alchemistaccelerator.com, batch: 2, region: US}
+- {name: SOSV, home: sosv.com, batch: 2, region: US}
+- {name: Pioneer Fund, home: pioneerfund.vc, batch: 2, region: US}
+- {name: Benchmark, home: benchmark.com, batch: 2, region: US}
+- {name: Coatue, home: coatue.com, batch: 2, region: US}
+- {name: Tiger Global, home: tigerglobal.com, batch: 2, region: US}
+- {name: DCVC, home: dcvc.com, batch: 2, region: US}
+- {name: Obvious Ventures, home: obvious.com, batch: 2, region: US}
+- {name: Social Capital, home: socialcapital.com, batch: 2, region: US}
+- {name: Lowercarbon Capital, home: lowercarboncapital.com, batch: 2, region: US}
+- {name: Kleiner Fellows, home: kpcbfellows.com, batch: 2, region: US}
+- {name: Dorm Room Fund, home: dormroomfund.com, batch: 2, region: US}
+- {name: Contrary, home: contrary.com, batch: 2, region: US}
+- {name: Soma Capital, home: somacap.com, batch: 2, region: US}
+- {name: Liquid 2 Ventures, home: liquid2.vc, batch: 2, region: US}
+- {name: Rebel Fund, home: rebelfund.vc, batch: 2, region: US}
+- {name: Goodwater Capital, home: goodwatercap.com, batch: 2, region: US}
+- {name: Andreessen Horowitz (main site), home: a16z.com, batch: 2, region: US}
+
+# Singapore / South-East Asia (many hire India-remote infra)
+- {name: Vertex Ventures SEA, home: vertexventures.sg, batch: 2, region: SEA}
+- {name: East Ventures, home: east.vc, batch: 2, region: SEA}
+- {name: Golden Gate Ventures, home: goldengate.vc, batch: 2, region: SEA}
+- {name: Monk's Hill Ventures, home: monkshill.com, batch: 2, region: SEA}
+- {name: Wavemaker Partners, home: wavemaker.vc, batch: 2, region: SEA}
+- {name: Openspace Ventures, home: openspace.vc, batch: 2, region: SEA}
+- {name: Insignia Ventures, home: insignia.vc, batch: 2, region: SEA}
+- {name: AC Ventures, home: acv.vc, batch: 2, region: SEA}
+- {name: Alpha JWC, home: alphajwc.com, batch: 2, region: SEA}
+- {name: Iterative, home: iterative.vc, batch: 2, region: SEA}
+- {name: Saison Capital, home: saisoncapital.com, batch: 2, region: SEA}
+- {name: Qualgro, home: qualgro.vc, batch: 2, region: SEA}
+- {name: Cocoon Capital, home: cocoon.vc, batch: 2, region: SEA}
+- {name: Peak XV Surge, home: surgeahead.com, batch: 2, region: SEA}
+- {name: Gobi Partners, home: gobivc.com, batch: 2, region: SEA}
+- {name: B Capital, home: bcapgroup.com, batch: 2, region: SEA}
+
+# Canada
+- {name: Inovia Capital, home: inovia.vc, batch: 2, region: CA}
+- {name: Radical Ventures, home: radical.vc, batch: 2, region: CA}
+- {name: Georgian, home: georgian.io, batch: 2, region: CA}
+- {name: OMERS Ventures, home: omersventures.com, batch: 2, region: CA}
+- {name: Real Ventures, home: realventures.com, batch: 2, region: CA}
+- {name: Panache Ventures, home: panache.vc, batch: 2, region: CA}
+- {name: BDC Capital, home: bdc.ca/en/bdc-capital, batch: 2, region: CA}
+- {name: Golden Ventures, home: golden.ventures, batch: 2, region: CA}
+- {name: Version One Ventures, home: versionone.vc, batch: 2, region: CA}
+- {name: Garage Capital, home: garage.vc, batch: 2, region: CA}
+- {name: N49P, home: n49p.com, batch: 2, region: CA}
+- {name: Two Small Fish Ventures, home: twosmallfish.vc, batch: 2, region: CA}
+
+# Australia / New Zealand
+- {name: Blackbird Ventures, home: blackbird.vc, batch: 2, region: AU}
+- {name: Square Peg Capital, home: squarepeg.vc, batch: 2, region: AU}
+- {name: AirTree Ventures, home: airtree.vc, batch: 2, region: AU}
+- {name: Startmate, home: startmate.com, batch: 2, region: AU}
+- {name: Main Sequence, home: mseq.vc, batch: 2, region: AU}
+- {name: OneVentures, home: oneventures.com.au, batch: 2, region: AU}
+- {name: Folklore Ventures, home: folklore.vc, batch: 2, region: AU}
+- {name: Rampersand, home: rampersand.com, batch: 2, region: AU}
+- {name: Icehouse Ventures, home: icehouseventures.co.nz, batch: 2, region: AU}
+- {name: Skip Capital, home: skipcapital.com, batch: 2, region: AU}
+
+# Japan / Korea (global SaaS, some remote)
+- {name: Coral Capital, home: coralcap.co, batch: 2, region: APAC}
+- {name: Global Brain, home: globalbrains.com, batch: 2, region: APAC}
+- {name: One Capital, home: onecapital.jp, batch: 2, region: APAC}
+- {name: Strong Ventures, home: strongvc.com, batch: 2, region: APAC}
+- {name: Altos Ventures, home: altos.vc, batch: 2, region: APAC}
+- {name: Kakao Ventures, home: kakao.vc, batch: 2, region: APAC}
+
+# Europe: more infra / dev-tools / deep tech
+- {name: Runa Capital, home: runacap.com, batch: 2, region: EU}
+- {name: Cavalry Ventures, home: cavalry.vc, batch: 2, region: EU}
+- {name: Creator Fund, home: creatorfund.co.uk, batch: 2, region: EU}
+- {name: Kfund, home: kfund.vc, batch: 2, region: EU}
+- {name: Seaya, home: seaya.vc, batch: 2, region: EU}
+- {name: Nauta, home: nautacapital.com, batch: 2, region: EU}
+- {name: btov Partners, home: btov.vc, batch: 2, region: EU}
+- {name: Target Global, home: targetglobal.vc, batch: 2, region: EU}
+- {name: Headline, home: headline.com, batch: 2, region: EU}
+- {name: Tiny VC, home: tiny.vc, batch: 2, region: EU}
+- {name: Ventech, home: ventechvc.com, batch: 2, region: EU}
+- {name: Serena, home: serena.vc, batch: 2, region: EU}
+- {name: Eurazeo, home: eurazeo.com, batch: 2, region: EU}
+- {name: Breega, home: breega.com, batch: 2, region: EU}
+- {name: Inkef, home: inkef.com, batch: 2, region: EU}
+- {name: Peak Capital, home: peak.capital, batch: 2, region: EU}
+- {name: Brightcap Ventures, home: brightcap.vc, batch: 2, region: EU}
+- {name: 20VC Fund, home: 20vc.com, batch: 2, region: EU}
+- {name: Episode 1, home: episode1.com, batch: 2, region: EU}
+- {name: Passion Capital, home: passioncapital.com, batch: 2, region: EU}
+- {name: Oxford Science Enterprises, home: oxfordscienceenterprises.com, batch: 2, region: EU}
+- {name: Amadeus Capital, home: amadeuscapital.com, batch: 2, region: EU}
+- {name: IQ Capital, home: iqcapital.vc, batch: 2, region: EU}
+- {name: Paua Ventures, home: paua.vc, batch: 2, region: EU}
+- {name: Open Ocean, home: openocean.vc, batch: 2, region: EU}
+- {name: Change Ventures, home: changeventures.com, batch: 2, region: EU}
+- {name: Practica Capital, home: practica.vc, batch: 2, region: EU}
+
+# Middle East: more
+- {name: Shuaa Capital, home: shuaa.com, batch: 2, region: ME}
+- {name: Jada Fund of Funds, home: jada.com.sa, batch: 2, region: ME}
+- {name: Endeavor Catalyst, home: endeavor.org/catalyst, batch: 2, region: ME}
+- {name: Aramco Ventures, home: aramcoventures.com, batch: 2, region: ME}
+- {name: Investcorp, home: investcorp.com, batch: 2, region: ME}
+- {name: DisruptAD, home: disruptad.com, batch: 2, region: ME}
+- {name: Dubai Future District Fund, home: dfdf.ae, batch: 2, region: ME}
+- {name: in5 Dubai, home: infive.ae, batch: 2, region: ME}
+- {name: Astrolabs, home: astrolabs.com, batch: 2, region: ME}
+- {name: Sadu Capital, home: sadu.capital, batch: 2, region: ME}
+- {name: Faith Capital, home: faith.capital, batch: 2, region: ME}

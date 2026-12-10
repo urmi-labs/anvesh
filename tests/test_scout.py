@@ -64,3 +64,9 @@ def test_candidates_file_is_valid():
     assert len(data) > 150 and all({"name", "home", "region"} <= set(c) for c in data)
     homes = [c["home"] for c in data]
     assert len(homes) == len(set(homes))
+
+
+def test_candidates_batches_and_regions():
+    data = yaml.safe_load((Path(__file__).parent.parent / "config" / "vc_candidates.yaml").read_text())
+    assert sum(1 for c in data if c.get("batch") == 2) > 100
+    assert {c["region"] for c in data} <= {"IN", "US", "EU", "ME", "IL", "SEA", "CA", "AU", "APAC"}

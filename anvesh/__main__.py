@@ -72,7 +72,8 @@ def build_parser() -> argparse.ArgumentParser:
     commands["scout-lists"].add_argument(
         "--candidates", default=str(Path(__file__).resolve().parent.parent / "config" / "vc_candidates.yaml"),
         help="YAML list of {name, home, region} (default: config/vc_candidates.yaml in the code repo)")
-    commands["scout-lists"].add_argument("--region", help="only investors of this region (IN, US, EU, ME, IL)")
+    commands["scout-lists"].add_argument("--region", help="only investors of this region (IN, US, EU, ME, IL, SEA, CA, AU, APAC)")
+    commands["scout-lists"].add_argument("--batch", type=int, help="only candidates of this batch (batch 1 = no batch key)")
     commands["scout-lists"].add_argument("--out", default="scouted_lists.yaml",
                                          help="file the ready company_lists entries are written to")
     commands["explain"].add_argument("titles", nargs="+", metavar="TITLE", help='job title in quotes, e.g. "Senior SRE"')
@@ -313,7 +314,7 @@ def cmd_check_lists(config_dir: str, only: str | None = None) -> int:
     return 1 if failed else 0
 
 
-def cmd_scout_lists(config_dir: str, candidates: str, region: str | None, out: str) -> int:
+def cmd_scout_lists(config_dir: str, candidates: str, region: str | None, out: str, batch: int | None = None) -> int:
     """Look for a readable portfolio page for every candidate investor not already in company_lists/portfolios;
     print one line per investor and write the found ones as company_lists entries (enabled: false) to `out`."""
     import yaml
@@ -330,7 +331,8 @@ def cmd_scout_lists(config_dir: str, candidates: str, region: str | None, out: s
         print(f"error: {exc}", file=sys.stderr)
         return 2
     known = {site_of(x.url) for x in config.company_lists} | {site_of(p.sitemap or p.pages[0]) for p in config.portfolios}
-    todo = [c for c in people if not region or str(c.get("region", "")).upper() == region.upper()]
+    todo = [c for c in people if (not region or str(c.get("region", "")).upper() == region.upper())
+            and (batch is None or int(c.get("batch", 1)) == batch)]
     http = Http(settings=settings.http)
     robots = Robots(http)
     today = utc_now().date().isoformat()
@@ -393,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "check-lists":
         return cmd_check_lists(args.config, args.only)
     if args.command == "scout-lists":
-        return cmd_scout_lists(args.config, args.candidates, args.region, args.out)
+        return cmd_scout_lists(args.config, args.candidates, args.region, args.out, args.batch)
     if args.command == "explain":
         return cmd_explain(args.config, args.titles)
     print(f"{args.command}: not implemented yet (config={args.config}, state-dir={args.state_dir})")

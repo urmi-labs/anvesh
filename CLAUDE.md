@@ -1004,6 +1004,10 @@ portfolios are skipped by domain. config/vc_candidates.yaml: 214 investors (IN 5
 862 tests. First sweep IN (2026-12-10): 53 investors -> ok 15, robots 16, no list 17 (mostly JS-built pages:
 Orios, Lightbox, Waterbridge, Upekkha, Beenext, Omnivore, YourNest, Java, IPV), unreachable 5. Placeholder link texts
 ("Text Link", "Know More", "Talk to us") now named from the domain; Physis removed (domain parked). 863 tests.
+Same day: vc_candidates.yaml batch 2 (146 more, `batch: 2`; `scout-lists --batch 2`): Indian angel networks,
+incubators (IIT/IIM, T-Hub), corporate VCs (NVentures, Cisco, Intel, CapitalG), infra/security seed funds, SEA,
+Canada, Australia/NZ, Japan/Korea, more Europe and Middle East: 359 candidates. Link text "Blog" is generic (Zerodha
+on Rainmatter); forms.gle skipped. 865 tests.
 
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
