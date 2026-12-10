@@ -1001,7 +1001,9 @@ home page + guesses (/portfolio, /companies ...), each read once and tried as `w
 (/<part>/<slug>, pagination words dropped); best reading with >= 15 companies wins and is written as a
 company_lists entry with enabled: false (a person checks the sample first). Investors already in company_lists /
 portfolios are skipped by domain. config/vc_candidates.yaml: 214 investors (IN 53, US 71, EU 54, ME 22, IL 14).
-862 tests.
+862 tests. First sweep IN (2026-12-10): 53 investors -> ok 15, robots 16, no list 17 (mostly JS-built pages:
+Orios, Lightbox, Waterbridge, Upekkha, Beenext, Omnivore, YourNest, Java, IPV), unreachable 5. Placeholder link texts
+("Text Link", "Know More", "Talk to us") now named from the domain; Physis removed (domain parked). 863 tests.
 
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:

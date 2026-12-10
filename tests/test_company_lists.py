@@ -281,3 +281,11 @@ def test_websites_new_tab_notes_and_domain_text():
             '<a href="https://cal.com">Cal.com Inc</a>')
     rows = parse_websites(page, "https://www.felicis.com/portfolio", [])
     assert [r["name"] for r in rows] == ["Vark", "Adaptive", "Cal.com Inc"]
+
+
+def test_websites_placeholder_link_text_named_from_domain():
+    """Ankur Capital / Lumikai (2026-12-10): every card link reads "Text Link" or "Know More"."""
+    from anvesh.company_lists import parse_websites
+    page = '<a href="https://www.agnext.com">Text Link</a><a href="https://supercell.com/">Know More</a>'
+    assert [r["name"] for r in parse_websites(page, "https://www.ankurcapital.com/portfolio", [])] == [
+        "Agnext", "Supercell"]
