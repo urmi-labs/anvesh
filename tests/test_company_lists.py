@@ -257,3 +257,17 @@ def test_websites_format():
     everything = parse_websites(page, "https://www.unusual.vc/portfolio", [])
     assert [r["website"] for r in everything] == ["https://airops.com", "https://altoira.com", "https://snyk.io",
                                                   "https://sponsor.com"]
+
+
+def test_websites_link_text_arrows_and_domains():
+    """Amplify (2026-12-10): link text is the domain plus an arrow ("achira.ai →"); a newsletter link to mailchi.mp."""
+    from anvesh.company_lists import parse_websites
+    page = ('<a href="https://achira.ai">achira.ai →</a>'
+            '<a href="https://www.allium.so/">www.allium.so ↗</a>'
+            '<a href="https://abacus.ai">» Abacus</a>'
+            '<a href="https://acme.dev">Acme (YC)</a>'
+            '<a href="https://mailchi.mp/amplify/news">Read Now</a>')
+    rows = parse_websites(page, "https://www.amplifypartners.com/portfolio/company", [])
+    assert [(r["name"], r["website"]) for r in rows] == [
+        ("Achira", "https://achira.ai"), ("Allium", "https://allium.so"), ("Abacus", "https://abacus.ai"),
+        ("Acme (YC)", "https://acme.dev")]

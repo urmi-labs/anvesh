@@ -970,7 +970,30 @@ Same day, found while checking: runs take 11-12 min against timeout-minutes 12; 
 "cancelled" just after sending (state was saved, nothing lost), and 6 runs/day x ~12 min ~= 2,100 min/month, over the
 2,000 free minutes. Private repo: timeout 14, watch_seconds 320->240, discover_seconds 180->90 (~9 min/run).
 
+Session 69 (2026-12-10). Runs moved (2026-12-09) to the PUBLIC runner Adityapradhan14/anvesh-runner (free Actions
+minutes): it checks out private anvesh-data with a read-write deploy key (secret DATA_DEPLOY_KEY), runs, pushes state;
+public log = counts + failing source names only, full log in anvesh-data state branch last_run.log. cron-job.org
+dispatches the runner's radar.yml; its token now covers only anvesh-runner. Confirmed 7/7 scheduled runs green
+(~8 min). Budgets raised (private settings.yaml): watch_seconds 420, watch_max_boards 1200 (944 due), discover_seconds
+420, discover_per_run 80; runner timeout-minutes 25. Workday: dell OFF (422 then HTML 429 block page, also from home
+IP); paypal/redhat 429 = per-IP limit, retried on their next turn (fetch time is recorded before the read).
+company_lists: amplify (/portfolio/company, 133) and decibel (/companies, 39) ON; speciale_invest (/portfolioall) and
+arkam (arkamvc.com/portfolio) answer 200 with no company links (JS or inner pages), info_edge_ventures
+(infoedgeventures.in/companies) 404 to non-browsers, fireside consumer-only: all OFF. Code: websites-format names drop
+arrows/marks around link text ("achira.ai →") and a link text equal to the domain is named from the domain
+("Achira"); mailchi.mp in SKIP_SITES. 854 tests.
+
 ## Next
+Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
+1. Check the first runs with the new budgets: watch "N of N due boards read" (no "out of time"), discovery ~60/run
+   and "waiting" falling from 2,716, run time well under 25 min. Remove the TEMPORARY discovery comment once waiting -> 0.
+2. Workday: if paypal/redhat 429 again on their next turn, lower sources workday_per_run 4 -> 3 or raise
+   request_gap_seconds.
+3. Per-source junk review from a week of real alerts (relevant vs junk per source); cut junk sources.
+4. yc_hiring: keep only 2025/26 batches as digest stories; older hiring companies to discovery only.
+5. More investor lists (startup-coverage USP): sweep remaining Indian + infra VCs with check-lists before enabling.
+Older handoffs below.
+
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:
 J. Job board triage 2026-12-03 (maintainer's list of ~170 boards/ATS + accelerators). Decided:
    J1. [DONE Session 46] 4dayweek.io: free public no-auth JSON API (api/v2/jobs, posted_at, company.website, 60 req/min, listings

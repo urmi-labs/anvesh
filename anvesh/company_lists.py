@@ -109,12 +109,13 @@ SKIP_SITES = {
     "angel.co", "wellfound.com", "ycombinator.com", "forbes.com", "bloomberg.com", "wsj.com", "nytimes.com",
     "businessinsider.com", "venturebeat.com", "axios.com", "inc42.com", "yourstory.com", "economictimes.com",
     "livemint.com", "vccircle.com", "entrackr.com", "webflow.com", "wix.com", "squarespace.com", "framer.com",
-    "wordpress.com", "wordpress.org", "hubspot.com", "mailchimp.com", "gstatic.com", "googleapis.com",
+    "wordpress.com", "wordpress.org", "hubspot.com", "mailchimp.com", "mailchi.mp", "gstatic.com", "googleapis.com",
     "cloudfront.net", "amazonaws.com", "w3.org", "schema.org", "cookiebot.com", "onetrust.com", "vimeo.com",
     "soundcloud.com", "podcasts.apple.com", "eventbrite.com", "lu.ma", "luma.com", "docs.google.com",
 }
 GENERIC_TEXT = re.compile(r"^(visit|website|visit website|learn more|read more|view|more|link|site|open|go|"
                           r"explore|\W*)$", re.IGNORECASE)
+EDGE_SYMBOLS = re.compile(r"^[\s→←↗↘↑↓›»‹«>·•|–—-]+|[\s→←↗↘↑↓›»‹«>·•|–—-]+$")  # arrows and marks around link text: "achira.ai →" -> "achira.ai"
 A_LINK = re.compile(r'<a\b[^>]*\bhref="(https?://[^"]+)"[^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
 
 
@@ -142,7 +143,9 @@ def parse_websites(page: str, list_url: str, skip: list[str], start: str | None 
         if not site or "." not in site or site in rows or _skipped(site, own, extra):
             continue
         text = htmlmod.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner))).strip()
-        if not text or len(text) > 40 or GENERIC_TEXT.match(text) or text.lower().startswith(("http", "www.")):
+        text = EDGE_SYMBOLS.sub("", text)
+        if (not text or len(text) > 40 or GENERIC_TEXT.match(text) or text.lower().startswith(("http", "www."))
+                or text.lower().removeprefix("www.") == site):  # the domain as link text: name it from the domain
             text = name_from_slug(site.split(".")[0])
         rows[site] = {"name": text, "website": f"https://{site}", "slug": ""}
     return list(rows.values())
