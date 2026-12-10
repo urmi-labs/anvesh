@@ -988,6 +988,12 @@ Signal.queue_only: run_pass keeps them out of roundups/filters/stories, enqueue 
 their careers boards are discovered and watched. yc_hiring: where {status: ^Active$}, story_where {batch:
 "2025|2026"}: older YC companies still hiring (~1,000+) feed discovery without digest stories. 856 tests.
 
+Session 71 (2026-12-10). Investor-list sweep. check-lists on all 26 lists: 25 OK; unusual now 403 (off,
+private config). New candidates tested (robots respected): Blume, Chiratae, Battery disallow in robots.txt;
+BVP, Redpoint, First Round (12), Lightspeed (no list page), 100X.VC (404) not readable; ADDED khosla (websites,
+115), felicis (websites, 205), index_ventures (links, 336). websites names: "(opens in new tab)" notes removed and
+any domain-like link text ("vark.io/") is named from the site's domain. 857 tests.
+
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
 1. Check the first runs with the new budgets: watch "N of N due boards read" (no "out of time"), discovery ~60/run
@@ -996,7 +1002,8 @@ Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
    request_gap_seconds.
 3. Per-source junk review from a week of real alerts (relevant vs junk per source); cut junk sources.
 4. [DONE Session 70] yc_hiring story_where (private config: move batch from where to story_where).
-5. More investor lists (startup-coverage USP): sweep remaining Indian + infra VCs with check-lists before enabling.
+5. [Sweep 1 DONE Session 71] More investor lists: next candidates to test the same way: Matrix US, Insight, Accel US
+   (accel list is global?), Elevation done; Indian: Chiratae/Blume blocked by robots; 100X.VC needs its real page.
 Older handoffs below.
 
 Handoff 2026-12-03 (claude.ai chat, patches via git am). Start here:

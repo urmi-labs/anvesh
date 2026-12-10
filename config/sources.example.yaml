@@ -556,3 +556,18 @@ company_lists:
     url: "https://www.southparkcommons.com/companies"
     format: links
     link_pattern: '^(?:https://www\.southparkcommons\.com)?/companies/([a-z0-9][a-z0-9-]*)/?$'
+
+  - name: index_ventures          # US + Europe: ~336 companies (checked 2026-12-10)
+    url: "https://www.indexventures.com/companies/"
+    format: links
+    link_pattern: '^(?:https://www\.indexventures\.com)?/companies/([a-z0-9][a-z0-9-]*)/?$'
+
+  - name: khosla                  # US: ~115 companies, links to their websites (checked 2026-12-10)
+    url: "https://www.khoslaventures.com/portfolio"
+    format: websites
+    end: "<footer"
+
+  - name: felicis                 # US infra/AI: ~205 companies, links to their websites (checked 2026-12-10)
+    url: "https://www.felicis.com/portfolio"
+    format: websites
+    end: "<footer"

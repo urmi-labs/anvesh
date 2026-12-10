@@ -97,7 +97,7 @@ def test_example_config_has_antler():
     tmp = example.parent / "sources.yaml"
     try:
         tmp.write_text(example.read_text())
-        assert [c.name for c in load_sources(example.parent).company_lists] == ["antler", "elevation", "prime_vp", "sparklabs", "accel", "z47", "kalaari", "stellaris", "speedrun", "south_park_commons"]
+        assert [c.name for c in load_sources(example.parent).company_lists] == ["antler", "elevation", "prime_vp", "sparklabs", "accel", "z47", "kalaari", "stellaris", "speedrun", "south_park_commons", "index_ventures", "khosla", "felicis"]
     finally:
         tmp.unlink()
 
@@ -271,3 +271,13 @@ def test_websites_link_text_arrows_and_domains():
     assert [(r["name"], r["website"]) for r in rows] == [
         ("Achira", "https://achira.ai"), ("Allium", "https://allium.so"), ("Abacus", "https://abacus.ai"),
         ("Acme (YC)", "https://acme.dev")]
+
+
+def test_websites_new_tab_notes_and_domain_text():
+    """Felicis (2026-12-10): "vark.io/ (opens in new tab)"; real names keep their dots ("Cal.com Inc" stays)."""
+    from anvesh.company_lists import parse_websites
+    page = ('<a href="https://vark.io/">vark.io/ <span>(opens in new tab)</span></a>'
+            '<a href="https://adaptive.build">Adaptive <span class="sr">Opens in a new window</span></a>'
+            '<a href="https://cal.com">Cal.com Inc</a>')
+    rows = parse_websites(page, "https://www.felicis.com/portfolio", [])
+    assert [r["name"] for r in rows] == ["Vark", "Adaptive", "Cal.com Inc"]
