@@ -3,6 +3,7 @@
 import argparse
 import re
 import sys
+from pathlib import Path
 
 import httpx
 
@@ -27,6 +28,7 @@ COMMANDS = {
     "report": "show which score parts predicted the leads you acted on",
     "explain": "say whether a job title fits your profile.yaml, and why",
     "check-lists": "read the portfolio pages in sources.yaml company_lists and print what each one yields",
+    "scout-lists": "find investors' portfolio pages (from a list of home pages) that Anvesh can read",
 }
 
 
@@ -67,6 +69,12 @@ def build_parser() -> argparse.ArgumentParser:
     commands["check-lists"].add_argument(
         "--only", metavar="NAMES", help="check only these lists, comma-separated (also when enabled: false)"
     )
+    commands["scout-lists"].add_argument(
+        "--candidates", default=str(Path(__file__).resolve().parent.parent / "config" / "vc_candidates.yaml"),
+        help="YAML list of {name, home, region} (default: config/vc_candidates.yaml in the code repo)")
+    commands["scout-lists"].add_argument("--region", help="only investors of this region (IN, US, EU, ME, IL)")
+    commands["scout-lists"].add_argument("--out", default="scouted_lists.yaml",
+                                         help="file the ready company_lists entries are written to")
     commands["explain"].add_argument("titles", nargs="+", metavar="TITLE", help='job title in quotes, e.g. "Senior SRE"')
     return parser
 
@@ -305,6 +313,43 @@ def cmd_check_lists(config_dir: str, only: str | None = None) -> int:
     return 1 if failed else 0
 
 
+def cmd_scout_lists(config_dir: str, candidates: str, region: str | None, out: str) -> int:
+    """Look for a readable portfolio page for every candidate investor not already in company_lists/portfolios;
+    print one line per investor and write the found ones as company_lists entries (enabled: false) to `out`."""
+    import yaml
+
+    from anvesh.company_lists import site_of
+    from anvesh.enrich import Robots
+    from anvesh.scout import scout
+
+    try:
+        settings = load_settings(config_dir)
+        config = load_sources(config_dir)
+        people = yaml.safe_load(Path(candidates).read_text(encoding="utf-8")) or []
+    except (ConfigError, OSError, yaml.YAMLError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    known = {site_of(x.url) for x in config.company_lists} | {site_of(p.sitemap or p.pages[0]) for p in config.portfolios}
+    todo = [c for c in people if not region or str(c.get("region", "")).upper() == region.upper()]
+    http = Http(settings=settings.http)
+    robots = Robots(http)
+    today = utc_now().date().isoformat()
+    found, counts = [], {}
+    for c in todo:
+        r = scout(c["name"], c["home"], http, robots, str(c.get("region", "")), known)
+        counts[r.status] = counts.get(r.status, 0) + 1
+        if r.best:
+            b = r.best
+            print(f"OK      {r.name}: {b.count} via {b.format} {b.url}; e.g. {', '.join(b.sample[:4])}", flush=True)
+            found.append(r.entry(today))
+        else:
+            print(f"{r.status.upper():7s} {r.name}" + (f": {'; '.join(r.tried)}" if r.tried else ""), flush=True)
+    Path(out).write_text("\n".join(found) + ("\n" if found else ""), encoding="utf-8")
+    print(f"{len(todo)} investors: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
+          + f"; {len(found)} entries written to {out}")
+    return 0
+
+
 def cmd_explain(config_dir: str, titles: list[str]) -> int:
     """Print how each title is judged against profile.yaml. Exit 0 if all kept, 1 if any dropped."""
     try:
@@ -347,6 +392,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_check_sources(args.config, args.all, args.only, args.window)
     if args.command == "check-lists":
         return cmd_check_lists(args.config, args.only)
+    if args.command == "scout-lists":
+        return cmd_scout_lists(args.config, args.candidates, args.region, args.out)
     if args.command == "explain":
         return cmd_explain(args.config, args.titles)
     print(f"{args.command}: not implemented yet (config={args.config}, state-dir={args.state_dir})")

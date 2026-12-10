@@ -1,0 +1,230 @@
+# Investors whose portfolio pages `anvesh scout-lists` checks (home page -> portfolio page -> readable or not).
+# Investors already in company_lists / portfolios are skipped by domain. Add any investor here, run
+#   anvesh scout-lists --config <your config> [--region IN|US|EU|ME|IL]
+# and paste the entries it writes (scouted_lists.yaml) into sources.yaml after looking at each sample.
+# Checked 2026-12-10 and not readable (so not listed): Blume, Chiratae, Battery (robots.txt); BVP, Redpoint,
+# First Round, Lightspeed, 100X.VC, Essence VC, Kae Capital, Speciale, Arkam, Info Edge, Unusual (no readable list / 403).
+
+# ---------- India ----------
+- {name: Saama Capital, home: saamacapital.com, region: IN}
+- {name: Venture Highway, home: venturehighway.vc, region: IN}
+- {name: Leo Capital, home: leocapital.com, region: IN}
+- {name: Orios Venture Partners, home: oriosvp.com, region: IN}
+- {name: Unicorn India Ventures, home: unicornivc.com, region: IN}
+- {name: Inflection Point Ventures, home: ipventures.in, region: IN}
+- {name: Venture Catalysts, home: venturecatalysts.in, region: IN}
+- {name: Rainmatter, home: rainmatter.com, region: IN}
+- {name: WEH Ventures, home: wehventures.com, region: IN}
+- {name: Bharat Innovation Fund, home: bharatinnovationfund.com, region: IN}
+- {name: Ideaspring Capital, home: ideaspringcap.com, region: IN}
+- {name: Ventureast, home: ventureast.net, region: IN}
+- {name: Avaana Capital, home: avaanacapital.com, region: IN}
+- {name: Riverwalk Holdings, home: riverwalk.vc, region: IN}
+- {name: Lightbox, home: lightbox.vc, region: IN}
+- {name: Trifecta Capital, home: trifectacapital.in, region: IN}
+- {name: Alteria Capital, home: alteriacapital.com, region: IN}
+- {name: Stride Ventures, home: strideventures.in, region: IN}
+- {name: Waterbridge Ventures, home: waterbridge.vc, region: IN}
+- {name: Merak Ventures, home: merak.vc, region: IN}
+- {name: Contrarian Vision, home: contrarian.vc, region: IN}
+- {name: Upekkha, home: upekkha.io, region: IN}
+- {name: Eximius Ventures, home: eximiusvc.com, region: IN}
+- {name: Ankur Capital, home: ankurcapital.com, region: IN}
+- {name: Athera Venture Partners, home: atheravp.com, region: IN}
+- {name: Jungle Ventures, home: jungle.vc, region: IN}
+- {name: A91 Partners, home: a91partners.com, region: IN}
+- {name: Multiples, home: multiplesequity.com, region: IN}
+- {name: Bertelsmann India Investments, home: bii.in, region: IN}
+- {name: Lok Capital, home: lokcapital.com, region: IN}
+- {name: Omnivore, home: omnivore.vc, region: IN}
+- {name: YourNest, home: yournest.in, region: IN}
+- {name: Pentathlon Ventures, home: pentathlon.vc, region: IN}
+- {name: Axilor Ventures, home: axilor.com, region: IN}
+- {name: Huddle, home: huddle.work, region: IN}
+- {name: Inventus Capital, home: inventuscap.com, region: IN}
+- {name: Beenext, home: beenext.com, region: IN}
+- {name: Gemba Capital, home: gemba.vc, region: IN}
+- {name: 2am VC, home: 2am.vc, region: IN}
+- {name: Java Capital, home: javacapital.in, region: IN}
+- {name: Physis Capital, home: physiscapital.com, region: IN}
+- {name: Sauce VC, home: sauce.vc, region: IN}
+- {name: Blume Founders Fund, home: blumefounders.com, region: IN}
+- {name: Lumikai, home: lumikai.com, region: IN}
+- {name: Fundamentum, home: fundamentum.vc, region: IN}
+- {name: Iron Pillar, home: ironpillar.com, region: IN}
+- {name: Steadview Capital, home: steadview.com, region: IN}
+- {name: Equanimity Ventures, home: equanimity.vc, region: IN}
+- {name: Campus Fund, home: campusfund.in, region: IN}
+- {name: First Cheque, home: firstcheque.vc, region: IN}
+- {name: Rebright Partners, home: rebrightpartners.com, region: IN}
+- {name: Cornerstone Venture Partners, home: cornerstoneventurepartners.com, region: IN}
+- {name: Zeropearl VC, home: zeropearl.vc, region: IN}
+
+# ---------- United States ----------
+- {name: Sequoia Capital, home: sequoiacap.com, region: US}
+- {name: Greylock, home: greylock.com, region: US}
+- {name: GV, home: gv.com, region: US}
+- {name: Kleiner Perkins, home: kleinerperkins.com, region: US}
+- {name: Insight Partners, home: insightpartners.com, region: US}
+- {name: Founders Fund, home: foundersfund.com, region: US}
+- {name: Thrive Capital, home: thrivecap.com, region: US}
+- {name: CRV, home: crv.com, region: US}
+- {name: NEA, home: nea.com, region: US}
+- {name: Matrix, home: matrix.vc, region: US}
+- {name: Emergence Capital, home: emcap.com, region: US}
+- {name: Costanoa Ventures, home: costanoa.vc, region: US}
+- {name: Madrona, home: madrona.com, region: US}
+- {name: Initialized Capital, home: initialized.com, region: US}
+- {name: SV Angel, home: svangel.com, region: US}
+- {name: Floodgate, home: floodgate.com, region: US}
+- {name: Uncork Capital, home: uncorkcapital.com, region: US}
+- {name: Craft Ventures, home: craftventures.com, region: US}
+- {name: Bain Capital Ventures, home: baincapitalventures.com, region: US}
+- {name: Lux Capital, home: luxcapital.com, region: US}
+- {name: Spark Capital, home: sparkcapital.com, region: US}
+- {name: Union Square Ventures, home: usv.com, region: US}
+- {name: FirstMark, home: firstmark.com, region: US}
+- {name: Lerer Hippeau, home: lererhippeau.com, region: US}
+- {name: Primary Venture Partners, home: primary.vc, region: US}
+- {name: Haystack, home: haystack.vc, region: US}
+- {name: Pear VC, home: pear.vc, region: US}
+- {name: Neo, home: neo.com, region: US}
+- {name: Conviction, home: conviction.com, region: US}
+- {name: 8VC, home: 8vc.com, region: US}
+- {name: Wing VC, home: wing.vc, region: US}
+- {name: Basis Set Ventures, home: basisset.com, region: US}
+- {name: Theory Ventures, home: theory.ventures, region: US}
+- {name: Dell Technologies Capital, home: delltechnologiescapital.com, region: US}
+- {name: M12, home: m12.vc, region: US}
+- {name: Salesforce Ventures, home: salesforceventures.com, region: US}
+- {name: IVP, home: ivp.com, region: US}
+- {name: ICONIQ, home: iconiqcapital.com, region: US}
+- {name: Menlo Ventures, home: menlovc.com, region: US}
+- {name: Mayfield, home: mayfield.com, region: US}
+- {name: Sapphire Ventures, home: sapphireventures.com, region: US}
+- {name: Norwest Venture Partners, home: nvp.com, region: US}
+- {name: Scale Venture Partners, home: scalevp.com, region: US}
+- {name: Next47, home: next47.com, region: US}
+- {name: Foundation Capital, home: foundationcap.com, region: US}
+- {name: True Ventures, home: trueventures.com, region: US}
+- {name: Upfront Ventures, home: upfront.com, region: US}
+- {name: Greycroft, home: greycroft.com, region: US}
+- {name: Village Global, home: villageglobal.vc, region: US}
+- {name: Afore Capital, home: afore.vc, region: US}
+- {name: Gradient Ventures, home: gradient.com, region: US}
+- {name: 500 Global, home: 500.co, region: US}
+- {name: Plug and Play, home: plugandplaytechcenter.com, region: US}
+- {name: Shasta Ventures, home: shastaventures.com, region: US}
+- {name: Cervin Ventures, home: cervin.com, region: US}
+- {name: Notable Capital, home: notablecap.com, region: US}
+- {name: Kindred Ventures, home: kindredventures.com, region: US}
+- {name: Root Ventures, home: root.vc, region: US}
+- {name: Abstract Ventures, home: abstractvc.com, region: US}
+- {name: Fuel Capital, home: fuelcapital.com, region: US}
+- {name: XYZ Venture Capital, home: xyz.vc, region: US}
+- {name: Bloomberg Beta, home: bloombergbeta.com, region: US}
+- {name: Susa Ventures, home: susaventures.com, region: US}
+- {name: Lightspeed Faction, home: lightspeedfaction.com, region: US}
+- {name: Tribe Capital, home: tribecap.co, region: US}
+- {name: Correlation Ventures, home: correlationvc.com, region: US}
+- {name: Defy, home: defy.vc, region: US}
+- {name: Eniac Ventures, home: eniac.vc, region: US}
+- {name: Inspired Capital, home: inspiredcapital.com, region: US}
+- {name: Hustle Fund, home: hustlefund.vc, region: US}
+- {name: General Catalyst, home: generalcatalyst.com, region: US}
+
+# ---------- Europe ----------
+- {name: Atomico, home: atomico.com, region: EU}
+- {name: Balderton Capital, home: balderton.com, region: EU}
+- {name: Northzone, home: northzone.com, region: EU}
+- {name: Creandum, home: creandum.com, region: EU}
+- {name: Point Nine, home: pointnine.com, region: EU}
+- {name: LocalGlobe, home: localglobe.vc, region: EU}
+- {name: Speedinvest, home: speedinvest.com, region: EU}
+- {name: Cherry Ventures, home: cherry.vc, region: EU}
+- {name: Earlybird, home: earlybird.com, region: EU}
+- {name: HV Capital, home: hvcapital.com, region: EU}
+- {name: Project A, home: project-a.com, region: EU}
+- {name: Lakestar, home: lakestar.com, region: EU}
+- {name: Partech, home: partechpartners.com, region: EU}
+- {name: Frontline Ventures, home: frontline.vc, region: EU}
+- {name: Notion Capital, home: notion.vc, region: EU}
+- {name: MMC Ventures, home: mmc.vc, region: EU}
+- {name: Hoxton Ventures, home: hoxton.vc, region: EU}
+- {name: Kima Ventures, home: kimaventures.com, region: EU}
+- {name: Crane Venture Partners, home: crane.vc, region: EU}
+- {name: Mosaic Ventures, home: mosaicventures.com, region: EU}
+- {name: Plural, home: plural.vc, region: EU}
+- {name: Fly Ventures, home: fly.vc, region: EU}
+- {name: Visionaries Club, home: visionariesclub.com, region: EU}
+- {name: La Famiglia, home: lafamiglia.vc, region: EU}
+- {name: Picus Capital, home: picuscap.com, region: EU}
+- {name: Dawn Capital, home: dawncapital.com, region: EU}
+- {name: Octopus Ventures, home: octopusventures.com, region: EU}
+- {name: firstminute capital, home: firstminute.capital, region: EU}
+- {name: 468 Capital, home: 468cap.com, region: EU}
+- {name: Global Founders Capital, home: globalfounders.vc, region: EU}
+- {name: Kindred Capital, home: kindredcapital.vc, region: EU}
+- {name: Connect Ventures, home: connectventures.co, region: EU}
+- {name: Inventure, home: inventure.vc, region: EU}
+- {name: Heartcore, home: heartcore.com, region: EU}
+- {name: byFounders, home: byfounders.vc, region: EU}
+- {name: Backed VC, home: backed.vc, region: EU}
+- {name: Stride.VC, home: stride.vc, region: EU}
+- {name: Elaia, home: elaia.com, region: EU}
+- {name: Daphni, home: daphni.com, region: EU}
+- {name: Alven, home: alven.co, region: EU}
+- {name: Samaipata, home: samaipata.vc, region: EU}
+- {name: Eka Ventures, home: eka.vc, region: EU}
+- {name: Molten Ventures, home: moltenventures.com, region: EU}
+- {name: Felix Capital, home: felixcap.com, region: EU}
+- {name: Air Street Capital, home: airstreet.com, region: EU}
+- {name: Concept Ventures, home: conceptventures.vc, region: EU}
+- {name: Redalpine, home: redalpine.com, region: EU}
+- {name: Moonfire, home: moonfire.com, region: EU}
+- {name: Entrepreneur First, home: joinef.com, region: EU}
+- {name: Lunar Ventures, home: lunar.vc, region: EU}
+- {name: Vsquared Ventures, home: vsquared.vc, region: EU}
+- {name: Maki.vc, home: maki.vc, region: EU}
+- {name: Superangel, home: superangel.io, region: EU}
+
+# ---------- Middle East ----------
+- {name: BECO Capital, home: becocapital.com, region: ME}
+- {name: Global Ventures, home: global.vc, region: ME}
+- {name: MEVP, home: mevp.com, region: ME}
+- {name: STV, home: stv.vc, region: ME}
+- {name: Raed Ventures, home: raed.vc, region: ME}
+- {name: Shorooq Partners, home: shorooq.com, region: ME}
+- {name: Wamda Capital, home: wamda.com, region: ME}
+- {name: Nuwa Capital, home: nuwacapital.com, region: ME}
+- {name: VentureSouq, home: venturesouq.com, region: ME}
+- {name: Sanabil Investments, home: sanabil.com, region: ME}
+- {name: Algebra Ventures, home: algebraventures.com, region: ME}
+- {name: Flat6Labs, home: flat6labs.com, region: ME}
+- {name: Hub71, home: hub71.com, region: ME}
+- {name: Merak Capital, home: merakcapital.com, region: ME}
+- {name: Outliers VC, home: outliers.vc, region: ME}
+- {name: Plus VC, home: plusvc.com, region: ME}
+- {name: COTU Ventures, home: cotu.vc, region: ME}
+- {name: Waed Ventures, home: waedventures.com, region: ME}
+- {name: Vision Ventures, home: visionventures.vc, region: ME}
+- {name: Impact46, home: impact46.sa, region: ME}
+- {name: Sukna Ventures, home: sukna.vc, region: ME}
+- {name: Oraseya Capital, home: oraseya.com, region: ME}
+- {name: Prosus Ventures, home: prosus.com, region: EU}
+
+# ---------- Israel (security / infra heavy) ----------
+- {name: Pitango, home: pitango.com, region: IL}
+- {name: Vertex Ventures Israel, home: vertexventures.co.il, region: IL}
+- {name: TLV Partners, home: tlvpartners.com, region: IL}
+- {name: Aleph, home: aleph.vc, region: IL}
+- {name: Grove Ventures, home: groveventures.com, region: IL}
+- {name: Glilot Capital, home: glilot.com, region: IL}
+- {name: Team8, home: team8.vc, region: IL}
+- {name: YL Ventures, home: ylventures.com, region: IL}
+- {name: Cyberstarts, home: cyberstarts.com, region: IL}
+- {name: Hetz Ventures, home: hetz.vc, region: IL}
+- {name: Entree Capital, home: entreecap.com, region: IL}
+- {name: lool ventures, home: lool.vc, region: IL}
+- {name: State of Mind Ventures, home: stateofmindventures.com, region: IL}
+- {name: 10D, home: 10d.vc, region: IL}

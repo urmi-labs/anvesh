@@ -994,6 +994,15 @@ BVP, Redpoint, First Round (12), Lightspeed (no list page), 100X.VC (404) not re
 115), felicis (websites, 205), index_ventures (links, 336). websites names: "(opens in new tab)" notes removed and
 any domain-like link text ("vark.io/") is named from the site's domain. 857 tests.
 
+Session 72 (2026-12-10, maintainer: cover investors in India, US, Europe, Middle East, not ad-hoc picks). NEW
+`anvesh scout-lists [--region IN|US|EU|ME|IL] [--candidates FILE] [--out scouted_lists.yaml]` (anvesh/scout.py):
+per investor home page (robots.txt respected, Http per-host gap, state untouched): portfolio-looking links on the
+home page + guesses (/portfolio, /companies ...), each read once and tried as `websites` and as `links`
+(/<part>/<slug>, pagination words dropped); best reading with >= 15 companies wins and is written as a
+company_lists entry with enabled: false (a person checks the sample first). Investors already in company_lists /
+portfolios are skipped by domain. config/vc_candidates.yaml: 214 investors (IN 53, US 71, EU 54, ME 22, IL 14).
+862 tests.
+
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
 1. Check the first runs with the new budgets: watch "N of N due boards read" (no "out of time"), discovery ~60/run
