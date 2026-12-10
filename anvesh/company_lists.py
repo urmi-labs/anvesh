@@ -115,7 +115,9 @@ SKIP_SITES = {
 }
 GENERIC_TEXT = re.compile(r"^(visit|website|visit website|learn more|read more|view|more|link|site|open|go|"
                           r"explore|know more|text link|talk to us|view website|view more|see more|read story|"
-                          r"case study|details|blog|\W*)$", re.IGNORECASE)
+                          r"case study|details|blog|company website|the website|visit company website|visit the website|\W*)$",
+                          re.IGNORECASE)
+VISIT_PREFIX = re.compile(r"^visit\s+(?=\S)", re.IGNORECASE)  # "Visit Zipline" (Lerer Hippeau) -> "Zipline"
 EDGE_SYMBOLS = re.compile(r"^[\s→←↗↘↑↓›»‹«>·•|–—-]+|[\s→←↗↘↑↓›»‹«>·•|–—-]+$")  # arrows and marks around link text: "achira.ai →" -> "achira.ai"
 NEW_TAB = re.compile(r"\(?\s*opens? in (?:a )?new (?:tab|window)\s*\)?", re.IGNORECASE)  # screen-reader note (Felicis)
 DOMAIN_TEXT = re.compile(r"(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+/?", re.IGNORECASE)  # "vark.io/", "achira.ai"
@@ -147,6 +149,8 @@ def parse_websites(page: str, list_url: str, skip: list[str], start: str | None 
             continue
         text = htmlmod.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner))).strip()
         text = EDGE_SYMBOLS.sub("", NEW_TAB.sub(" ", text).strip())
+        if not GENERIC_TEXT.match(text):
+            text = VISIT_PREFIX.sub("", text)
         if (not text or len(text) > 40 or GENERIC_TEXT.match(text) or text.lower().startswith(("http", "www."))
                 or DOMAIN_TEXT.fullmatch(text)):  # a domain as link text: name it from the site's domain
             text = name_from_slug(site.split(".")[0])

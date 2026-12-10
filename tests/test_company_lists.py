@@ -296,3 +296,11 @@ def test_websites_blog_text_and_google_forms():
     from anvesh.company_lists import parse_websites
     page = '<a href="https://zerodha.com">Blog</a><a href="https://forms.gle/abc">Forms</a>'
     assert [r["name"] for r in parse_websites(page, "https://rainmatter.com/portfolio/", [])] == ["Zerodha"]
+
+
+def test_websites_visit_prefix():
+    """Lerer Hippeau "Visit Zipline", LetsVenture "Visit Company Website", Spark "Visit the Website" (2026-12-10)."""
+    from anvesh.company_lists import parse_websites
+    page = ('<a href="https://zipline.com">Visit Zipline</a><a href="https://agnext.com">Visit Company Website</a>'
+            '<a href="https://www.koo.in">Visit the Website</a>')
+    assert [r["name"] for r in parse_websites(page, "https://vc.com/portfolio", [])] == ["Zipline", "Agnext", "Koo"]

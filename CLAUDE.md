@@ -1008,9 +1008,15 @@ Same day: vc_candidates.yaml batch 2 (146 more, `batch: 2`; `scout-lists --batch
 incubators (IIT/IIM, T-Hub), corporate VCs (NVentures, Cisco, Intel, CapitalG), infra/security seed funds, SEA,
 Canada, Australia/NZ, Japan/Korea, more Europe and Middle East: 359 candidates. Link text "Blog" is generic (Zerodha
 on Rainmatter); forms.gle skipped. 865 tests.
+Full sweep result (2026-12-10, both batches, all regions): ~360 investors -> ~128 readable lists added to the private
+config (left out after looking at samples: Vertex Israel (nav links), Heartcore (stealth slugs), Peak Capital
+(/founders lists other VCs), btov (press links), IITM Pravartak (events)). "Visit X" link texts named X. 866 tests.
+Discovery queue is now ~10k+ companies: next work is parallel discovery (find_board per company in worker threads;
+Http keeps the per-host gap), and raising discover_seconds while minutes are free.
 
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
+0. PARALLEL DISCOVERY (big queue after the investor sweep), see Session 72 note.
 1. Check the first runs with the new budgets: watch "N of N due boards read" (no "out of time"), discovery ~60/run
    and "waiting" falling from 2,716, run time well under 25 min. Remove the TEMPORARY discovery comment once waiting -> 0.
 2. Workday: if paypal/redhat 429 again on their next turn, lower sources workday_per_run 4 -> 3 or raise
