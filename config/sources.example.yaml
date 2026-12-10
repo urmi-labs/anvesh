@@ -495,6 +495,10 @@ portfolios:
 
 # Accelerator / VC portfolio PAGES listing their startups. Matching startups go to the careers discovery queue
 # (like the YC list), so their careers boards are found and watched for jobs; nothing goes to the funding digest.
+# New in a portfolio = a funding signal: once a page has been read, a company that appears on it later is sent as
+# "<Company> gets backing from <Investor>" (tag: new in <Investor>'s portfolio), through story fit and contacts like
+# any funding story. The first read of a page only records who is on it; a page where too many names change at once
+# (a redesign) is recorded, not sent. Per list: `label: "SV Angel"` (name in alerts), `announce: false` (queue only).
 # Read at most once per refresh_hours, only where robots.txt allows. Three formats (anvesh/company_lists.py):
 #   cards      HTML blocks starting with `card`; fields = an attribute of the card's opening tag, first:<attr> (first
 #              value anywhere in the card, e.g. the logo's alt) or href (first http(s) link = the website)

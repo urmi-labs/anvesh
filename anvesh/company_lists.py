@@ -40,6 +40,8 @@ class ListsResult:
     added: int = 0  # new to board_queue
     failed: list[str] = field(default_factory=list)  # "antler: HTTP 403" / "antler: robots.txt disallows"
     waiting: int = 0  # dry-run: lists due but not read
+    new_signals: list = field(default_factory=list)  # companies NEW on a page since its last read (announce)
+    reshuffled: list[str] = field(default_factory=list)  # pages where too many changed at once: recorded, not sent
 
 
 def _card_value(block: str, attrs: dict[str, str], spec: str) -> str:
@@ -173,6 +175,18 @@ def matches(row: dict[str, str], where: dict[str, str]) -> bool:
     return all(re.search(pattern, row.get(key, ""), re.IGNORECASE) for key, pattern in where.items())
 
 
+RESHUFFLE_SHARE = 0.25  # more new names than this share of the page (and RESHUFFLE_MIN) = a redesign, not new deals
+RESHUFFLE_MIN = 15
+
+
+def member_key(row: dict[str, str]) -> str:
+    """Who a row is, stable across our own name clean-ups: the website's domain, else the slug, else the name."""
+    site = row.get("website", "")
+    if site.startswith("http"):
+        return site_of(site)
+    return (row.get("slug") or re.sub(r"[^a-z0-9]+", "-", row.get("name", "").lower())).strip("-")
+
+
 def due(lst, state, now: datetime) -> bool:
     record = state.get(lst.name) if state is not None else None
     return not record or now - from_iso(record["read"]) >= timedelta(hours=lst.refresh_hours)
@@ -223,6 +237,24 @@ def read_lists(lists, state, queue, http: Http, now: datetime, min_length: int =
                                   slug=slug))
         result.matched += len(signals)
         result.added += enqueue(queue, signals, [], now, min_length)
+        members = {member_key(r): r for r in rows if r.get("name") and matches(r, lst.where) and member_key(r)}
+        before = (state.get(lst.name) or {}).get("members") if state is not None else None
+        if before is not None and lst.announce:  # first read with members: record only (no flood of old names)
+            fresh = [k for k in members if k not in set(before)]
+            if len(fresh) > max(RESHUFFLE_MIN, RESHUFFLE_SHARE * len(before)):
+                result.reshuffled.append(f"{lst.name} ({len(fresh)} new)")
+            else:
+                for k in fresh:
+                    row = members[k]
+                    site = row.get("website", "") if row.get("website", "").startswith("http") else ""
+                    # "X gets backing from Y": the headline names the startup, so dedupe merges it with a news
+                    # story about the same raise, and seen memory knows it when the news comes later
+                    result.new_signals.append(Signal(
+                        lst.name, f"{row['name']} gets backing from {lst.display()}", site or lst.url,
+                        lst.display(), to_iso(now), "GLOBAL",
+                        summary=lst.tag(), company=row["name"], website=site, slug=row.get("slug", "")))
         if state is not None:
-            state.upsert(lst.name, {"read": to_iso(now), "companies": len(rows), "matched": len(signals)}, now=now)
+            known = sorted(set(before or []) | set(members))  # a name that drops off and comes back is not new
+            state.upsert(lst.name, {"read": to_iso(now), "companies": len(rows), "matched": len(signals),
+                                    "members": known}, now=now)
     return result

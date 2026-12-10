@@ -1014,6 +1014,14 @@ config (left out after looking at samples: Vertex Israel (nav links), Heartcore 
 Discovery queue is now ~10k+ companies: next work is parallel discovery (find_board per company in worker threads;
 Http keeps the per-host gap), and raising discover_seconds while minutes are free.
 
+Session 73 (2026-12-10, maintainer: "do what Antijob / Backdoor do: know when a VC funds a company"). Portfolio
+newcomers are funding stories: company_lists state keeps `members` (website domain, else slug, else name); a member
+new since the last read becomes Signal "<Company> gets backing from <Investor>" (summary/tag "new in <Investor>'s
+portfolio", published = now). First read with members = record only; > max(15, 25%) new at once = "reshuffled",
+recorded, not sent; a name that left and comes back is not new. read_lists now runs BEFORE dedupe (pipeline), so a
+newcomer also in the news merges into the news story (no tag), and story fit / careers marks / founder contacts
+apply as for any story. CompanyList `label`, `announce` (default true). Summary: "N new in portfolios". 871 tests.
+
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
 0. PARALLEL DISCOVERY (big queue after the investor sweep), see Session 72 note.

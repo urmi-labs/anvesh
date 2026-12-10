@@ -141,7 +141,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     messages, held_back = build_messages(result.new, counts, settings.digest, jobs=result.new_jobs, now=now,
                                          marks=result.marks, careers=settings.careers, watchlist=filters.watchlist,
                                          contacts=result.contacts,
-                                         tags={s.name: s.tag for s in sources.sources if s.tag},
+                                         tags={**{s.name: s.tag for s in sources.sources if s.tag},
+                                               **{c.name: c.tag() for c in sources.company_lists if c.announce}},
                                          job_contacts=result.job_contacts, open_now=result.open_now)
     if dry_run:
         shown: dict[str, int] = {}

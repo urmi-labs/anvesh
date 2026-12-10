@@ -183,7 +183,14 @@ def run_pass(
     # story_where misses (older YC batches): careers discovery only (enqueue below), never a story
     roundups = expand([s for s in funding if not s.queue_only], filters.roundups, http, roundup_cache, now)
     filtered = apply_filters(roundups.signals, sources.sources, filters, now)
-    stories = dedupe(filtered.kept, filters.dedupe)
+    lists = None
+    if (profile is not None and careers is not None and careers.enabled and board_queue is not None
+            and sources.company_lists):  # portfolio pages: companies for discovery + "new in X's portfolio" stories
+        from anvesh.company_lists import read_lists
+        lists = read_lists(sources.company_lists, list_state, board_queue, http, now, careers.min_name_length,
+                           read=discover_boards)
+    # a portfolio newcomer that is also in the news merges with the news story (shown as news, no tag)
+    stories = dedupe(filtered.kept + (lists.new_signals if lists else []), filters.dedupe)
     sector = filter_sector(stories, filters.sector)
     avoided: list[tuple[Story, str]] = []
     if profile is not None and (profile.avoid_industries or profile.avoid_companies):
@@ -225,14 +232,9 @@ def run_pass(
         job_contacts = enrich_jobs(jobs_to_send, http, enrich, company_info, board_queue, now, lookups=lookups)
         contacts = enrich_stories(to_send, marks, http, enrich, company_info, now, lookups=lookups)
     discovery = None
-    lists = None
     if profile is not None and careers is not None and careers.enabled and board_queue is not None:
         from anvesh.discovery import Discovery, discover, enqueue, pending
         enqueue(board_queue, funding, sector.kept, now, careers.min_name_length)
-        if sources.company_lists:  # accelerator portfolio pages: more startups for discovery (dry-run reads none)
-            from anvesh.company_lists import read_lists
-            lists = read_lists(sources.company_lists, list_state, board_queue, http, now, careers.min_name_length,
-                               read=discover_boards)
         if discover_boards and careers.discover_per_run:
             discovery = discover(board_queue, company_boards, http, careers, now)
         else:  # dry-run: no lookups, only how many are waiting
@@ -378,7 +380,9 @@ def summary_line(p: Pass) -> str:
         failed = f", failed: {'; '.join(ls.failed)}" if ls.failed else ""
         waiting = f", {ls.waiting} due (dry-run reads none)" if ls.waiting else ""
         jobs_text += (f"; lists: {len(ls.read)} read, {ls.companies} companies, {ls.matched} match, "
-                      f"{ls.added} new to discovery{failed}{waiting}")
+                      f"{ls.added} new to discovery, {len(ls.new_signals)} new in portfolios"
+                      + (f" (reshuffled, not sent: {', '.join(ls.reshuffled)})" if ls.reshuffled else "")
+                      + f"{failed}{waiting}")
     if p.harvest is not None:
         h = p.harvest
         maps = f"sitemap read: {', '.join(h.sitemaps)}, " if h.sitemaps else ""

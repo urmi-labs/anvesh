@@ -220,6 +220,15 @@ class CompanyList(BaseModel):
     fields: CompanyListFields = Field(default_factory=CompanyListFields)
     where: dict[str, str] = {}  # field -> regex, all must match, e.g. {year: "^20(2[4-9]|[3-9][0-9])$"}
     refresh_hours: int = Field(24, ge=1)  # read the page at most this often
+    label: str = ""  # investor name in alerts ("Accel"); default: from `name`
+    announce: bool = True  # a company NEW on this page since the last read is sent as a story ("new in X's
+    # portfolio": the investor just backed it); the first read of a page only records who is on it
+
+    def display(self) -> str:
+        return self.label or " ".join(w if w[:1].isdigit() else w.capitalize() for w in self.name.split("_"))
+
+    def tag(self) -> str:
+        return f"new in {self.display()}'s portfolio"
 
     @model_validator(mode="after")
     def format_needs_its_fields(self) -> "CompanyList":
