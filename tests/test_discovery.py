@@ -182,3 +182,26 @@ def test_unconditional_source_gives_records_when_unchanged(tmp_path):
     full = yc_sources().sources[0].model_copy(update={"conditional": False})
     assert len(fetch_json(full, http)) == 3 and len(fetch_json(full, http)) == 3
     assert sent_etag[-1] is None  # no ETag sent, so never a 304
+
+
+def test_story_where_older_batch_queued_but_no_story(tmp_path):
+    """story_where: an older YC company (Summer 2012) still hiring goes to the queue and is looked up, no story."""
+    global YC
+    old = {"name": "Oldco", "slug": "oldco", "website": "https://oldco.com", "one_liner": "Payroll",
+           "batch": "Summer 2012", "status": "Active", "url": "https://www.ycombinator.com/companies/oldco"}
+    saved, YC = YC, YC + [old]
+    try:
+        sources = yc_sources()
+        sources.sources[0].where = {"status": "^Active$"}
+        sources.sources[0].story_where = {"batch": "2025|2026"}
+        state = State(tmp_path)
+        profile = Profile.model_validate({"roles": ["devops"], "experience_years": 1, "based_in": "india",
+                                          "locations": ["india", "remote"], "visa": True})
+        p = run_pass(sources, FiltersConfig(), make_http(), NOW, profile=profile, known_sources=state.table("sources"),
+                     silent_first_run=False, careers=CareersSettings(), company_boards=state.table("company_boards"),
+                     board_queue=state.table("board_queue"))
+        names = {st.signal.company for st in p.new}
+        assert "Oldco" not in names and {"Lupa Labs Inc", "Trella"} <= names
+        assert "oldco" in state.table("board_queue").records
+    finally:
+        YC = saved

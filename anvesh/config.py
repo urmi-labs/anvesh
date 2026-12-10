@@ -67,6 +67,8 @@ class Source(BaseModel):
     # {app_id: ADZUNA_APP_ID}). Added at request time only: never in sources.yaml, the ETag cache, logs or output.
     location_tag: str | None = None  # rss: element holding the job's location (We Work Remotely: region)
     where: dict[str, str] = {}  # json_api: keep only records whose field matches this regex, e.g. {batch: "2025|2026"}
+    story_where: dict[str, str] = {}  # json_api funding: records that pass `where` but not this still feed careers
+    # discovery (their boards get watched) but never become digest stories, e.g. {batch: "2025|2026"} for yc_hiring
     all_funded: bool = False  # every item is a newly funded startup (YC directory): skip the "raises" patterns
     tag: str = ""  # funding: words shown after the headline when a story comes ONLY from such sources, e.g.
     # yc_hiring "new on YC's hiring list" (a company new to a list, not a fresh raise); counted as {listed}
@@ -101,11 +103,12 @@ class Source(BaseModel):
                 raise ValueError("google_news sources need a query")
         elif not self.url:
             raise ValueError(f"{self.adapter} sources need a url")
-        for field_name, pattern in self.where.items():
-            try:
-                re.compile(pattern)
-            except re.error as exc:
-                raise ValueError(f"where.{field_name}: {pattern!r} is not a valid regex: {exc}") from exc
+        for label, rules in (("where", self.where), ("story_where", self.story_where)):
+            for field_name, pattern in rules.items():
+                try:
+                    re.compile(pattern)
+                except re.error as exc:
+                    raise ValueError(f"{label}.{field_name}: {pattern!r} is not a valid regex: {exc}") from exc
         if self.adapter == "workday":
             from anvesh.adapters.workday import SITE
             if not SITE.match((self.url or "").strip()):  # a wrong address is a config error, not a failed run

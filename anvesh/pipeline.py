@@ -180,7 +180,8 @@ def run_pass(
     from anvesh.roundups import expand
     # split roundups BEFORE the funding filter: its default excludes roundups as one story, while their rows
     # ("Lawvek raises $550K") are ordinary funding signals that the window and patterns then judge
-    roundups = expand(funding, filters.roundups, http, roundup_cache, now)
+    # story_where misses (older YC batches): careers discovery only (enqueue below), never a story
+    roundups = expand([s for s in funding if not s.queue_only], filters.roundups, http, roundup_cache, now)
     filtered = apply_filters(roundups.signals, sources.sources, filters, now)
     stories = dedupe(filtered.kept, filters.dedupe)
     sector = filter_sector(stories, filters.sector)

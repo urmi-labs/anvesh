@@ -21,6 +21,7 @@ class Signal:
     team_size: int | None = None  # people at the company, when the source says (yc-oss team_size)
     timezones: tuple[float, ...] = ()  # UTC offsets the job hires in (Himalayas timezoneRestrictions); () = not stated
     salary: str = ""  # pay as the job board states it ("$150K – $200K", "USD 90,000–120,000 per year"); never converted
+    queue_only: bool = False  # failed the source's story_where: the company goes to careers discovery, never a story
 
     def to_dict(self) -> dict:
         return asdict(self)

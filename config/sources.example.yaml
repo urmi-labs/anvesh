@@ -235,7 +235,8 @@ sources:
     conditional: false            # read the full list every run (not "304 unchanged"): the careers discovery
                                   # queue needs every company each run; seen memory still stops repeats
     items: ""
-    where: {batch: "2025|2026", status: "^Active$"}   # recent batches only; change the years as batches go by
+    where: {status: "^Active$"}   # every active hiring company feeds careers discovery (its board gets watched)
+    story_where: {batch: "2025|2026"}   # ... but only recent batches become stories; change the years as batches go by
     fields: {title_template: "{name} (YC {batch}): {one_liner}", link: url, company: name, summary: long_description,
              slug: slug, website: website, team_size: team_size}   # slug + website: tried first when looking for the careers board
     notes: >-

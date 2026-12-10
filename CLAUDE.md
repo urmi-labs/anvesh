@@ -983,6 +983,11 @@ arkam (arkamvc.com/portfolio) answer 200 with no company links (JS or inner page
 arrows/marks around link text ("achira.ai →") and a link text equal to the domain is named from the domain
 ("Achira"); mailchi.mp in SKIP_SITES. 854 tests.
 
+Session 70 (2026-12-10). Source.story_where (json_api): records that pass `where` but fail story_where get
+Signal.queue_only: run_pass keeps them out of roundups/filters/stories, enqueue still queues their company, so
+their careers boards are discovered and watched. yc_hiring: where {status: ^Active$}, story_where {batch:
+"2025|2026"}: older YC companies still hiring (~1,000+) feed discovery without digest stories. 856 tests.
+
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
 1. Check the first runs with the new budgets: watch "N of N due boards read" (no "out of time"), discovery ~60/run
@@ -990,7 +995,7 @@ Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
 2. Workday: if paypal/redhat 429 again on their next turn, lower sources workday_per_run 4 -> 3 or raise
    request_gap_seconds.
 3. Per-source junk review from a week of real alerts (relevant vs junk per source); cut junk sources.
-4. yc_hiring: keep only 2025/26 batches as digest stories; older hiring companies to discovery only.
+4. [DONE Session 70] yc_hiring story_where (private config: move batch from where to story_where).
 5. More investor lists (startup-coverage USP): sweep remaining Indian + infra VCs with check-lists before enabling.
 Older handoffs below.
 

@@ -165,12 +165,14 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
         raise SourceError(f"{source.name}: no list at items path '{source.items}'")
     f = source.fields
     where = {key: re.compile(pattern, re.IGNORECASE) for key, pattern in source.where.items()}
+    story_where = {key: re.compile(pattern, re.IGNORECASE) for key, pattern in source.story_where.items()}
     signals = []
     for record in records:
         if not isinstance(record, dict):
             continue
         if any(not pattern.search(_text(record, key)) for key, pattern in where.items()):
-            continue  # `where`: e.g. only recent YC batches
+            continue  # `where`: e.g. only active YC companies
+        queue_only = any(not pattern.search(_text(record, key)) for key, pattern in story_where.items())
         title = _text(record, f.title) if f.title else _template(f.title_template, record)
         link = _text(record, f.link)
         if not link and f.link_template:
@@ -198,6 +200,7 @@ def parse_records(source: Source, data, now: datetime | None = None) -> list[Sig
                 timezones=_offsets(record, f.timezones),
                 slug=_text(record, f.slug),
                 website=_text(record, f.website),
+                queue_only=queue_only,
                 team_size=_count(record, f.team_size),
             )
         )

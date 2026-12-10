@@ -68,3 +68,12 @@ def test_careers_uses_company_field_not_headline():
     [mark] = marks.values()
     assert mark.company == "Acme" and mark.board is None
     assert "/v1/boards/acme" in calls  # looked up by the company field, not a word from the headline
+
+
+def test_story_where_marks_older_batches_queue_only():
+    """2026-12-10: older YC companies still hiring feed careers discovery but never become stories."""
+    signals = parse_records(yc_source(where={}, story_where={"batch": "2025|2026"}), RECORDS, NOW)
+    assert [(s.company, s.queue_only) for s in signals] == [("Acme", False), ("Oldco", True), ("Nolinerco", False)]
+    assert all(not s.queue_only for s in parse_records(yc_source(), RECORDS, NOW))  # no story_where: as before
+    with pytest.raises(ValueError, match="story_where.batch"):
+        yc_source(story_where={"batch": "(2025"})
