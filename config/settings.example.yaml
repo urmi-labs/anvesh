@@ -65,6 +65,7 @@ careers:
   # looks up a few that were never checked, so their boards are known for later.
   discover_per_run: 20             # companies looked up per run; 0 = off
   discover_seconds: 120            # stop after this many seconds per run (saves GitHub Actions minutes)
+  discover_workers: 4              # companies looked up at the same time; the per-site gap still holds
   # Board watch: every board found above is read again each run; its NEW jobs (24h rule) that fit your
   # profile are sent like any other job. A board read for the first time is recorded silently.
   watch_boards: true

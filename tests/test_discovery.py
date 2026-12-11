@@ -7,7 +7,7 @@ import httpx
 from test_careers import ASHBY, GREENHOUSE, LEVER, ME  # pytest puts tests/ on the import path
 
 from anvesh.careers import find_board
-from anvesh.config import CareersSettings, FiltersConfig, SourcesConfig
+from anvesh.config import CareersSettings, FiltersConfig, HttpSettings, SourcesConfig
 from anvesh.dedupe import Story
 from anvesh.discovery import discover, enqueue, pending
 from anvesh.http import Http
@@ -111,8 +111,53 @@ def test_discover_stops_at_the_time_budget(tmp_path):
     enqueue(queue, [yc("Lupa Labs Inc", "lupa-labs", "https://lupa.ai"), yc("Trella", "trella"),
                     yc("Nowhere Labs", "nowhere-labs")], [], NOW)
     ticks = iter([0, 0, 50, 130, 130])  # start, before #1, before #2, before #3 (over 120 s)
-    result = discover(queue, cache, make_http(), CareersSettings(discover_seconds=120), NOW, clock=lambda: next(ticks))
+    result = discover(queue, cache, make_http(), CareersSettings(discover_seconds=120, discover_workers=1), NOW,
+                      clock=lambda: next(ticks))
     assert len(result.probed) == 2 and result.out_of_time and result.waiting == 1
+
+
+def test_discover_threads_same_result_in_queue_order(tmp_path):
+    names = [("Lupa Labs Inc", "lupa-labs", "https://lupa.ai"), ("Trella", "trella", ""),
+             ("Nowhere Labs", "nowhere-labs", "")] + [(f"Ghost Co {i}", f"ghost-{i}", "") for i in range(9)]
+    runs = []
+    for workers in (1, 6):
+        _, queue, cache = tables(tmp_path / str(workers))
+        enqueue(queue, [yc(*n) for n in names], [], NOW)
+        result = discover(queue, cache, make_http(), CareersSettings(discover_per_run=50, discover_workers=workers), NOW)
+        runs.append((result, {k: (r.get("none"), r.get("slug")) for k, r in cache.records.items()}))
+    (one, one_cache), (many, many_cache) = runs
+    assert many.probed == one.probed and len(many.probed) == 12 and many.waiting == 0
+    assert sorted(many.found) == ["Lupa Labs Inc", "Trella"] and many.found == one.found
+    assert many_cache == one_cache and not many.out_of_time
+
+
+def test_discover_threads_overlap_the_waiting(tmp_path):
+    import threading
+    import time as real_time
+    _, queue, cache = tables(tmp_path)
+    enqueue(queue, [yc(f"Ghost Co {i}", f"ghost-{i}") for i in range(8)], [], NOW)
+    busy, peak, lock = [0], [0], threading.Lock()
+
+    def handler(request):  # every company asks other hosts too; pretend each answer takes 20 ms
+        with lock:
+            busy[0] += 1
+            peak[0] = max(peak[0], busy[0])
+        real_time.sleep(0.02)
+        with lock:
+            busy[0] -= 1
+        return httpx.Response(404, json={})
+
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t",
+                settings=HttpSettings(min_interval_per_host_seconds=0))
+    result = discover(queue, cache, http, CareersSettings(discover_per_run=8, discover_workers=4), NOW)
+    assert len(result.probed) == 8 and peak[0] > 1 and peak[0] <= 4
+
+
+def test_discover_threads_stop_at_the_time_budget(tmp_path):
+    _, queue, cache = tables(tmp_path)
+    enqueue(queue, [yc(f"Ghost Co {i}", f"ghost-{i}") for i in range(6)], [], NOW)
+    result = discover(queue, cache, make_http(), CareersSettings(discover_seconds=0, discover_workers=4), NOW)
+    assert result.probed == [] and result.out_of_time and result.waiting == 6
 
 
 def test_not_found_is_rechecked_after_its_own_days(tmp_path):

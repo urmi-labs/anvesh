@@ -1022,9 +1022,20 @@ recorded, not sent; a name that left and comes back is not new. read_lists now r
 newcomer also in the news merges into the news story (no tag), and story fit / careers marks / founder contacts
 apply as for any story. CompanyList `label`, `announce` (default true). Summary: "N new in portfolios". 871 tests.
 
+Session 74 (2026-12-11). Parallel discovery: careers.discover_workers (default 4, max 16) threads look up queued
+companies at once (discovery.py). Each thread takes the next queue position under one lock (the time budget is
+checked there, so no new company starts after discover_seconds; ones already started finish); company_boards
+writes go through a lock (_Locked); probed/found are reported in queue order. Http's per-host gap already held
+across threads (watch). Limit to expect: shared API hosts (Greenhouse, Ashby: every slug guess) at the 1 s gap,
+so ~0.3-0.5 companies/s, not workers x. Before: ~110 per 900 s run, 13,278 waiting (2026-12-11). Private settings
+for the backlog: discover_workers 6, discover_per_run 1000, discover_seconds 1800; runner timeout-minutes 60.
+discover_workers 1 = old behaviour. 874 tests.
+
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
-0. PARALLEL DISCOVERY (big queue after the investor sweep), see Session 72 note.
+0. [BUILT Session 74] PARALLEL DISCOVERY. Check: "discovery: N looked up" well above ~110, "waiting" falling from
+   13,278 (2026-12-11 06:47 run), run time under the runner timeout. When waiting is near 0: private settings back to
+   discover_per_run 200 / discover_seconds 420 and runner timeout-minutes 40.
 1. Check the first runs with the new budgets: watch "N of N due boards read" (no "out of time"), discovery ~60/run
    and "waiting" falling from 2,716, run time well under 25 min. Remove the TEMPORARY discovery comment once waiting -> 0.
 2. Workday: if paypal/redhat 429 again on their next turn, lower sources workday_per_run 4 -> 3 or raise

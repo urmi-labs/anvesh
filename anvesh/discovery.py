@@ -6,11 +6,17 @@ into the state table `board_queue`; each run looks up at most careers.discover_p
 no fresh company_boards record, within careers.discover_seconds. Never-checked companies go first, newest
 first. find_board caches each result in company_boards (found: recheck_days, not found:
 not_found_recheck_days). The jobs found are not sent here; step c (board watch) reads the found boards.
+Companies are looked up by up to careers.discover_workers threads at once (2026-12-11: ~110 companies per
+run left ~13k waiting). Each company asks many different sites (one per job system, and per-company
+subdomains), and http.py keeps the per-site gap across threads, so this only overlaps the waiting.
+State writes go through one lock; results are reported in queue order. discover_workers 1 = one at a time.
 Queue records are refreshed whenever a run sees the company again, so companies that leave every
 source expire with state.retention_days.
 """
 
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -69,21 +75,63 @@ def _desc(iso: str) -> str:
     return "".join(chr(255 - ord(c)) for c in iso)
 
 
+class _Locked:
+    """company_boards for several threads: get and upsert one at a time (find_board uses only these two)."""
+
+    def __init__(self, table):
+        self._table = table
+        self._lock = threading.Lock()
+
+    def get(self, key: str):
+        with self._lock:
+            return self._table.get(key)
+
+    def upsert(self, key: str, data: dict, now: datetime | None = None) -> bool:
+        with self._lock:
+            return self._table.upsert(key, data, now=now)
+
+
 def discover(queue, cache, http: Http, settings, now: datetime, clock=time.monotonic) -> Discovery:
     """Look up the next queued companies (see module docstring)."""
     result = Discovery()
-    todo = pending(queue, cache, now, settings)
+    todo = pending(queue, cache, now, settings)[: settings.discover_per_run]
+    workers = max(1, min(getattr(settings, "discover_workers", 1), len(todo) or 1))
+    shared = cache if workers == 1 or cache is None else _Locked(cache)
+    found: dict[int, bool] = {}
+    turn = threading.Lock()
+    state = {"next": 0, "stopped": False}
     start = clock()
-    for record in todo[: settings.discover_per_run]:
-        if clock() - start >= settings.discover_seconds:
-            result.out_of_time = True
-            break
-        name = record["name"]
-        result.probed.append(name)
-        board = find_board(name, http, cache, now, list(settings.ats), settings.recheck_days, settings.min_name_length,
-                           record.get("slug", ""), record.get("website", ""), list(settings.all_slugs_ats),
-                           settings.other_ats_slugs, settings.not_found_recheck_days)
-        if board is not None:
-            result.found.append(name)
+
+    def take() -> int | None:
+        """The next queue position to look up, or None (queue done or time budget used up)."""
+        with turn:
+            if state["stopped"] or state["next"] >= len(todo):
+                return None
+            if clock() - start >= settings.discover_seconds:
+                state["stopped"] = True
+                return None
+            i = state["next"]
+            state["next"] += 1
+            return i
+
+    def work() -> None:
+        while (i := take()) is not None:
+            record = todo[i]
+            board = find_board(record["name"], http, shared, now, list(settings.ats), settings.recheck_days,
+                               settings.min_name_length, record.get("slug", ""), record.get("website", ""),
+                               list(settings.all_slugs_ats), settings.other_ats_slugs, settings.not_found_recheck_days)
+            found[i] = board is not None
+
+    if workers == 1:
+        work()
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for future in [pool.submit(work) for _ in range(workers)]:
+                future.result()  # re-raise a worker's unexpected error here
+    result.out_of_time = state["stopped"]
+    for i in sorted(found):  # queue order, whatever order the threads finished in
+        result.probed.append(todo[i]["name"])
+        if found[i]:
+            result.found.append(todo[i]["name"])
     result.waiting = len(pending(queue, cache, now, settings))
     return result
