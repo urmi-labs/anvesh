@@ -1030,6 +1030,10 @@ across threads (watch). Limit to expect: shared API hosts (Greenhouse, Ashby: ev
 so ~0.3-0.5 companies/s, not workers x. Before: ~110 per 900 s run, 13,278 waiting (2026-12-11). Private settings
 for the backlog: discover_workers 6, discover_per_run 1000, discover_seconds 1800; runner timeout-minutes 60.
 discover_workers 1 = old behaviour. 874 tests.
+Same day: Workday 429s (2026-12-11 06:47: barclays, citi, deutschebank, hp, all on the FIRST request, so the
+runner's shared IP is limited, not our pace; 21:47 had 0, 18:47 had 2). Pace left as is. collect() now puts the
+old source_fetches record back after a Workday "HTTP 429" (_undo_fetch), so workday_turn picks that site first next
+run instead of a cycle later (its jobs would pass the 24h rule). Other errors (500, 422) still use the turn. 875 tests.
 
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
@@ -1038,8 +1042,8 @@ Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
    discover_per_run 200 / discover_seconds 420 and runner timeout-minutes 40.
 1. Check the first runs with the new budgets: watch "N of N due boards read" (no "out of time"), discovery ~60/run
    and "waiting" falling from 2,716, run time well under 25 min. Remove the TEMPORARY discovery comment once waiting -> 0.
-2. Workday: if paypal/redhat 429 again on their next turn, lower sources workday_per_run 4 -> 3 or raise
-   request_gap_seconds.
+2. [DONE Session 74] Workday 429: blocked sites keep their turn. If one site 429s many runs in a row, turn it off
+   (like dell) rather than slowing every site.
 3. Per-source junk review from a week of real alerts (relevant vs junk per source); cut junk sources.
 4. [DONE Session 70] yc_hiring story_where (private config: move batch from where to story_where).
 5. [Sweep 1 DONE Session 71] More investor lists: next candidates to test the same way: Matrix US, Insight, Accel US

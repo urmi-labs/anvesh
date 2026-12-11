@@ -60,13 +60,26 @@ def collect(sources: SourcesConfig, http: Http, language: str = "en",
             if source.adapter == "workday" and source.name not in turn:
                 out.skipped[source.name] = f"waiting its turn (workday_per_run {sources.workday_per_run})"
                 continue
+            before = fetches.get(source.name)
             fetches.upsert(source.name, {"fetched": to_iso(now)}, now=now)
         try:
             out.signals.extend(fetch(source, http, language))
             out.ok.append(source.name)
         except SourceError as exc:
             out.failed[source.name] = str(exc)
+            if source.adapter == "workday" and "HTTP 429" in str(exc) and fetches is not None and now is not None:
+                _undo_fetch(fetches, source.name, before)  # blocked before reading: first in line next run
     return out
+
+
+def _undo_fetch(fetches, name: str, before: dict | None) -> None:
+    """Workday 429 (2026-12-11: the runner's shared IP is limited, often on the very first request). The
+    turn was not really used, so the old read time comes back and workday_turn picks this site first next
+    run, instead of a whole cycle later (its jobs would pass the 24h rule by then)."""
+    if before is None:
+        fetches.records.pop(name, None)
+    else:
+        fetches.records[name] = before
 
 
 def workday_turn(sources: SourcesConfig, now: datetime | None, fetches) -> set[str]:

@@ -123,3 +123,36 @@ def test_only_a_few_sites_a_run_longest_waiting_first(tmp_path):
     later = collect(SourcesConfig(sources=sites, workday_per_run=3), http, now=now + timedelta(hours=3),
                     fetches=fetches)
     assert sorted(later.ok)[:2] == ["workday_0", "workday_1"]  # their turn now
+
+
+def test_blocked_site_keeps_its_turn_for_the_next_run(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from anvesh.config import SourcesConfig
+    from anvesh.pipeline import collect
+    from anvesh.state import State, to_iso
+
+    now = datetime(2026, 12, 11, 1, tzinfo=UTC)
+    sites = [Source(name=f"workday_{n}", adapter="workday", kind="job", url=f"https://c{n}.wd1.myworkdayjobs.com/x")
+             for n in range(4)]
+    fetches = State(tmp_path).table("source_fetches")
+    fetches.upsert("workday_0", {"fetched": to_iso(now - timedelta(hours=9))}, now=now)
+    blocked = {"c0", "c1", "c2"}  # c0 read before, c1 never; c2 answers 500 (not a block); c3 fine
+
+    def handler(request):
+        tenant = request.url.host.split(".")[0]
+        if tenant in {"c0", "c1"}:
+            return httpx.Response(429)
+        if tenant == "c2":
+            return httpx.Response(500)
+        return httpx.Response(200, json={"total": 0, "jobPostings": []})
+
+    http = Http(client=httpx.Client(transport=httpx.MockTransport(handler)), user_agent="t", sleep=lambda s: None)
+    config = SourcesConfig(sources=sites, workday_per_run=4)
+    out = collect(config, http, now=now, fetches=fetches)
+    assert set(out.failed) == {f"workday_{t[1]}" for t in blocked} and out.ok == ["workday_3"]
+    assert fetches.get("workday_0")["fetched"] == to_iso(now - timedelta(hours=9))  # old read time is back
+    assert fetches.get("workday_1") is None  # never read stays never read
+    assert fetches.get("workday_2")["fetched"] == to_iso(now)  # a 500 still uses its turn
+    nxt = collect(SourcesConfig(sources=sites, workday_per_run=2), http, now=now + timedelta(hours=3), fetches=fetches)
+    assert set(nxt.failed) | set(nxt.ok) == {"workday_0", "workday_1"}  # the blocked two go first
