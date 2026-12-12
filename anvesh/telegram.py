@@ -9,6 +9,8 @@ import httpx
 API_BASE = "https://api.telegram.org"
 MAX_LEN = 4096  # Telegram's limit for one message
 SEND_GAP_SECONDS = 1.1  # Telegram advises about one message a second per chat
+RETRY_WAITS = (3, 10)  # seconds before the 2nd and 3rd try after a network error, 429 or 5xx
+MAX_RETRY_AFTER = 60  # follow Telegram's retry_after only up to this; longer = give up, next run sends it
 
 
 class TelegramError(RuntimeError):
@@ -64,12 +66,42 @@ class Telegram:
             }
             if parse_mode:
                 data["parse_mode"] = parse_mode
-            response = self.client.post(f"{API_BASE}/bot{self.token}/sendMessage", data=data)
+            self._post(data)
+
+    def _post(self, data: dict) -> None:
+        """One sendMessage, tried up to 1 + len(RETRY_WAITS) times.
+
+        Retried: network errors (connection reset, timeout), HTTP 429 (waits Telegram's retry_after) and 5xx.
+        Not retried: other 4xx (bad HTML, too long, chat not found): the same request would fail again.
+        A reset after Telegram already took the message can make the retry send it twice; that is rarer and
+        cheaper than a whole run failing and the message waiting 3 hours for the next run.
+        """
+        for attempt in range(len(RETRY_WAITS) + 1):
+            last = attempt == len(RETRY_WAITS)
+            try:
+                response = self.client.post(f"{API_BASE}/bot{self.token}/sendMessage", data=data)
+            except httpx.TransportError:
+                self._last_sent = time.monotonic()
+                if last:
+                    raise
+                time.sleep(RETRY_WAITS[attempt])
+                continue
             self._last_sent = time.monotonic()
             try:
                 body = response.json()
             except ValueError:
                 body = {}
-            if response.status_code != 200 or not body.get("ok"):
-                description = body.get("description", "no description")
-                raise TelegramError(f"sendMessage failed: HTTP {response.status_code}, {description}")
+            if response.status_code == 200 and body.get("ok"):
+                return
+            description = body.get("description", "no description")
+            error = TelegramError(f"sendMessage failed: HTTP {response.status_code}, {description}")
+            if last or not (response.status_code == 429 or response.status_code >= 500):
+                raise error
+            wait = RETRY_WAITS[attempt]
+            if response.status_code == 429:
+                retry_after = (body.get("parameters") or {}).get("retry_after")
+                if isinstance(retry_after, (int, float)):
+                    if retry_after > MAX_RETRY_AFTER:
+                        raise error
+                    wait = max(wait, retry_after)
+            time.sleep(wait)

@@ -1034,6 +1034,12 @@ Same day: Workday 429s (2026-12-11 06:47: barclays, citi, deutschebank, hp, all 
 runner's shared IP is limited, not our pace; 21:47 had 0, 18:47 had 2). Pace left as is. collect() now puts the
 old source_fetches record back after a Workday "HTTP 429" (_undo_fetch), so workday_turn picks that site first next
 run instead of a cycle later (its jobs would pass the 24h rule). Other errors (500, 422) still use the turn. 875 tests.
+Session 75 (2026-12-12). Telegram retry. The 2026-12-11 21:47 run failed only at delivery: sendMessage got
+"[Errno 104] Connection reset by peer", 0 of 1 jobs delivered, run exit 1 (the job went out at 06:47 next run).
+Telegram._post now tries each message up to 3 times: network errors (httpx.TransportError) and 5xx after 3 s,
+then 10 s; 429 waits Telegram's parameters.retry_after (up to 60 s, longer = raise, next run sends it). Other 4xx
+are not retried (deliver() still handles too-big / can't-parse). A reset after Telegram took the message can send
+it twice: accepted, rarer than a lost run. 881 tests.
 
 ## Next
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:

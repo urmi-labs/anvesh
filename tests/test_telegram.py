@@ -52,3 +52,72 @@ def test_sent_message_has_chat_and_text():
     client = httpx.Client(transport=httpx.MockTransport(handler))
     Telegram("token", "123", client=client).send("hello")
     assert "chat_id=123" in seen[0] and "text=hello" in seen[0]
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    waits = []
+    monkeypatch.setattr("anvesh.telegram.time.sleep", waits.append)
+    return waits
+
+
+def _flaky(responses):
+    """Transport that returns/raises the given items in order and counts calls."""
+    calls = []
+
+    def handler(request):
+        item = responses[len(calls)]
+        calls.append(request)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), calls
+
+
+def test_connection_reset_is_retried(no_sleep):
+    ok = httpx.Response(200, json={"ok": True, "result": {}})
+    client, calls = _flaky([httpx.ReadError("[Errno 104] Connection reset by peer"), ok])
+    Telegram("token", "123", client=client).send("hi")
+    assert len(calls) == 2 and 3 in no_sleep
+
+
+def test_network_error_every_time_raises_after_three_tries(no_sleep):
+    reset = httpx.ReadError("[Errno 104] Connection reset by peer")
+    client, calls = _flaky([reset, reset, reset])
+    with pytest.raises(httpx.ReadError):
+        Telegram("token", "123", client=client).send("hi")
+    assert len(calls) == 3
+
+
+def test_429_waits_retry_after_then_sends(no_sleep):
+    busy = httpx.Response(429, json={"ok": False, "description": "Too Many Requests: retry after 17",
+                                     "parameters": {"retry_after": 17}})
+    ok = httpx.Response(200, json={"ok": True, "result": {}})
+    client, calls = _flaky([busy, ok])
+    Telegram("token", "123", client=client).send("hi")
+    assert len(calls) == 2 and 17 in no_sleep
+
+
+def test_429_with_long_retry_after_gives_up(no_sleep):
+    busy = httpx.Response(429, json={"ok": False, "description": "Too Many Requests",
+                                     "parameters": {"retry_after": 600}})
+    client, calls = _flaky([busy])
+    with pytest.raises(TelegramError, match="HTTP 429"):
+        Telegram("token", "123", client=client).send("hi")
+    assert len(calls) == 1
+
+
+def test_server_error_is_retried(no_sleep):
+    ok = httpx.Response(200, json={"ok": True, "result": {}})
+    client, calls = _flaky([httpx.Response(502, text="Bad Gateway"), ok])
+    Telegram("token", "123", client=client).send("hi")
+    assert len(calls) == 2
+
+
+def test_bad_request_is_not_retried(no_sleep):
+    bad = httpx.Response(400, json={"ok": False, "description": "Bad Request: message is too long"})
+    client, calls = _flaky([bad, bad, bad])
+    with pytest.raises(TelegramError, match="too long"):
+        Telegram("token", "123", client=client).send("hi")
+    assert len(calls) == 1
