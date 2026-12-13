@@ -76,7 +76,7 @@ def test_run_pass_first_read_sends_fresh_jobs_then_new_ones(tmp_path):
     boards(state)
     first = run(state, NOW)  # a board read for the first time is not silenced (2026-12-07): fresh jobs are new
     assert [j.title for j in first.new_jobs] == ["Platform Engineer"] and first.silenced_jobs == []
-    assert "watch: 1 of 1 due boards read (1 first time), 1 jobs" in summary_line(first)
+    assert "watch: 1 of 1 due boards read (1 first time), 1 priority due, 1 jobs" in summary_line(first)
     seen_jobs = state.table("seen_jobs")
     for job in first.new_jobs:  # what `anvesh run` does once a job is delivered
         seen_jobs.upsert(job.link.rstrip("/"), {"sent": to_iso(NOW)}, now=NOW)

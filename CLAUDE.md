@@ -1041,7 +1041,21 @@ then 10 s; 429 waits Telegram's parameters.retry_after (up to 60 s, longer = rai
 are not retried (deliver() still handles too-big / can't-parse). A reset after Telegram took the message can send
 it twice: accepted, rarer than a lost run. 881 tests.
 
+Session 76 (2026-12-13). Board watch priority. The 2026-12-13 run: "watch: 996 of 2257 due boards read, out of
+time", 29,723 jobs read, 18 fit; discovery adds ~158 boards per run, so reading every board each run cannot last.
+watch.is_priority: a board is read every watch_interval_minutes if pinned (watch_companies), never read, first read
+in the last watch_new_days (7; new / newly funded), or showed a role that fits in the last watch_hot_days (30);
+every other board at most every watch_cold_interval_minutes (1440 = once a day; 0 = no tiers, the old behaviour).
+Due boards: priority first, then least recently read. watch.mark_fits (pipeline, after filter_jobs) stamps "fit" on
+source_fetches "board:<ats>:<slug>" for boards read this run with a kept job or one dropped only by too_old / stale.
+No backfill: boards get "fit" as they are read. Summary: "watch: N of N due boards read (N first time), N priority
+due, ...". Private config (maintainer, same day): workday_barclays / deutschebank / nvidia / workday off (429 every
+run, enterprises), speedinvest list off (403). 886 tests.
+
 ## Next
+Handoff 2026-12-13: 0'. [BUILT Session 76] BOARD PRIORITY. Check "N priority due" and that
+   "out of time" goes away on watch within a day; the 2026-12-13 run read 996 of 2,257 due. Next big item: company-fit
+   ranking (skills in profile.yaml vs company category; daily "Founder picks"), then CNCF Landscape as a source.
 Handoff 2026-12-10 (claude.ai chat, patches via git am). Start here:
 0. [BUILT Session 74] PARALLEL DISCOVERY. Check: "discovery: N looked up" well above ~110, "waiting" falling from
    13,278 (2026-12-11 06:47 run), run time under the runner timeout. When waiting is near 0: private settings back to

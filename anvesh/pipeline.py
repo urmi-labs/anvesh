@@ -189,6 +189,9 @@ def run_pass(
             watched = watch.jobs
         freshness = Freshness(now, filters.jobs.hours, {s.name: s.lag_hours for s in sources.sources}, seen_jobs)
         jobs = filter_jobs([s for s in held if s.kind == "job"] + watched, TitleFilter(profile), freshness)
+        if watch is not None:  # boards that showed a role that fits you stay priority boards (watch_hot_days)
+            from anvesh.watch import mark_fits
+            mark_fits(jobs, watch.read, fetches, now)
         held = [s for s in held if s.kind != "job"]
     from anvesh.roundups import expand
     # split roundups BEFORE the funding filter: its default excludes roundups as one story, while their rows
@@ -404,6 +407,8 @@ def summary_line(p: Pass) -> str:
     if p.watch is not None:
         w = p.watch
         first = f" ({len(w.first_time)} first time)" if w.first_time else ""
+        if getattr(w, "priority", 0):
+            first += f", {w.priority} priority due"
         extra = (f", {len(w.failed)} failed" if w.failed else "") + (", out of time" if w.out_of_time else "")
         jobs_text += f"; watch: {len(w.read)} of {w.due} due boards read{first}, {len(w.jobs)} jobs{extra}"
     if p.discovery is not None:

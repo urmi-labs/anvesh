@@ -9,6 +9,11 @@ title, years, location, the 24h rule, seen_jobs and the repost check. A board re
 not silenced (2026-12-07): its fresh jobs are new, and its older fitting jobs go to "open now" (pipeline
 open_now_jobs: sent once, capped per run and per company), so a newly found board still cannot flood Telegram.
 Read times live in the state table source_fetches under "board:<ats>:<slug>".
+Priority (2026-12-13: 2,257 boards due, ~1,000 read per run, 18 fitting jobs from 29,723): a board is read every
+watch_interval_minutes when it is a priority board, else only every watch_cold_interval_minutes (0 = no tiers).
+Priority = watch_companies (pinned), a role that fits you seen on it in the last watch_hot_days (mark_fits, from
+the pipeline: kept, or fits except the 24h rule), or first read in the last watch_new_days (a new board: newly
+found or newly funded). Due boards are read priority first, then least recently read.
 Boards are read by up to careers.watch_workers threads at once, one thread per job system (Greenhouse, Ashby,
 Lever ...), each reading its boards one after another. Every job system is a different site, so the per-site
 politeness gap in http.py still holds; only the waiting overlaps. watch_workers 1 = one board at a time.
@@ -20,14 +25,14 @@ discovery never found them, and count as verified.
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import httpx
 
 from anvesh.careers import ATS
 from anvesh.http import Http
 from anvesh.signals import Signal
-from anvesh.state import to_iso
+from anvesh.state import from_iso, to_iso
 
 
 @dataclass
@@ -37,6 +42,7 @@ class Watch:
     first_time: set[str] = field(default_factory=set)  # boards read for the first time (counted in the summary)
     failed: list[str] = field(default_factory=list)  # network errors (tried again next run)
     due: int = 0  # boards that were due this run
+    priority: int = 0  # of those, priority boards (read first)
     out_of_time: bool = False
 
 
@@ -67,6 +73,30 @@ def watched_boards(cache, settings, extra=()) -> list[tuple[str, dict]]:
     return out
 
 
+def is_priority(record: dict, fetch: dict | None, settings, now: datetime) -> bool:
+    """A board read at the short interval: pinned, never read, first read lately, or a fitting role lately."""
+    if record.get("pinned") or not fetch or "fetched" not in fetch:
+        return True
+    new_days = getattr(settings, "watch_new_days", 0)
+    if new_days and fetch.get("first_seen") and now - from_iso(fetch["first_seen"]) < timedelta(days=new_days):
+        return True
+    fit = fetch.get("fit")
+    return bool(fit) and now - from_iso(fit) < timedelta(days=getattr(settings, "watch_hot_days", 30))
+
+
+def mark_fits(jobs, read: list[str], fetches, now: datetime) -> int:
+    """Stamp "fit" on each board read this run that showed a role that fits you: a kept job, or one dropped only
+    by the 24h rule (too_old / stale: the company hires your role). Returns how many boards were stamped."""
+    if fetches is None or jobs is None:
+        return 0
+    boards = set(read)
+    hits = {s.source for s, _ in jobs.kept if s.source in boards}
+    hits |= {s.source for s, d in jobs.dropped if d.gate in ("too_old", "stale") and s.source in boards}
+    for name in hits:
+        fetches.upsert(f"board:{name}", {"fit": to_iso(now)}, now=now)
+    return len(hits)
+
+
 def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time.monotonic, extra=(),
                  queue=None) -> Watch:
     """Read the boards that are due (see module docstring)."""
@@ -74,15 +104,19 @@ def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time
 
     result = Watch()
     due = []
+    cold = getattr(settings, "watch_cold_interval_minutes", 0)
     for key, record in watched_boards(cache, settings, extra):
         name = board_source(record["ats"], record["slug"])
-        if fetches is not None and too_soon(f"board:{name}", settings.watch_interval_minutes, fetches, now):
+        hot = is_priority(record, (fetches.get(f"board:{name}") if fetches is not None else None), settings, now)
+        interval = settings.watch_interval_minutes if hot or not cold else max(cold, settings.watch_interval_minutes)
+        if fetches is not None and too_soon(f"board:{name}", interval, fetches, now):
             continue
         last = ((fetches.get(f"board:{name}") or {}).get("fetched", "")) if fetches is not None else ""
-        due.append((last, key, record))
-    due.sort(key=lambda t: t[0])  # never read ("") first, then least recently read
+        due.append((0 if hot else 1, last, key, record))
+    due.sort(key=lambda t: (t[0], t[1]))  # priority first; then never read ("") first, then least recently read
     result.due = len(due)
-    todo = due[: settings.watch_max_boards]
+    result.priority = sum(1 for t in due if t[0] == 0)
+    todo = [(last, key, record) for _, last, key, record in due[: settings.watch_max_boards]]
     start = clock()
     outcomes: dict[int, object] = {}  # index in todo -> Board | None | httpx.HTTPError; missing = not reached
 

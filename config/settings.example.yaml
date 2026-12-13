@@ -70,7 +70,10 @@ careers:
   # profile are sent like any other job. A board read for the first time is recorded silently.
   watch_boards: true
   watch_unverified: false          # true = also read "unverified match" boards (may be another company)
-  watch_interval_minutes: 120      # read each board at most this often
+  watch_interval_minutes: 120      # priority boards: read at most this often
+  watch_cold_interval_minutes: 1440 # other boards: at most once a day; 0 = every board like a priority one
+  watch_hot_days: 30               # priority = had a role that fits you in the last 30 days,
+  watch_new_days: 7                #   or first read in the last 7 days (new / newly funded), or watch_companies
   watch_max_boards: 300            # boards per run, least recently read first
   watch_seconds: 120               # stop after this many seconds per run (saves GitHub Actions minutes)
   watch_workers: 4                 # job systems (Greenhouse, Ashby, Lever ...) read at the same time; 1 = one board at a time
