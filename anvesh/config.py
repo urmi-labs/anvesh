@@ -435,7 +435,7 @@ class CareersSettings(BaseModel):
     watch_interval_minutes: int = Field(120, ge=0)  # read each board at most this often
     watch_cold_interval_minutes: int = Field(1440, ge=0)  # boards with no priority: at most this often; 0 = no tiers
     watch_hot_days: int = Field(30, ge=1)  # priority: a board that had a role that fits you in the last N days
-    watch_new_days: int = Field(7, ge=0)  # priority: a board first read in the last N days (new / newly funded)
+    watch_new_days: int = Field(7, ge=0)  # priority: its company was in a funding story in the last N days
     watch_max_boards: int = Field(300, ge=0)  # boards read per run, least recently read first
     watch_seconds: int = Field(120, ge=0)  # stop reading boards after this long in one run (Actions minutes)
     watch_workers: int = Field(4, ge=1, le=8)  # job systems read at the same time (one thread each; 1 = one board at a time)

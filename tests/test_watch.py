@@ -44,14 +44,16 @@ def test_first_read_then_interval_then_again(tmp_path):
     calls = []
     soon = watch_boards(cache, make_http(calls), CareersSettings(), NOW + timedelta(minutes=30), fetches)
     assert soon.read == [] and soon.due == 0 and calls == []  # read 30 min ago, interval 120
-    later = watch_boards(cache, make_http(), CareersSettings(), NOW + timedelta(hours=3), fetches)
+    flat = CareersSettings(watch_cold_interval_minutes=0)  # no tiers: found lately is not priority (2026-12-15)
+    later = watch_boards(cache, make_http(), flat, NOW + timedelta(hours=3), fetches)
     assert later.read == ["ashby:lupa"] and later.first_time == set()
 
 
 def test_caps_time_and_network_errors(tmp_path):
     state = State(tmp_path)
     cache, fetches = boards(state), state.table("source_fetches")
-    settings = CareersSettings(watch_unverified=True, watch_workers=1)  # fake clock: one thread, fixed order
+    settings = CareersSettings(watch_unverified=True, watch_workers=1,  # fake clock: one thread, fixed order
+                               watch_cold_interval_minutes=0)  # no tiers: the run 3 h later reads both again
     ticks = iter([0, 0, 200])
     timed = watch_boards(cache, make_http(), settings, NOW, fetches, clock=lambda: next(ticks))
     assert len(timed.read) == 1 and timed.out_of_time and timed.due == 2

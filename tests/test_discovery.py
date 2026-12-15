@@ -71,6 +71,8 @@ def test_enqueue_funding_signals_and_story_names(tmp_path):
     later = NOW + timedelta(days=3)
     assert enqueue(queue, [yc("Lupa Labs Inc", "lupa-labs", "https://lupa.ai")], [], later) == 0
     assert queue.get("lupa labs inc")["last_seen"] == to_iso(later)  # refreshed: stays while the source lists it
+    assert queue.get("trella")["fresh"] == to_iso(NOW)  # in a funding story: newly funded (watch priority)
+    assert "fresh" not in queue.get("lupa labs inc")  # a list row is not news
 
 
 def test_pending_order_and_fresh_records(tmp_path):

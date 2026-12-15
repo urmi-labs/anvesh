@@ -12,6 +12,10 @@ subdomains), and http.py keeps the per-site gap across threads, so this only ove
 State writes go through one lock; results are reported in queue order. discover_workers 1 = one at a time.
 Queue records are refreshed whenever a run sees the company again, so companies that leave every
 source expire with state.retention_days.
+A company named by a funding STORY (news, a portfolio newcomer, a new YC hiring-list entry) also gets `fresh`
+(this run's time): board watch keeps its board a priority board for watch_new_days after the funding news.
+Company-list rows (an investor's whole portfolio) are not news, so they never set `fresh` (2026-12-15: the
+13k-company backlog had made ~2,700 boards "new" at once).
 """
 
 import threading
@@ -22,6 +26,7 @@ from datetime import datetime
 
 from anvesh.careers import company_key, find_board, is_fresh, slug_candidates
 from anvesh.http import Http
+from anvesh.state import to_iso
 
 
 @dataclass
@@ -34,10 +39,12 @@ class Discovery:
 
 def enqueue(queue, signals, stories, now: datetime, min_length: int = 3) -> int:
     """Add or refresh every company named by a funding signal (yc_hiring's `company`) or a tech story.
-    Returns how many companies were new to the queue."""
+    Story companies get `fresh` = now (newly funded: a priority board in watch). Returns how many companies
+    were new to the queue."""
     from anvesh.companies import story_company  # local: only needed here
 
     found: dict[str, dict] = {}
+    fresh: set[str] = set()
     for signal in signals:
         if signal.kind == "funding" and signal.company:
             found[company_key(signal.company)] = {"name": signal.company, "slug": signal.slug,
@@ -45,6 +52,8 @@ def enqueue(queue, signals, stories, now: datetime, min_length: int = 3) -> int:
                                                  "team_size": signal.team_size, "link": signal.link}
     for story in stories:
         name = story.signal.company or story_company([s.title for s in (story.signals or [story.signal])])
+        if name:
+            fresh.add(company_key(name))
         if name and company_key(name) not in found:
             found[company_key(name)] = {"name": name, "slug": story.signal.slug, "website": story.signal.website,
                                         "source": story.signal.source, "team_size": story.signal.team_size,
@@ -53,6 +62,8 @@ def enqueue(queue, signals, stories, now: datetime, min_length: int = 3) -> int:
     for key, data in found.items():
         if not slug_candidates(data["name"], min_length, data["slug"], data["website"]):
             continue  # nothing usable to look up ("M" with no website)
+        if key in fresh:
+            data = {**data, "fresh": to_iso(now)}
         added += queue.upsert(key, data, now=now)
     return added
 

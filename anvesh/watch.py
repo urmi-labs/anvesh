@@ -12,8 +12,11 @@ Read times live in the state table source_fetches under "board:<ats>:<slug>".
 Priority (2026-12-13: 2,257 boards due, ~1,000 read per run, 18 fitting jobs from 29,723): a board is read every
 watch_interval_minutes when it is a priority board, else only every watch_cold_interval_minutes (0 = no tiers).
 Priority = watch_companies (pinned), a role that fits you seen on it in the last watch_hot_days (mark_fits, from
-the pipeline: kept, or fits except the 24h rule), or first read in the last watch_new_days (a new board: newly
-found or newly funded). Due boards are read priority first, then least recently read.
+the pipeline: kept, or fits except the 24h rule), never read yet, or a company in a funding story in the last
+watch_new_days (board_queue `fresh`, set by discovery.enqueue). Due boards are read priority first, then least
+recently read. 2026-12-15: "new" used to mean "first read in the last watch_new_days"; after the discovery backlog
+(~13k companies from investor lists, Dec 11-14) that made 2,732 of 3,048 due boards priority, so watch ran out
+of time again. A board's first read date says when Anvesh found it, not when the company was funded.
 Boards are read by up to careers.watch_workers threads at once, one thread per job system (Greenhouse, Ashby,
 Lever ...), each reading its boards one after another. Every job system is a different site, so the per-site
 politeness gap in http.py still holds; only the waiting overlaps. watch_workers 1 = one board at a time.
@@ -73,12 +76,14 @@ def watched_boards(cache, settings, extra=()) -> list[tuple[str, dict]]:
     return out
 
 
-def is_priority(record: dict, fetch: dict | None, settings, now: datetime) -> bool:
-    """A board read at the short interval: pinned, never read, first read lately, or a fitting role lately."""
+def is_priority(record: dict, fetch: dict | None, settings, now: datetime, queued: dict | None = None) -> bool:
+    """A board read at the short interval: pinned, never read, its company in a funding story lately (queued =
+    its board_queue record, `fresh`), or a fitting role lately."""
     if record.get("pinned") or not fetch or "fetched" not in fetch:
         return True
     new_days = getattr(settings, "watch_new_days", 0)
-    if new_days and fetch.get("first_seen") and now - from_iso(fetch["first_seen"]) < timedelta(days=new_days):
+    fresh = (queued or {}).get("fresh")
+    if new_days and fresh and now - from_iso(fresh) < timedelta(days=new_days):
         return True
     fit = fetch.get("fit")
     return bool(fit) and now - from_iso(fit) < timedelta(days=getattr(settings, "watch_hot_days", 30))
@@ -107,7 +112,8 @@ def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time
     cold = getattr(settings, "watch_cold_interval_minutes", 0)
     for key, record in watched_boards(cache, settings, extra):
         name = board_source(record["ats"], record["slug"])
-        hot = is_priority(record, (fetches.get(f"board:{name}") if fetches is not None else None), settings, now)
+        hot = is_priority(record, (fetches.get(f"board:{name}") if fetches is not None else None), settings, now,
+                          queue.get(key) if queue is not None else None)
         interval = settings.watch_interval_minutes if hot or not cold else max(cold, settings.watch_interval_minutes)
         if fetches is not None and too_soon(f"board:{name}", interval, fetches, now):
             continue

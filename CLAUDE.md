@@ -1052,7 +1052,21 @@ No backfill: boards get "fit" as they are read. Summary: "watch: N of N due boar
 due, ...". Private config (maintainer, same day): workday_barclays / deutschebank / nvidia / workday off (429 every
 run, enterprises), speedinvest list off (403). 886 tests.
 
+Session 77 (2026-12-15). Board priority fix. The 2026-12-15 12:47 IST run: "watch: 922 of 3048 due boards read,
+2732 priority due, out of time"; discovery 4 waiting (backlog cleared). Cause: "new" meant "first read in the last
+watch_new_days", and the investor-list backlog (Dec 11-14) had just been read for the first time, so almost every
+board was "new". Now "new" = its company was in a funding STORY in the last watch_new_days: discovery.enqueue sets
+board_queue `fresh` (run time) for story companies (news, portfolio newcomers, new YC hiring-list entries); company
+list rows never set it. watch.is_priority takes the board_queue record (queued). Never-read boards stay priority
+(read once). No backfill: `fresh` appears as stories arrive (36 h window), so expect "priority due" to drop to
+pinned + hot (fit, 30 d) + never read + ~a week of story companies on the first run. 887 tests.
+
 ## Next
+Handoff 2026-12-15: 0''. [BUILT Session 77] Check the next runs: "N priority due" far below 2,732 and no
+   "out of time" on watch. Private settings: discovery backlog is cleared (4 waiting), so discover_per_run 200,
+   discover_seconds 420, discover_workers back to default, runner timeout-minutes 40; drop the TEMPORARY comment.
+   Also: earlier runs' logs printed no summary line via `gh run view --log` (only the newest did): find out why;
+   and which 3 sources failed in the 2026-12-15 06:47 UTC run. Then company-fit ranking, then CNCF Landscape.
 Handoff 2026-12-13: 0'. [BUILT Session 76] BOARD PRIORITY. Check "N priority due" and that
    "out of time" goes away on watch within a day; the 2026-12-13 run read 996 of 2,257 due. Next big item: company-fit
    ranking (skills in profile.yaml vs company category; daily "Founder picks"), then CNCF Landscape as a source.

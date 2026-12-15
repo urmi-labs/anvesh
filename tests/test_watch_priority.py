@@ -18,7 +18,12 @@ def test_priority_rules():
     old = to_iso(NOW - timedelta(days=40))
     assert is_priority({}, None, S, NOW)  # never read
     assert is_priority({"pinned": True}, {"fetched": old, "first_seen": old}, S, NOW)  # watch_companies
-    assert is_priority({}, {"fetched": old, "first_seen": to_iso(NOW - timedelta(days=3))}, S, NOW)  # new board
+    recent = to_iso(NOW - timedelta(days=3))
+    assert not is_priority({}, {"fetched": old, "first_seen": recent}, S, NOW)  # found lately, not news (2026-12-15)
+    assert is_priority({}, {"fetched": old, "first_seen": old}, S, NOW, {"fresh": recent})  # funding story lately
+    assert not is_priority({}, {"fetched": old, "first_seen": old}, S, NOW, {"fresh": old})  # story 40 days ago
+    assert not is_priority({}, {"fetched": old, "first_seen": old}, CareersSettings(watch_new_days=0), NOW,
+                           {"fresh": recent})  # 0 = no "new" tier
     assert not is_priority({}, {"fetched": old, "first_seen": old}, S, NOW)  # old, never a fitting role
     assert is_priority({}, {"fetched": old, "first_seen": old, "fit": to_iso(NOW - timedelta(days=5))}, S, NOW)
     assert not is_priority({}, {"fetched": old, "first_seen": old, "fit": old}, S, NOW)  # fit 40 days ago
@@ -77,3 +82,15 @@ def test_run_pass_marks_the_board_that_had_a_fitting_job(tmp_path):
     boards(state)
     run(state, NOW)  # Lupa's Platform Engineer fits
     assert state.table("source_fetches").get("board:ashby:lupa").get("fit") == to_iso(NOW)
+
+
+def test_funding_story_company_board_is_priority(tmp_path):
+    state = State(tmp_path)
+    cache, fetches = old_board(state)
+    fetches.upsert("board:ashby:lupa", {"fetched": to_iso(NOW - timedelta(hours=3))}, now=NOW)
+    queue = state.table("board_queue")
+    queue.upsert("lupa labs inc", {"name": "Lupa Labs Inc"}, now=NOW)  # from a company list: not news
+    assert watch_boards(cache, make_http(), S, NOW, fetches, queue=queue).read == []
+    queue.upsert("lupa labs inc", {"fresh": to_iso(NOW - timedelta(days=1))}, now=NOW)  # in a funding story
+    hot = watch_boards(cache, make_http(), S, NOW, fetches, queue=queue)
+    assert hot.read == ["ashby:lupa"] and hot.priority == 1
