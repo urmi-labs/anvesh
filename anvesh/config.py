@@ -182,7 +182,7 @@ class CompanyListFields(BaseModel):
     """Where each value is. format cards: an attribute of the card's opening tag, `first:<attr>` = that attribute's
     first value anywhere in the card (first:alt = the logo's alt text), `href` = the first http(s) link in the card,
     `text:<class>` = the text inside the first element with that class (Seedcamp's name and year).
-    format next_data: dotted paths into each item ("attributes.CompanyWebsite", "links.0.cta_link.0.url").
+    format next_data / json: dotted paths into each item ("attributes.CompanyWebsite", "links.0.cta_link.0.url").
     format links: not used for name / slug (they come from the link); none of them is required."""
 
     model_config = ConfigDict(extra="forbid")
@@ -193,6 +193,9 @@ class CompanyListFields(BaseModel):
     country: str | None = None
     year: str | None = None
     stage: str | None = None
+    size: str | None = None  # employees (for `where`, e.g. CNCF's num_employees_max)
+    kind: str | None = None  # company type (for `where`, e.g. CNCF's company_type: for_profit)
+    about: str | None = None  # what the company does: stored for company-fit ranking
 
 
 class CompanyList(BaseModel):
@@ -203,14 +206,16 @@ class CompanyList(BaseModel):
     JSON, `items` = dotted path to the company list (Elevation, Prime VP). format links: each link matching
     `link_pattern` (one group = the company's slug, e.g. '/portfolio/([a-z0-9][a-z0-9-]*)') is a company; name from
     the slug, no website (Accel, Z47, Kalaari ...). format websites: every link to another site (not social or
-    news) is a company's website (Boldstart, Unusual, Work-Bench); `start` / `end` cut out nav and footer."""
+    news) is a company's website (Boldstart, Unusual, Work-Bench); `start` / `end` cut out nav and footer.
+    format json: the URL answers JSON; `items` = dotted path to the companies, a list or an object whose values are
+    the companies (CNCF Landscape's data/full.json, `crunchbase_data`)."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(pattern=r"^[a-z0-9_]+$")
     url: str = Field(pattern=r"^https?://")
     enabled: bool = True
-    format: Literal["cards", "next_data", "links", "websites"] = "cards"
+    format: Literal["cards", "next_data", "links", "websites", "json"] = "cards"
     card: str | None = None  # cards: text that starts each company's block, e.g. '<article class="company_wrap"'
     items: str | None = None  # next_data: dotted path to the list, e.g. "props.pageProps.pageData.CompanyPageData.data"
     link_pattern: str | None = None  # links: regex with one group = the slug
@@ -234,8 +239,8 @@ class CompanyList(BaseModel):
     def format_needs_its_fields(self) -> "CompanyList":
         if self.format == "cards" and not (self.card and len(self.card) >= 3 and self.fields.name):
             raise ValueError("format cards needs `card` and fields.name")
-        if self.format == "next_data" and not (self.items and self.fields.name):
-            raise ValueError("format next_data needs `items` and fields.name")
+        if self.format in ("next_data", "json") and not (self.items and self.fields.name):
+            raise ValueError(f"format {self.format} needs `items` and fields.name")
         if self.format == "links":
             if not self.link_pattern:
                 raise ValueError("format links needs `link_pattern` (one group = the company's slug)")

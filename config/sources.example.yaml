@@ -526,6 +526,16 @@ company_lists:
     items: props.pageProps.pageData.CompanyPageData.data
     fields: {name: attributes.Name, website: attributes.CompanyWebsite, slug: attributes.PageMeta.Slug}
 
+  - name: cncf_landscape          # cloud-native companies (2026-12-15: 1,152 companies; for-profit and <= 500
+    url: "https://landscape.cncf.io/data/full.json"   #   people keeps the startups, not foundations or giants)
+    format: json
+    items: crunchbase_data        # an object keyed by Crunchbase link: its values are the companies
+    fields: {name: name, website: homepage_url, country: country, size: num_employees_max, kind: company_type,
+             about: description}
+    where: {kind: "^for_profit$", size: "^(|5|10|50|100|250|500)$"}   # "" = size unknown: kept
+    refresh_hours: 168            # the file is rebuilt about daily; companies change slowly: once a week
+    announce: false               # being on the landscape is not news: no "new in" stories
+
   - name: sparklabs               # mostly Korea / global: 75 companies
     url: "https://www.sparklabsgroup.com/portfolio"
     card: '<article class="relative flex h-full flex-col rounded-xl'

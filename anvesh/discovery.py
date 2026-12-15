@@ -60,6 +60,8 @@ def enqueue(queue, signals, stories, now: datetime, min_length: int = 3) -> int:
             found[company_key(signal.company)] = {"name": signal.company, "slug": signal.slug,
                                                  "website": signal.website, "source": signal.source,
                                                  "team_size": signal.team_size, "link": signal.link}
+            if signal.summary:  # yc-oss one-liner, a company list's description (CNCF): for company-fit ranking
+                found[company_key(signal.company)]["about"] = clean_about(signal.summary)
     about: dict[str, dict] = {}
     for story in stories:
         name = story.signal.company or story_company([s.title for s in (story.signals or [story.signal])])

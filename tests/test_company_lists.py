@@ -97,7 +97,7 @@ def test_example_config_has_antler():
     tmp = example.parent / "sources.yaml"
     try:
         tmp.write_text(example.read_text())
-        assert [c.name for c in load_sources(example.parent).company_lists] == ["antler", "elevation", "prime_vp", "sparklabs", "accel", "z47", "kalaari", "stellaris", "speedrun", "south_park_commons", "index_ventures", "khosla", "felicis"]
+        assert [c.name for c in load_sources(example.parent).company_lists] == ["antler", "elevation", "prime_vp", "cncf_landscape", "sparklabs", "accel", "z47", "kalaari", "stellaris", "speedrun", "south_park_commons", "index_ventures", "khosla", "felicis"]
     finally:
         tmp.unlink()
 
@@ -329,3 +329,51 @@ def test_clean_name_cuts_what_lists_glue_on():
     assert clean_name("Square", "https://block.xyz") == "Square"  # one or two words: a brand on another domain
     assert clean_name("Physics Wallah Private Limited", "https://pw.live") == "Physics Wallah Private Limited"
     assert clean_name("Lupa", "") == "Lupa"
+
+
+CNCF_URL = "https://landscape.cncf.io/data/full.json"
+CNCF = {"items": [], "crunchbase_data": {
+    "https://www.crunchbase.com/organization/kubeops": {
+        "name": "KubeOps Labs", "homepage_url": "https://kubeops.dev", "country": "India", "num_employees_max": 50,
+        "company_type": "for_profit", "description": "Kubernetes upgrade automation for platform teams."},
+    "https://www.crunchbase.com/organization/bigcloud": {
+        "name": "BigCloud", "homepage_url": "https://bigcloud.com", "country": "United States",
+        "num_employees_max": 10000, "company_type": "for_profit", "description": "Clouds."},
+    "https://www.crunchbase.com/organization/openfoo": {
+        "name": "OpenFoo Foundation", "homepage_url": "https://openfoo.org", "num_employees_max": 50,
+        "company_type": "non_profit", "description": "A foundation."},
+    "https://www.crunchbase.com/organization/tiny": {
+        "name": "Tiny Infra", "homepage_url": "https://tinyinfra.io", "num_employees_max": None,
+        "company_type": "for_profit"}}}
+
+
+def cncf(**kw):
+    return CompanyList.model_validate({
+        "name": "cncf_landscape", "url": CNCF_URL, "format": "json", "items": "crunchbase_data", "announce": False,
+        "fields": {"name": "name", "website": "homepage_url", "country": "country", "size": "num_employees_max",
+                   "kind": "company_type", "about": "description"},
+        "where": {"kind": "^for_profit$", "size": "^(|5|10|50|100|250|500)$"}, **kw})
+
+
+def test_cncf_landscape_json_startups_only_with_descriptions(tmp_path):
+    """2026-12-15: CNCF Landscape data/full.json, crunchbase_data is an object keyed by Crunchbase link."""
+    import json
+
+    state = State(tmp_path)
+    queue, lists = state.table("board_queue"), state.table("company_lists")
+    http = http_with({"https://landscape.cncf.io/robots.txt": (404, ""), CNCF_URL: (200, json.dumps(CNCF))})
+    result = read_lists([cncf()], lists, queue, http, NOW)
+    assert result.companies == 4 and result.matched == 2  # big corporate and foundation left out; unknown size kept
+    assert set(queue.records) == {"kubeops labs", "tiny infra"}
+    kube = queue.get("kubeops labs")
+    assert kube["website"] == "https://kubeops.dev" and kube["about"].startswith("Kubernetes upgrade automation")
+    assert "about" not in queue.get("tiny infra") and result.new_signals == []  # announce off: no stories
+
+
+def test_json_format_needs_items_and_bad_json_fails(tmp_path):
+    with pytest.raises(ValueError, match="format json needs"):
+        CompanyList.model_validate({"name": "x", "url": CNCF_URL, "format": "json", "fields": {"name": "name"}})
+    state = State(tmp_path)
+    http = http_with({"https://landscape.cncf.io/robots.txt": (404, ""), CNCF_URL: (200, "<html>oops</html>")})
+    result = read_lists([cncf()], state.table("company_lists"), state.table("board_queue"), http, NOW)
+    assert result.failed == ["cncf_landscape: not JSON"]

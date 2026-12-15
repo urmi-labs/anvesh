@@ -1086,6 +1086,15 @@ the user's role families at ANY level: Senior DevOps = an infra team), `roles_at
 mark_fits). Maintainer's profile.yaml gained stack: [kubernetes, docker, terraform, aws, linux, github actions]
 (unused until part 2). 890 tests.
 
+Session 80 (2026-12-15). CNCF LANDSCAPE as a company list. landscape.cncf.io/data/full.json (4 MB, robots.txt
+none = allowed, page meta index/follow): 2,460 products in `items`, and `crunchbase_data` = an object keyed by
+Crunchbase link with 1,152 companies (name, homepage_url, country, num_employees_max, company_type, description).
+The GitHub landscape.yml has only product sites + Crunchbase slugs (ansible.com for Red Hat): not used. NEW list
+format `json` (company_lists.parse_json; `items` may be an object: its values); fields size / kind / about;
+list rows' `about` (and yc-oss one-liners: any funding signal's summary) stored on board_queue for ranking.
+Example + private config: where kind ^for_profit$, size ^(|5|10|50|100|250|500)$ (unknown size kept), weekly,
+announce false. 892 tests.
+
 ## Next
 Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",
    0 failed). 1. COMPANY-FIT RANKING part 2 (after ~2-3 days of part-1 data): candidates = board_queue `fresh`
@@ -1095,7 +1104,7 @@ Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due 
    signal. Daily Telegram "Founder picks": top picks.count (5) once a day at the first run after
    picks.after_utc_hour (4 = the 09:47 IST run), each: why it scored, funding link, board link + eng count,
    founders/LinkedIn/emails via enrich _Lookups + digest contact_line/people_line (email HARD RULE); state
-   table picks_sent: not again for picks.repeat_days (30). All in settings `picks:`. Then CNCF Landscape.
+   table picks_sent: not again for picks.repeat_days (30). All in settings `picks:`. [CNCF Landscape DONE Session 80]
 Handoff 2026-12-15: 0''. [BUILT Session 77] Check the next runs: "N priority due" far below 2,732 and no
    "out of time" on watch. Private settings: discovery backlog is cleared (4 waiting), so discover_per_run 200,
    discover_seconds 420, discover_workers back to default, runner timeout-minutes 40; drop the TEMPORARY comment.

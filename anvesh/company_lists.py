@@ -3,7 +3,7 @@
 careers boards and board watch reads their jobs (the same path yc-oss companies take). Nothing from a list reaches
 the funding digest.
 
-Three page formats (sources.yaml `company_lists`, see config.CompanyList):
+Page formats (sources.yaml `company_lists`, see config.CompanyList):
   cards      HTML blocks, each starting with `card` (Antler, SparkLabs, Seedcamp). Fields: an attribute of the card's
              opening tag, `first:<attr>` (that attribute's first value anywhere in the card), `href` (first http(s)
              link), `text:<class>` (the text inside the first element with that class, e.g. a name in a <span>).
@@ -11,6 +11,8 @@ Three page formats (sources.yaml `company_lists`, see config.CompanyList):
              (Elevation, Prime VP).
   links      every link matching `link_pattern` (one group = the slug) is a company: name from the slug, no
              website (Accel, Z47, Kalaari, Stellaris, speedrun, South Park Commons, Pi Ventures, Heavybit ...).
+  json       the URL answers JSON; `items` = dotted path to the companies, a list or an object whose values are
+             the companies (CNCF Landscape data/full.json: crunchbase_data, with size and company type for `where`).
   websites   every <a href> to another site is a company's website (Boldstart, Unusual, Work-Bench): one row per
              site, name = the link text when it reads like a name, else from the domain. The VC's own site, social
              and news sites (SKIP_SITES) and `skip` domains are left out; `start` / `end` cut the page to the
@@ -71,8 +73,30 @@ def parse_cards(page: str, card: str, fields: dict[str, str]) -> list[dict[str, 
 
 
 def parse_next_data(page: str, items: str, fields: dict[str, str]) -> list[dict[str, str]]:
-    from anvesh.adapters.json_api import dig, next_data
-    records = dig(next_data(page), items)
+    from anvesh.adapters.json_api import next_data
+    return _rows(next_data(page), items, fields)
+
+
+def parse_json(page: str, items: str, fields: dict[str, str]) -> list[dict[str, str]]:
+    """format json: the whole answer is JSON (CNCF Landscape data/full.json)."""
+    import json
+
+    from anvesh.adapters.base import SourceError
+
+    try:
+        data = json.loads(page)
+    except ValueError as exc:
+        raise SourceError("not JSON") from exc
+    return _rows(data, items, fields)
+
+
+def _rows(data, items: str, fields: dict[str, str]) -> list[dict[str, str]]:
+    """One row per company at `items` (a list, or an object whose values are the companies)."""
+    from anvesh.adapters.json_api import dig
+
+    records = dig(data, items)
+    if isinstance(records, dict):
+        records = list(records.values())
     if not isinstance(records, list):
         return []
     rows = []
@@ -199,6 +223,8 @@ def parse_page(lst, page: str) -> list[dict[str, str]]:
         rows = parse_websites(page, lst.url, lst.skip, lst.start, lst.end)
     elif lst.format == "next_data":
         rows = parse_next_data(page, lst.items, fields)
+    elif lst.format == "json":
+        rows = parse_json(page, lst.items, fields)
     elif lst.format == "links":
         rows = parse_links(page, lst.link_pattern, lst.skip)
     else:
@@ -271,8 +297,8 @@ def read_lists(lists, state, queue, http: Http, now: datetime, min_length: int =
             if not name or not matches(row, lst.where):
                 continue
             # link = the company's own site: when one of its jobs is sent, enrichment reads that, never the list
-            signals.append(Signal(lst.name, name, site, lst.name, None, "GLOBAL", company=name, website=site,
-                                  slug=slug))
+            signals.append(Signal(lst.name, name, site, lst.name, None, "GLOBAL", row.get("about", ""),
+                                  company=name, website=site, slug=slug))
         result.matched += len(signals)
         result.added += enqueue(queue, signals, [], now, min_length)
         members = {member_key(r): r for r in rows if r.get("name") and matches(r, lst.where) and member_key(r)}
