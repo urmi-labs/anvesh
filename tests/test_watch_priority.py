@@ -94,3 +94,17 @@ def test_funding_story_company_board_is_priority(tmp_path):
     queue.upsert("lupa labs inc", {"fresh": to_iso(NOW - timedelta(days=1))}, now=NOW)  # in a funding story
     hot = watch_boards(cache, make_http(), S, NOW, fetches, queue=queue)
     assert hot.read == ["ashby:lupa"] and hot.priority == 1
+
+
+def test_mark_roles_counts_engineers_and_keeps_your_titles(tmp_path):
+    """Company-fit ranking data (2026-12-15): engineering roles per board and titles in your families, any level."""
+    from anvesh.watch import mark_roles
+
+    fetches = State(tmp_path).table("source_fetches")
+    jobs = [job("ashby:a", "Senior DevOps Engineer"), job("ashby:a", "Backend Engineer"),
+            job("ashby:a", "Product Designer"), job("ashby:a", "Account Executive"), job("lever:z", "SRE")]
+    assert mark_roles(jobs, ["ashby:a", "ashby:b"], fetches, NOW, {"devops", "sre"}) == 2
+    a, b = fetches.get("board:ashby:a"), fetches.get("board:ashby:b")
+    assert a["eng"] == 2 and a["mine"] == ["Senior DevOps Engineer"] and a["roles_at"] == to_iso(NOW)
+    assert b["eng"] == 0 and b["mine"] == []  # read, no jobs: recorded as none
+    assert fetches.get("board:lever:z") is None  # not read this run

@@ -1077,7 +1077,25 @@ No Latin letters ("タイミー") or a 3+ word tagline with no word in the domai
 from the domain (Timee, Palenca). Queue keys come from names, so cleaned names enter the queue as new companies
 (fresh slug guesses); old junk-name records expire with state.retention_days. 888 tests.
 
+Session 79 (2026-12-15). Company-fit ranking, part 1: DATA ONLY (no message yet). Why: early startups (above all
+Indian ones) often post no job Anvesh can read, so a daily "Founder picks" list of founders to contact is the
+way to reach them. Recorded now: board_queue `about` (headlines + summaries of the company's funding story, one
+line, <= 400 chars) and `region`, set with `fresh` (story companies only); source_fetches "board:<ats>:<slug>"
+`eng` (engineering roles on the board: any family but design/product/sales/support), `mine` (up to 5 titles in
+the user's role families at ANY level: Senior DevOps = an infra team), `roles_at` (watch.mark_roles, after
+mark_fits). Maintainer's profile.yaml gained stack: [kubernetes, docker, terraform, aws, linux, github actions]
+(unused until part 2). 890 tests.
+
 ## Next
+Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",
+   0 failed). 1. COMPANY-FIT RANKING part 2 (after ~2-3 days of part-1 data): candidates = board_queue `fresh`
+   in the last picks.window_days (14) + boards with eng > 0; score: profile.stack words and infra terms (cloud,
+   devops, kubernetes, GPU, AI infra, developer tools, observability ...) in `about` + `mine` titles, eng > 0,
+   a fit lately, region IN / remote, team <= 50, founders known (company_info people); require some infra
+   signal. Daily Telegram "Founder picks": top picks.count (5) once a day at the first run after
+   picks.after_utc_hour (4 = the 09:47 IST run), each: why it scored, funding link, board link + eng count,
+   founders/LinkedIn/emails via enrich _Lookups + digest contact_line/people_line (email HARD RULE); state
+   table picks_sent: not again for picks.repeat_days (30). All in settings `picks:`. Then CNCF Landscape.
 Handoff 2026-12-15: 0''. [BUILT Session 77] Check the next runs: "N priority due" far below 2,732 and no
    "out of time" on watch. Private settings: discovery backlog is cleared (4 waiting), so discover_per_run 200,
    discover_seconds 420, discover_workers back to default, runner timeout-minutes 40; drop the TEMPORARY comment.

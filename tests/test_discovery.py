@@ -72,6 +72,8 @@ def test_enqueue_funding_signals_and_story_names(tmp_path):
     assert enqueue(queue, [yc("Lupa Labs Inc", "lupa-labs", "https://lupa.ai")], [], later) == 0
     assert queue.get("lupa labs inc")["last_seen"] == to_iso(later)  # refreshed: stays while the source lists it
     assert queue.get("trella")["fresh"] == to_iso(NOW)  # in a funding story: newly funded (watch priority)
+    assert queue.get("trella")["about"].startswith("Trella Raises USD 22M")  # for company-fit ranking
+    assert queue.get("trella")["region"] == "IN"
     assert "fresh" not in queue.get("lupa labs inc")  # a list row is not news
 
 
@@ -252,3 +254,11 @@ def test_story_where_older_batch_queued_but_no_story(tmp_path):
         assert "oldco" in state.table("board_queue").records
     finally:
         YC = saved
+
+
+def test_clean_about_one_line_capped():
+    from anvesh.discovery import ABOUT_CHARS, clean_about
+
+    assert clean_about("Acme raises $2M.\n  It builds   Kubernetes tools.") == "Acme raises $2M. It builds Kubernetes tools."
+    long = clean_about("word " * 200)
+    assert len(long) <= ABOUT_CHARS and long.endswith("…")

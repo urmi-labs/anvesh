@@ -190,8 +190,9 @@ def run_pass(
         freshness = Freshness(now, filters.jobs.hours, {s.name: s.lag_hours for s in sources.sources}, seen_jobs)
         jobs = filter_jobs([s for s in held if s.kind == "job"] + watched, TitleFilter(profile), freshness)
         if watch is not None:  # boards that showed a role that fits you stay priority boards (watch_hot_days)
-            from anvesh.watch import mark_fits
+            from anvesh.watch import mark_fits, mark_roles
             mark_fits(jobs, watch.read, fetches, now)
+            mark_roles(watch.jobs, watch.read, fetches, now, set(profile.roles))  # for company-fit ranking
         held = [s for s in held if s.kind != "job"]
     from anvesh.roundups import expand
     # split roundups BEFORE the funding filter: its default excludes roundups as one story, while their rows

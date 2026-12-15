@@ -102,6 +102,35 @@ def mark_fits(jobs, read: list[str], fetches, now: datetime) -> int:
     return len(hits)
 
 
+NOT_ENGINEERING = {"design", "product", "sales", "support"}  # role families that are not engineers
+MAX_ROLE_TITLES = 5
+
+
+def mark_roles(jobs, read: list[str], fetches, now: datetime, picked: set[str]) -> int:
+    """For company-fit ranking (2026-12-15): on each board read this run, record how many engineering roles it
+    lists (`eng`: titles in any role family but design / product / sales / support) and up to MAX_ROLE_TITLES
+    titles in YOUR role families at any level (`mine`: a team hiring Senior DevOps has an infra team, even when
+    the role is not for you), with `roles_at`. Every job on the board counts, before any filter. Returns how
+    many boards were stamped."""
+    from anvesh.roles import families_in  # local: only needed here
+
+    if fetches is None:
+        return 0
+    eng: dict[str, int] = {name: 0 for name in read}
+    mine: dict[str, list[str]] = {name: [] for name in read}
+    for job in jobs or []:
+        if job.source not in eng:
+            continue
+        families = set(families_in(job.title))
+        if families - NOT_ENGINEERING:
+            eng[job.source] += 1
+        if families & picked and len(mine[job.source]) < MAX_ROLE_TITLES and job.title not in mine[job.source]:
+            mine[job.source].append(job.title)
+    for name in read:
+        fetches.upsert(f"board:{name}", {"eng": eng[name], "mine": mine[name], "roles_at": to_iso(now)}, now=now)
+    return len(read)
+
+
 def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time.monotonic, extra=(),
                  queue=None) -> Watch:
     """Read the boards that are due (see module docstring)."""
