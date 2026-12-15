@@ -304,3 +304,28 @@ def test_websites_visit_prefix():
     page = ('<a href="https://zipline.com">Visit Zipline</a><a href="https://agnext.com">Visit Company Website</a>'
             '<a href="https://www.koo.in">Visit the Website</a>')
     assert [r["name"] for r in parse_websites(page, "https://vc.com/portfolio", [])] == ["Zipline", "Agnext", "Koo"]
+
+
+def test_clean_name_cuts_what_lists_glue_on():
+    """2026-12-15: list labels and taglines in names broke slug guessing ("Brysk Fund 2 Acquired Exited")."""
+    from anvesh.company_lists import clean_name
+
+    assert clean_name("Brysk Fund 2 Acquired Exited", "https://brysk.com") == "Brysk"
+    assert clean_name("Kalam Labs Fund 2 Acquired Exited", "https://kalamlabs.in") == "Kalam Labs"
+    assert clean_name("Fueled (Acquired by OpenSend", "https://fueled.io") == "Fueled"
+    assert clean_name("FleetX Fund 2 Acquired Exited Closed", "https://fleetx.io") == "FleetX"
+    assert clean_name("Youappi # Ad # Asia M&A", "https://youappi.com") == "Youappi"
+    assert clean_name("ライフロボティクス # Robotics # Japan M&A", "https://liferobotics.jp") == "Liferobotics"
+    assert clean_name("タイミー # HR Tech # Japan IPO", "https://timee.co.jp") == "Timee"
+    assert clean_name("Payroll API for LatAm", "https://palenca.com") == "Palenca"  # a tagline
+    assert clean_name("The Chain Museum # Media # Japan", "https://t-c-m.jp") == "The Chain Museum"
+    assert clean_name("Acquired by HP Enterprise", "https://pachyderm.com") == "Pachyderm"
+    for real in ("Sova Health", "Outbound Aerospace", "Asendia AI", "Agape Health Tech", "Foreword Fund",
+                 "Bloom Institute of Technology", "Razorpay Software Private Limited"):
+        site = "https://" + real.split()[0].lower() + ".com"
+        assert clean_name(real, site) == real  # nothing cut off is list junk: the name stays whole
+    assert clean_name("eBay for Mobile Apps", "https://apptopia.com") == "Apptopia"  # a tagline: name from domain
+    assert clean_name("Phyllo", "https://www.getphyllo.com") == "Phyllo"  # already clean
+    assert clean_name("Square", "https://block.xyz") == "Square"  # one or two words: a brand on another domain
+    assert clean_name("Physics Wallah Private Limited", "https://pw.live") == "Physics Wallah Private Limited"
+    assert clean_name("Lupa", "") == "Lupa"

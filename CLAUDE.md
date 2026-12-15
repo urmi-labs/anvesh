@@ -1061,6 +1061,22 @@ list rows never set it. watch.is_priority takes the board_queue record (queued).
 (read once). No backfill: `fresh` appears as stories arrive (36 h window), so expect "priority due" to drop to
 pinned + hot (fit, 30 d) + never read + ~a week of story companies on the first run. 887 tests.
 
+Session 78 (2026-12-15). (a) WEBSITE CHECK tried and NOT kept: found rate by queue source was 42-48% for US
+investors (8VC, IVP, Index), YC 41%, Indian 6-23% (We Founder Circle 6%, Indian Angel Network 7%, Peak XV 23%);
+11,201 not found vs 3,679 found (keka 137, zoho 34). Built sitecheck.py (homepage + careers pages -> a link to a
+job system we read), live test from the maintainer's machine: 0/40 Indian not-found companies, 1/40 others
+(Inworld, Ashby). Of the 40 Indian sites: LinkedIn linked on 30, 18 no careers page, careers pages = email or
+LinkedIn; one ATS (anscer: Zoho Recruit on its own domain career.anscer.com), Reczee 1, careerspage.io 1, Google
+Forms 2. Conclusion: slug guessing already finds what is findable; early Indian startups hire via LinkedIn
+(off-limits). Patch not pushed; do not rebuild. (b) LIST NAMES: company_lists.clean_name (parse_page, every row
+with a website). " # " tag lists cut first ("Youappi # Ad # Asia M&A" -> Youappi); words are cut back to the
+longest leading words found in the domain stem ONLY when the cut part is list junk (LIST_JUNK: #, (, Acquired,
+Exited, Closed, IPO, M&A, Fund N): "Brysk Fund 2 Acquired Exited Closed" -> Brysk, while "Sova Health" /
+"Outbound Aerospace" stay whole (a first version cut those: checked on the live queue, 1,189 of 14,884 names).
+No Latin letters ("タイミー") or a 3+ word tagline with no word in the domain ("Payroll API for LatAm") -> name
+from the domain (Timee, Palenca). Queue keys come from names, so cleaned names enter the queue as new companies
+(fresh slug guesses); old junk-name records expire with state.retention_days. 888 tests.
+
 ## Next
 Handoff 2026-12-15: 0''. [BUILT Session 77] Check the next runs: "N priority due" far below 2,732 and no
    "out of time" on watch. Private settings: discovery backlog is cleared (4 waiting), so discover_per_run 200,

@@ -160,15 +160,53 @@ def parse_websites(page: str, list_url: str, skip: list[str], start: str | None 
     return list(rows.values())
 
 
+LIST_JUNK = re.compile(r"#|\(|\b(acquired|exited|closed|ipo|m&a|fund\s*\d+)\b", re.IGNORECASE)
+
+
+def clean_name(name: str, website: str) -> str:
+    """Cut what a list glued onto a company's name, using its website's domain (2026-12-15: "Brysk Fund 2 Acquired
+    Exited Closed", "Youappi # Ad # Asia M&A", "Fueled (Acquired by OpenSend", taglines like "Payroll API for LatAm"
+    for palenca.com). Words are cut only when what is cut off is list junk (LIST_JUNK: #, (, Acquired, Exited,
+    Closed, IPO, M&A, Fund 2), and only back to the longest leading words found in the domain: "Sova Health" and
+    "Outbound Aerospace" stay whole. Three or more words (not counting Pvt, Ltd, Inc ...) with none of them in the
+    domain = a tagline, and a name with no Latin letters cannot be guessed as a slug: both are named from the domain."""
+    from anvesh.careers import domain_stem, name_words  # local: careers is heavy and only needed here
+
+    stem = re.sub(r"[^a-z0-9]", "", domain_stem(website))
+    if not stem or not name.strip():
+        return name
+    from_domain = name_from_slug(domain_stem(website))
+    head = name.split(" # ", 1)[0].strip() if " # " in name else name  # "Youappi # Ad # Asia M&A"
+    if not re.search(r"[A-Za-z]", head):
+        return from_domain  # "タイミー" (timee.co.jp)
+    words = head.split()
+    for k in range(len(words), 0, -1):
+        prefix = re.sub(r"[^\w&.'’)]+$", "", " ".join(words[:k])).rstrip(" (")
+        joined = re.sub(r"[^a-z0-9]", "", prefix.lower())
+        if joined and (joined == stem or (len(joined) >= 3 and joined in stem)):
+            rest = " ".join(words[k:])
+            return prefix if (rest and LIST_JUNK.search(rest)) else head
+    if " # " in name:
+        return head  # "The Chain Museum # Media # Japan": the part before # is the name, never a tagline
+    if LIST_JUNK.search(head):
+        return from_domain
+    return from_domain if len(name_words(head)) >= 3 else head  # legal words not counted
+
+
 def parse_page(lst, page: str) -> list[dict[str, str]]:
     fields = lst.fields.model_dump(exclude_none=True)
     if lst.format == "websites":
-        return parse_websites(page, lst.url, lst.skip, lst.start, lst.end)
-    if lst.format == "next_data":
-        return parse_next_data(page, lst.items, fields)
-    if lst.format == "links":
-        return parse_links(page, lst.link_pattern, lst.skip)
-    return parse_cards(page, lst.card, fields)
+        rows = parse_websites(page, lst.url, lst.skip, lst.start, lst.end)
+    elif lst.format == "next_data":
+        rows = parse_next_data(page, lst.items, fields)
+    elif lst.format == "links":
+        rows = parse_links(page, lst.link_pattern, lst.skip)
+    else:
+        rows = parse_cards(page, lst.card, fields)
+    for row in rows:
+        if row.get("name") and row.get("website"):
+            row["name"] = clean_name(row["name"], row["website"])
+    return rows
 
 
 def matches(row: dict[str, str], where: dict[str, str]) -> bool:
