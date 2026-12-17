@@ -380,3 +380,14 @@ def test_template_placeholder_emails_are_skipped():
     page = '<p>Write to name@rogerhealthcare.com or firstname.lastname@rogerhealthcare.com</p>' \
            '<a href="mailto:careers@rogerhealthcare.com">careers</a>'
     assert emails_in(page, "rogerhealthcare.com") == ["careers@rogerhealthcare.com"]
+
+
+def test_given_website_without_an_article_does_not_crash():
+    # 2026-12-17 06:47 IST run crashed: a job's company had a website given by its list but no article link, and
+    # the "linked from <host>" label was built anyway -> registered_host(None) -> TypeError, whole run failed
+    from anvesh.enrich import enrich_company, registered_host
+    http = http_with(SITE)
+    record = enrich_company("Lupa Labs", "lupalabs.ai", "cncf", http, EnrichSettings(paths=["/careers"]),
+                            Robots(http), "", [])
+    assert record["website_how"] == "from cncf"
+    assert registered_host(None) == "" and registered_host("") == ""

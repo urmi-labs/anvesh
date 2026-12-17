@@ -108,7 +108,9 @@ def short_url(url: str) -> str:
     return (host + parts.path.rstrip("/")) or url
 
 
-def registered_host(url: str) -> str:
+def registered_host(url: str | None) -> str:
+    if not url:  # no link at all: no host (never crash a whole run over one missing link)
+        return ""
     return urlsplit(url if "://" in url else f"https://{url}").netloc.lower().split(":")[0].removeprefix("www.")
 
 
@@ -333,7 +335,12 @@ def enrich_company(name: str, website: str, source: str, http: Http, settings, r
                 emails.append(Email(address, "found", page_url))
         rank = {word: i for i, word in enumerate(RANK)}
         emails.sort(key=lambda e: rank.get(e.address.split("@")[0], len(RANK)))
-        how = {"given": f"from {source}", "linked": f"linked from {registered_host(article)}"}.get(how, how)
+        # 2026-12-17: the dict built both labels eagerly, so a given website with no article link (a job from a
+        # company list) crashed on registered_host(None). Build only the label that applies.
+        if how == "given":
+            how = f"from {source}"
+        elif how == "linked":
+            how = f"linked from {registered_host(article)}" if article else "linked from the article"
         record.update({"website": url, "website_how": how,
                        "emails": [{"address": e.address, "found_on": e.where} for e in emails[: settings.max_emails]]})
     record["people"] = [{"name": p.name, "title": p.title, "found_on": p.found_on,
