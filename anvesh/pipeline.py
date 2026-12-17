@@ -140,6 +140,21 @@ class Pass:
     open_now: list = field(default_factory=list)  # board jobs that fit but are past the 24h rule: sent once
     open_now_waiting: int = 0  # more such jobs, held for later runs by open_now_per_run / open_now_per_company
     hidden: list = field(default_factory=list)  # (story, reason): new stories story_fit holds back, remembered as sent
+    step_failures: list = field(default_factory=list)  # optional steps that crashed this run (run went on without them)
+
+
+def optional_step(name: str, failures: list, default, fn, *args, **kwargs):
+    """Run one optional step; if it crashes, log it and go on with `default` instead of losing the whole run.
+    2026-12-17: one company with no article link crashed contact lookups and the run sent nothing at all.
+    The full traceback goes to the private log; 'FAIL step:<name>' is what the public log shows."""
+    import traceback
+    try:
+        return fn(*args, **kwargs)
+    except Exception as exc:  # noqa: BLE001 - deliberately broad: an extra must never stop alerts
+        traceback.print_exc(file=sys.stderr)
+        print(f"FAIL step:{name}: {type(exc).__name__}: {exc}", file=sys.stderr)
+        failures.append(name)
+        return default
 
 
 def run_pass(
@@ -167,6 +182,7 @@ def run_pass(
 ) -> Pass:
     """fetch -> 24h + funding filter -> dedupe -> tech only -> drop stories delivered before."""
     collected = collect(sources, http, language, now, fetches)
+    failures: list[str] = []
     funding = [s for s in collected.signals if s.kind == "funding"]
     held = [s for s in collected.signals if s.kind != "funding"]
     jobs = None
@@ -178,34 +194,42 @@ def run_pass(
         if careers is not None and careers.enabled and sources.portfolios and portfolio_pages is not None:
             from anvesh.portfolio import harvest, pending, portfolio_boards, Harvest
             if discover_boards and careers.portfolio_pages_per_run:
-                harvested = harvest(sources.portfolios, portfolio_pages, http, careers, now)
+                harvested = optional_step("portfolios", failures, Harvest(), harvest, sources.portfolios,
+                                          portfolio_pages, http, careers, now)
             else:  # dry-run: nothing read, only what is waiting
                 harvested = Harvest(waiting=len(pending(sources.portfolios, portfolio_pages, now)))
             extra += portfolio_boards(sources.portfolios, portfolio_pages)
         if careers is not None and careers.enabled and careers.watch_boards and (
                 company_boards is not None or extra):
             from anvesh.watch import watch_boards
-            watch = watch_boards(company_boards, http, careers, now, fetches, extra=extra, queue=board_queue)
+            from anvesh.watch import Watch
+            watch = optional_step("board_watch", failures, Watch(), watch_boards, company_boards, http, careers, now,
+                                  fetches, extra=extra, queue=board_queue)
             watched = watch.jobs
         freshness = Freshness(now, filters.jobs.hours, {s.name: s.lag_hours for s in sources.sources}, seen_jobs)
         jobs = filter_jobs([s for s in held if s.kind == "job"] + watched, TitleFilter(profile), freshness)
         if watch is not None:  # boards that showed a role that fits you stay priority boards (watch_hot_days)
             from anvesh.watch import mark_fits, mark_roles
-            mark_fits(jobs, watch.read, fetches, now)
-            mark_roles(watch.jobs, watch.read, fetches, now, set(profile.roles))  # for company-fit ranking
+            optional_step("mark_fits", failures, 0, mark_fits, jobs, watch.read, fetches, now)
+            optional_step("mark_roles", failures, 0, mark_roles, watch.jobs, watch.read, fetches, now,
+                          set(profile.roles))  # for company-fit ranking
         held = [s for s in held if s.kind != "job"]
     from anvesh.roundups import expand
     # split roundups BEFORE the funding filter: its default excludes roundups as one story, while their rows
     # ("Lawvek raises $550K") are ordinary funding signals that the window and patterns then judge
     # story_where misses (older YC batches): careers discovery only (enqueue below), never a story
-    roundups = expand([s for s in funding if not s.queue_only], filters.roundups, http, roundup_cache, now)
+    from anvesh.roundups import RoundupResult
+    plain = [s for s in funding if not s.queue_only]
+    roundups = optional_step("roundups", failures, RoundupResult(signals=plain), expand, plain, filters.roundups,
+                             http, roundup_cache, now)  # crashed: each roundup stays one story
     filtered = apply_filters(roundups.signals, sources.sources, filters, now)
     lists = None
     if (profile is not None and careers is not None and careers.enabled and board_queue is not None
             and sources.company_lists):  # portfolio pages: companies for discovery + "new in X's portfolio" stories
         from anvesh.company_lists import read_lists
-        lists = read_lists(sources.company_lists, list_state, board_queue, http, now, careers.min_name_length,
-                           read=discover_boards)
+        from anvesh.company_lists import ListsResult
+        lists = optional_step("company_lists", failures, ListsResult(), read_lists, sources.company_lists, list_state,
+                              board_queue, http, now, careers.min_name_length, read=discover_boards)
     # a portfolio newcomer that is also in the news merges with the news story (shown as news, no tag)
     stories = dedupe(filtered.kept + (lists.new_signals if lists else []), filters.dedupe)
     sector = filter_sector(stories, filters.sector)
@@ -222,8 +246,9 @@ def run_pass(
     full_names = {s.name for s in sources.sources if s.full_text}
     if new_jobs and full_names and profile is not None and discover_boards:  # dry runs read no job pages
         from anvesh.fulltext import full_text_check
-        new_jobs, full_dropped = full_text_check(new_jobs, full_names, TitleFilter(profile), http,
-                                                 log=lambda line: print(line, file=sys.stderr))
+        new_jobs, full_dropped = optional_step("full_text", failures, (new_jobs, []), full_text_check, new_jobs,
+                                               full_names, TitleFilter(profile), http,
+                                               log=lambda line: print(line, file=sys.stderr))
         for job, reason in full_dropped:  # remembered as handled: never read or sent again
             if seen_jobs is not None:
                 seen_jobs.upsert(normalise_link(job.link), {"sent": to_iso(now), "silenced": True,
@@ -236,36 +261,45 @@ def run_pass(
     to_send = [s for s in new if s not in silenced_stories]
     marks = {}
     if profile is not None and careers is not None and careers.enabled:
-        marks = mark_stories(to_send, TitleFilter(profile), http, careers, company_boards, now)
+        marks = optional_step("careers_marks", failures, {}, mark_stories, to_send, TitleFilter(profile), http,
+                              careers, company_boards, now)
     hidden: list[tuple[Story, str]] = []
     if marks and filters.story_fit.active:  # before contacts: hidden stories cost no lookups
         from anvesh.story_fit import fit_stories
-        to_send, hidden = fit_stories(to_send, marks, filters.story_fit)
+        to_send, hidden = optional_step("story_fit", failures, (to_send, []), fit_stories, to_send, marks,
+                                        filters.story_fit)
     contacts, job_contacts = {}, {}
     jobs_to_send = [j for j in new_jobs if j not in silenced_jobs]
     if profile is not None and enrich is not None and enrich.enabled:
         from anvesh.enrich import _Lookups, enrich_jobs, enrich_stories
         lookups = _Lookups(http, enrich, company_info, now, time.monotonic)  # one budget; jobs first (timing)
-        job_contacts = enrich_jobs(jobs_to_send, http, enrich, company_info, board_queue, now, lookups=lookups)
-        contacts = enrich_stories(to_send, marks, http, enrich, company_info, now, lookups=lookups)
+        job_contacts = optional_step("contacts_jobs", failures, {}, enrich_jobs, jobs_to_send, http, enrich,
+                                     company_info, board_queue, now, lookups=lookups)
+        contacts = optional_step("contacts_stories", failures, {}, enrich_stories, to_send, marks, http, enrich,
+                                 company_info, now, lookups=lookups)
+        if lookups.failed:
+            failures.append("contact")
     discovery = None
     if profile is not None and careers is not None and careers.enabled and board_queue is not None:
         from anvesh.discovery import Discovery, discover, enqueue, pending
-        enqueue(board_queue, funding, sector.kept, now, careers.min_name_length)
+        optional_step("enqueue", failures, None, enqueue, board_queue, funding, sector.kept, now,
+                      careers.min_name_length)
         if discover_boards and careers.discover_per_run:
-            discovery = discover(board_queue, company_boards, http, careers, now)
+            discovery = optional_step("discovery", failures, Discovery(), discover, board_queue, company_boards, http,
+                                      careers, now)
         else:  # dry-run: no lookups, only how many are waiting
             discovery = Discovery(waiting=len(pending(board_queue, company_boards, now, careers)))
     open_now, open_now_waiting = [], 0
     if jobs is not None and digest is not None and digest.open_now and digest.open_now_per_run:
         place_ok = None if digest.open_now_abroad else TitleFilter(profile).clearly_mine
-        open_now, open_now_waiting = open_now_jobs(jobs, seen_jobs, new_jobs, now, digest, place_ok)
+        open_now, open_now_waiting = optional_step("open_now", failures, ([], 0), open_now_jobs, jobs, seen_jobs,
+                                                   new_jobs, now, digest, place_ok)
     result = Pass(
         collected, held, filtered, stories, sector,
         to_send, len(sector.kept) - len(new), jobs,
         jobs_to_send, reposts, first_run, silenced_stories, silenced_jobs, marks,
         discovery, watch, harvested, roundups, contacts, avoided, job_contacts, lists,
-        open_now, open_now_waiting, hidden,
+        open_now, open_now_waiting, hidden, failures,
     )
     return result
 

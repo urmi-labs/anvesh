@@ -1095,6 +1095,15 @@ list rows' `about` (and yc-oss one-liners: any funding signal's summary) stored 
 Example + private config: where kind ^for_profit$, size ^(|5|10|50|100|250|500)$ (unknown size kept), weekly,
 announce false. 892 tests.
 
+**2026-12-17 crash fix + optional steps.** The 06:47 IST run crashed in enrich_company: the website-label dict built
+"linked from <host>" eagerly, so a list company with a given website and no article link hit registered_host(None)
+and the run sent nothing (state not saved, no jobs lost). Fixed (lazy label; registered_host(None) -> ""). Then
+pipeline.optional_step: portfolios, board_watch, mark_fits/mark_roles, roundups, company_lists, full_text,
+careers_marks, story_fit, contacts (per company in _Lookups.contact too), enqueue, discovery, open_now now fail alone:
+traceback to the private log, `FAIL step:<name>: ...`, the run goes on with an empty result. Core steps (collect,
+filters, dedupe, sector, job filter, delivery) still fail the run. After delivery + state save, any step failure =
+exit 3 so the runner's alert fires; runner alert text names the crashed steps ("jobs were still sent"). 896 tests.
+
 ## Next
 Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",
    0 failed). 1. COMPANY-FIT RANKING part 2 (after ~2-3 days of part-1 data): candidates = board_queue `fresh`

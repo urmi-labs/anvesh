@@ -170,6 +170,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
                   f"{len(message.stories)} stories, {len(message.jobs)} jobs) would be sent:\n{message.text}")
         if not messages:
             print("[dry-run] nothing new, nothing would be sent")
+        if result.step_failures:
+            print(f"[dry-run] steps failed: {', '.join(dict.fromkeys(result.step_failures))}")
         return 1 if blind else 0
 
     try:
@@ -209,6 +211,10 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         print(f"sent {len(messages)} message(s), {delivered} stories, {len(jobs_sent)} jobs")
     else:
         print("nothing new, nothing sent")
+    if result.step_failures:  # alerts went out and state is saved; exit 3 only so the workflow's alert fires
+        print(f"steps failed: {', '.join(dict.fromkeys(result.step_failures))} (run went on without them)",
+              file=sys.stderr)
+        return 3
     return 1 if blind else 0
 
 

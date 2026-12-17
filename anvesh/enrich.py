@@ -385,6 +385,7 @@ class _Lookups:
         self.http, self.settings, self.cache, self.now, self.clock = http, settings, cache, now, clock
         self.robots = Robots(http)
         self.looked, self.start = 0, clock()
+        self.failed: list[str] = []  # companies whose lookup crashed this run
 
     def contact(self, name: str, website: str, source: str, news: str, articles: list[tuple[str, str]]) -> Contact:
         settings = self.settings
@@ -396,7 +397,15 @@ class _Lookups:
             if self.looked >= settings.per_run or self.clock() - self.start >= settings.seconds:
                 return contact  # over budget: LinkedIn links only, looked up in a later run
             self.looked += 1
-            record = enrich_company(name, website, source, self.http, settings, self.robots, news, articles)
+            try:
+                record = enrich_company(name, website, source, self.http, settings, self.robots, news, articles)
+            except Exception as exc:  # noqa: BLE001 - one odd company: LinkedIn links only, never a lost run
+                import sys
+                import traceback
+                traceback.print_exc(file=sys.stderr)
+                print(f"FAIL step:contact: {name}: {type(exc).__name__}: {exc}", file=sys.stderr)
+                self.failed.append(name)
+                return contact  # not cached: tried again next run (after a fix)
             if self.cache is not None:
                 self.cache.upsert(ckey, {**record, "checked": to_iso(self.now)}, now=self.now)
         if record and not record.get("none"):
