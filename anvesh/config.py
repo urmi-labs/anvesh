@@ -321,6 +321,8 @@ class HttpSettings(BaseModel):
     backoff_seconds: list[float] = [2, 5]  # wait before retry 1, retry 2, ...
     max_retry_after_seconds: float = Field(30, ge=0)  # cap on a server's Retry-After
     min_interval_per_host_seconds: float = Field(1.0, ge=0)  # politeness gap per host
+    # per-host gap overrides, e.g. {"boards-api.greenhouse.io": 0.25} for public job-board APIs built for syndication
+    host_gaps: dict[str, float] = {}
     project_url: str = "https://github.com/urmi-labs/anvesh"  # shown in the User-Agent
     contact: str = ""  # email in the User-Agent; RADAR_CONTACT env var is used if empty
 
@@ -444,6 +446,9 @@ class CareersSettings(BaseModel):
     watch_max_boards: int = Field(300, ge=0)  # boards read per run, least recently read first
     watch_seconds: int = Field(120, ge=0)  # stop reading boards after this long in one run (Actions minutes)
     watch_workers: int = Field(4, ge=1, le=8)  # job systems read at the same time (one thread each; 1 = one board at a time)
+    # extra threads for big job systems, e.g. {"ashby": 3}: they share that host's gap (http.host_gaps), so this only
+    # helps when the gap there is short; a 429 stops that job system for the run either way
+    watch_threads_per_ats: dict[str, int] = {}
     portfolio_pages_per_run: int = Field(40, ge=0)  # VC portfolio pages read per run; 0 = off
     portfolio_seconds: int = Field(90, ge=0)  # stop reading portfolio pages after this long in one run
 

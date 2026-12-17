@@ -47,6 +47,7 @@ class Watch:
     due: int = 0  # boards that were due this run
     priority: int = 0  # of those, priority boards (read first)
     out_of_time: bool = False
+    throttled: list[str] = field(default_factory=list)  # job systems that answered 429: stopped for this run
 
 
 def board_source(ats: str, slug: str) -> str:
@@ -155,27 +156,47 @@ def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time
     start = clock()
     outcomes: dict[int, object] = {}  # index in todo -> Board | None | httpx.HTTPError; missing = not reached
 
-    def read_group(indexes: list[int]) -> None:
-        """Read one job system's boards in order until time runs out (runs in a worker thread)."""
+    stopped: set[str] = set()  # job systems that answered 429 this run: no more requests to them
+
+    def read_group(chain: tuple[str, list[int]]) -> None:
+        """Read one chain of a job system's boards in order until time runs out (runs in a worker thread).
+        A 429 (after retries) is not a read: the board stays due, and the whole job system stops for this run,
+        so a busy API is never hammered and no board is wrongly marked as read."""
+        ats, indexes = chain
         for i in indexes:
-            if clock() - start >= settings.watch_seconds:
+            if clock() - start >= settings.watch_seconds or ats in stopped:
                 return
             _, key, record = todo[i]
+            reset = getattr(http, "reset_throttled", None)
+            if reset:
+                reset()
             try:
                 outcomes[i] = ATS[record["ats"]](record["slug"], http, record.get("name") or key.title())  # old records: no name saved
             except httpx.HTTPError as exc:
                 outcomes[i] = exc
+            if getattr(http, "throttled", False):
+                outcomes[i] = httpx.HTTPError(f"{ats}: 429 too many requests")
+                stopped.add(ats)
+                return
 
     groups: dict[str, list[int]] = {}
     for i, (_, _, record) in enumerate(todo):
         groups.setdefault(record["ats"], []).append(i)
-    workers = max(1, min(settings.watch_workers, len(groups)))
+    threads_per = getattr(settings, "watch_threads_per_ats", {}) or {}
+    chains: list[tuple[str, list[int]]] = []
+    for ats, indexes in groups.items():  # split a big job system into N interleaved chains (priority stays first)
+        n = max(1, min(int(threads_per.get(ats, 1)), len(indexes)))
+        chains += [(ats, indexes[k::n]) for k in range(n)]
+    chains.sort(key=lambda c: -len(c[1]))  # longest first, so it never waits for a free thread
+    workers = max(1, min(settings.watch_workers + sum(max(0, int(n) - 1) for n in threads_per.values()),
+                         len(chains)))
     if workers == 1:
-        for indexes in groups.values():
-            read_group(indexes)
+        for chain in chains:
+            read_group(chain)
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            list(pool.map(read_group, groups.values()))
+            list(pool.map(read_group, chains))
+    result.throttled = sorted(stopped)
     result.out_of_time = len(outcomes) < len(todo)
 
     for i, (last, key, record) in enumerate(todo):  # results in the original order, state written here only
@@ -184,7 +205,7 @@ def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time
         name = board_source(record["ats"], record["slug"])
         board = outcomes[i]
         if isinstance(board, httpx.HTTPError):
-            result.failed.append(name)
+            result.failed.append(name)  # not marked as read: due again next run
             continue
         if fetches is not None:
             fetches.upsert(f"board:{name}", {"fetched": to_iso(now)}, now=now)

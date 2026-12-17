@@ -62,6 +62,20 @@ class Http:
         self._last_request: dict[str, float] = {}
         self._host_locks: dict[str, threading.Lock] = {}
         self._locks_lock = threading.Lock()
+        self._local = threading.local()  # .throttled: this thread's last request ended on 429 (after retries)
+
+    @property
+    def throttled(self) -> bool:
+        """True if a request made by THIS thread ended on 429 since reset_throttled() (board watch backs off)."""
+        return getattr(self._local, "throttled", False)
+
+    def reset_throttled(self) -> None:
+        self._local.throttled = False
+
+    def _note(self, response: httpx.Response) -> httpx.Response:
+        if response.status_code == 429:
+            self._local.throttled = True
+        return response
 
     def _wait_for_host(self, url: str) -> None:
         """Keep the politeness gap per host. Safe from several threads: two threads asking the same host
@@ -72,7 +86,8 @@ class Http:
         with lock:
             last = self._last_request.get(host)
             if last is not None:
-                wait = self.settings.min_interval_per_host_seconds - (self.clock() - last)
+                gap = self.settings.host_gaps.get(host, self.settings.min_interval_per_host_seconds)
+                wait = gap - (self.clock() - last)
                 if wait > 0:
                     self.sleep(wait)
             self._last_request[host] = self.clock()
@@ -122,7 +137,7 @@ class Http:
             last_modified = response.headers.get("Last-Modified")
             if etag or last_modified:
                 self.cache.upsert(cache_key, {"etag": etag, "last_modified": last_modified})
-        return response
+        return self._note(response)
 
     def post_json(self, url: str, body: dict, retries: int | None = None,
                   timeout: float | None = None) -> httpx.Response:
@@ -145,5 +160,5 @@ class Http:
                 retry_after = _retry_after_seconds(response, self.settings.max_retry_after_seconds)
                 self.sleep(retry_after if retry_after is not None else backoff[attempt])
                 continue
-            return response
-        return response
+            return self._note(response)
+        return self._note(response)

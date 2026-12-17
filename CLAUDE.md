@@ -1104,6 +1104,18 @@ traceback to the private log, `FAIL step:<name>: ...`, the run goes on with an e
 filters, dedupe, sector, job filter, delivery) still fail the run. After delivery + state save, any step failure =
 exit 3 so the runner's alert fires; runner alert text names the crashed steps ("jobs were still sent"). 896 tests.
 
+**2026-12-17 board watch speed (Session 82).** Every run said "out of time" (due 1,269 -> 2,994). Measured on the
+12:47 IST state: all ~600 priority boards were read within 3 h (tiers work), but ~300 cold boards were 24-48 h unread
+(205 Ashby), so their new jobs could miss the 24h rule. Cause: one thread per job system behind the 1 s host gap;
+Ashby 421 boards / 420 s (gap-bound, 1,392 boards), Greenhouse 213 (2 requests a board). Added http.host_gaps
+(per-host gap) and careers.watch_threads_per_ats (N interleaved chains per job system; they share the host gap).
+Private: ashby 3 threads @ 0.4 s, greenhouse 3 @ 0.25 s (Greenhouse documents its Job Board API as cached, not rate
+limited; Ashby publishes no limit for its posting API). Bug fixed on the way: a 429 made the board function return
+None, so watch marked the board READ (12 h unseen) and discovery cached "no board" for 30 days. Now Http remembers a
+final 429 per thread (throttled); watch stops that job system for the run, the board stays due ("429 from ashby
+(stopped for this run)" in the summary); find_board returns None without caching. 900 tests.
+CHECK next runs: watch line without "out of time" (or due falling), no "429 from"; cold boards read within ~12 h.
+
 ## Next
 Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",
    0 failed). 1. COMPANY-FIT RANKING part 2 (after ~2-3 days of part-1 data): candidates = board_queue `fresh`

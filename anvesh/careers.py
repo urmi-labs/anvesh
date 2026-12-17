@@ -720,11 +720,16 @@ def find_board(name: str, http: Http, cache=None, now: datetime | None = None, a
     else:
         tries = _tries(slug_candidates(name, min_length, slug, website), ats_order, all_slugs_ats, other_ats_slugs)
     fallback: Board | None = None
+    reset = getattr(http, "reset_throttled", None)
+    if reset:
+        reset()
     for ats, candidate in tries:
         try:
             board = ATS[ats](candidate, http, name)
         except httpx.HTTPError:
             return None
+        if getattr(http, "throttled", False):  # 429: says nothing about this company. Like a network error:
+            return None  # nothing cached, tried again next run (2026-12-17: was cached as "no board" for 30 days)
         if board is None:
             continue
         if board.verified:

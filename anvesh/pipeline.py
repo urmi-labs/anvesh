@@ -445,6 +445,8 @@ def summary_line(p: Pass) -> str:
         if getattr(w, "priority", 0):
             first += f", {w.priority} priority due"
         extra = (f", {len(w.failed)} failed" if w.failed else "") + (", out of time" if w.out_of_time else "")
+        if getattr(w, "throttled", None):
+            extra += f", 429 from {', '.join(w.throttled)} (stopped for this run)"
         jobs_text += f"; watch: {len(w.read)} of {w.due} due boards read{first}, {len(w.jobs)} jobs{extra}"
     if p.discovery is not None:
         d = p.discovery
