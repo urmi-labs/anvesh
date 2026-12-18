@@ -376,6 +376,10 @@ class DigestSettings(BaseModel):
     open_now: bool = True  # fitting jobs on startups' careers boards that are older than the 24h rule are sent ONCE,
     # in their own message under open_now_header ("open now, not new"); false = the 24h rule alone, as before
     open_now_header: str = "Open now at startups, not new: {jobs}"  # placeholder {jobs}
+    # 2026-12-18: new jobs from these sources (name prefix, e.g. "adzuna" matches adzuna_in_devops) go in their own
+    # message AFTER the other new jobs, so big job boards' corporate roles never bury startup jobs. [] = one list.
+    board_job_sources: list[str] = []
+    board_jobs_header: str = "More new jobs from job boards: {jobs}"  # placeholder {jobs}
     open_now_per_run: int = Field(30, ge=0)  # at most this many a run; the rest wait for later runs (0 = none)
     open_now_per_company: int = Field(3, ge=1)  # at most this many from one company a run, so one big board
     # (OpenAI) cannot fill the message; its other jobs come in later runs
@@ -410,6 +414,7 @@ class DigestSettings(BaseModel):
                                  "use {part} and {parts}") from exc
         try:
             self.open_now_header.format(jobs=0)
+            self.board_jobs_header.format(jobs=0)
         except (KeyError, IndexError, ValueError) as exc:
             raise ValueError(f"open_now_header {self.open_now_header!r} has an unknown placeholder {exc}; "
                              "use {jobs}") from exc

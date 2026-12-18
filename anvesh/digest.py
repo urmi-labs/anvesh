@@ -311,7 +311,11 @@ def build_messages(stories: list[Story], counts: dict, settings: DigestSettings,
     watchlist: filters.yaml watchlist; named accelerators / investors are shown, boosted ones go first.
     """
     jobs = list(jobs or [])
-    open_msgs = _jobs_section([], list(open_now or []), settings, limit, now, header=settings.open_now_header)
+    prefixes = tuple(getattr(settings, "board_job_sources", None) or ())
+    board_jobs = [j for j in jobs if prefixes and j.source.startswith(prefixes)]
+    jobs = [j for j in jobs if not (prefixes and j.source.startswith(prefixes))]  # startups' and other jobs first
+    open_msgs = _jobs_section([], board_jobs, settings, limit, now, job_contacts, header=settings.board_jobs_header)
+    open_msgs += _jobs_section([], list(open_now or []), settings, limit, now, header=settings.open_now_header)
     backers = {}
     if watchlist is not None:
         from anvesh.watchlist import Backers

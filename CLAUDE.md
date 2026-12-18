@@ -1115,6 +1115,16 @@ None, so watch marked the board READ (12 h unseen) and discovery cached "no boar
 final 429 per thread (throttled); watch stops that job system for the run, the board stays due ("429 from ashby
 (stopped for this run)" in the summary); find_board returns None without caching. 900 tests.
 CHECK next runs: watch line without "out of time" (or due falling), no "429 from"; cold boards read within ~12 h.
+Result 2026-12-18: 12:47 IST read 2,071 of 2,071 due boards, no 429, ~14.5 min (private watch_max_boards 2500).
+
+**2026-12-18 per-source review (Session 83).** 304 jobs sent since Dec 3; since Dec 9 (filters settled) 137:
+Adzuna 105 (77%, mostly MNC/GCC roles, few startups), greenhouse 8, ashby 7, keka 4, recruitee+teamtailor 5,
+jobicy+arbeitnow 6, HN/WWR/himalayas/4dayweek/workday 0-1 each. Senior/years leaks since Dec 9: 0. Decisions: keep
+security-infra titles (DevSecOps internship); keep Adzuna but in its own message; keep quiet sources (cheap). Built:
+digest.board_job_sources (source-name prefixes) + board_jobs_header: those new jobs go in their own message after the
+other new jobs (private: [adzuna, workday]). Private profile: excludes sap, iam, identity, cpq, oracle ebs/fusion/apps,
+salesforce, servicenow (dropped 10 of 309 sent, all ERP/IAM); avoid_employers + unisys, kyndryl (7 Kyndryl jobs had
+leaked). 903 tests.
 
 ## Next
 Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",

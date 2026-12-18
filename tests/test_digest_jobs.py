@@ -138,3 +138,28 @@ def test_seen_story_record_keeps_first_publish_time():
 
     assert story_record(dated_story("Acme raises $5M", 3, 9))["published"] == to_iso(NOW - timedelta(hours=9))
     assert story_record(story("No date raises $1M"))["published"] is None
+
+
+def test_job_board_jobs_come_after_startup_jobs_in_their_own_message():
+    """2026-12-18: Adzuna sent 77% of jobs (mostly MNC roles) and buried startup jobs. board_job_sources moves them
+    into their own message after the other new jobs; news stays last."""
+    settings = DigestSettings(layout="compact", board_job_sources=["adzuna"])
+    jobs = [job("Cloud Engineer", 1, "Cisco", "adzuna_in_cloud"), job("SRE-1", 2, "Signzy", "keka:signzy"),
+            job("DevOps Engineer", 3, "Comcast", "adzuna_in_devops")]
+    startup, boards, news = build_messages([story("Acme raises $5M")], COUNTS, settings, jobs=jobs, now=NOW)[0]
+    assert startup.text.startswith("<b>New jobs that fit you: 1</b>") and [j.title for j in startup.jobs] == ["SRE-1"]
+    assert boards.text.startswith("<b>More new jobs from job boards: 2</b>")
+    assert [j.title for j in boards.jobs] == ["Cloud Engineer", "DevOps Engineer"]
+    assert "Acme raises" in news.text
+
+
+def test_only_job_board_jobs_still_sent():
+    settings = DigestSettings(layout="compact", board_job_sources=["adzuna"])
+    [message], _ = build_messages([], COUNTS, settings, jobs=[job("SRE", 1, "Cisco", "adzuna_in_sre")], now=NOW)
+    assert message.text.startswith("<b>More new jobs from job boards: 1</b>") and len(message.jobs) == 1
+
+
+def test_no_board_sources_keeps_one_list():
+    [message], _ = build_messages([], COUNTS, DigestSettings(layout="compact"),
+                                  jobs=[job("SRE", 1, "Cisco", "adzuna_in_sre"), job("SRE-1", 2)], now=NOW)
+    assert message.text.startswith("<b>New jobs that fit you: 2</b>")
