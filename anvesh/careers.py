@@ -51,11 +51,12 @@ BOARD_PAGES = {
     "breezy": "https://{slug}.breezy.hr/",
     "teamtailor": "https://{slug}.teamtailor.com/jobs",
     "rippling": "https://ats.rippling.com/{slug}/jobs",
+    "yc": "https://www.ycombinator.com/companies/{slug}/jobs",
 }
 ATS_NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby", "workable": "Workable",
              "recruitee": "Recruitee", "smartrecruiters": "SmartRecruiters", "personio": "Personio",
              "gem": "Gem", "keka": "Keka", "zoho": "Zoho Recruit",
-             "breezy": "Breezy HR", "teamtailor": "Teamtailor", "rippling": "Rippling"}
+             "breezy": "Breezy HR", "teamtailor": "Teamtailor", "rippling": "Rippling", "yc": "YC"}
 MAX_XML_BYTES = 3_000_000  # Personio XML: larger answers are not a startup's job list
 MAX_ZOHO_BYTES = 6_000_000  # a Zoho Recruit careers page is ~1.7 MB of scripts around the job list
 ZOHO_HOSTS = ("zohorecruit.in", "zohorecruit.com")  # data centres tried for a guessed slug, India first
@@ -237,6 +238,57 @@ def _ashby(slug: str, http: Http, name: str) -> Board | None:
     if not jobs:
         return None
     return Board("ashby", slug, _named_in_jobs(name, jobs), jobs)
+
+
+YC_DATA_PAGE = re.compile(r'data-page="([^"]*)"')
+
+
+def _yc(slug: str, http: Http, name: str) -> Board | None:
+    """A YC company's jobs page (ycombinator.com/companies/<slug>/jobs): its jobs are data in the page,
+    data-page="{props: {jobPostings: [{title, url, location, type, minExperience, visa, salaryRange, createdAt...}]}}"
+    (checked 2026-12-18). Experience and visa go into the summary, so the years and location rules read them."""
+    response = http.get(BOARD_PAGES["yc"].format(slug=slug))
+    if response.status_code != 200:
+        return None
+    import json
+    postings = None
+    for m in YC_DATA_PAGE.finditer(response.text):
+        try:
+            data = json.loads(html.unescape(m.group(1)))
+        except ValueError:
+            continue
+        props = data.get("props") if isinstance(data, dict) else None
+        if isinstance(props, dict) and isinstance(props.get("jobPostings"), list):
+            postings = props["jobPostings"]
+            break
+    if postings is None:
+        return None
+    jobs = []
+    for job in postings:
+        if not isinstance(job, dict):
+            continue
+        title, path = clean_text(job.get("title")), str(job.get("url") or "")
+        if not title or not path:
+            continue
+        kind = clean_text(job.get("type"))
+        if kind.lower() == "internship" and not re.search(r"\bintern", title, re.IGNORECASE):
+            title += " (Internship)"
+        link = path if path.startswith("http") else "https://www.ycombinator.com" + path
+        notes = [f"{label}: {clean_text(job.get(key))}" for label, key in
+                 (("Type", "type"), ("Experience", "minExperience"), ("Visa", "visa"), ("Role", "roleSpecificType"))
+                 if clean_text(job.get(key))]
+        skills = ", ".join(clean_text(s) for s in job.get("skills") or [] if isinstance(s, str))
+        summary = ". ".join(notes + ([f"Skills: {skills}"] if skills else []))
+        jobs.append(Signal(f"yc:{slug}", title, link, "YC", parse_date(job.get("createdAt")), "GLOBAL",
+                           summary[:SUMMARY_CHARS], kind="job", company=clean_text(job.get("companyName")) or name,
+                           location=clean_text(job.get("location")), salary=clean_text(job.get("salaryRange"))))
+    if not jobs:
+        return None
+    return Board("yc", slug, True, jobs)  # the company's own YC page: verified
+
+
+# Read by board watch only, never guessed by discovery (the slug comes from the list itself: YC's own slug)
+WATCH_ONLY_ATS = {"yc"}
 
 
 # Legal-form words left out when matching names: job texts say "Lupa Labs", rarely "Lupa Labs Inc".
@@ -647,7 +699,7 @@ def _rippling(slug: str, http: Http, name: str) -> Board | None:
 ATS = {"greenhouse": _greenhouse, "lever": _lever, "ashby": _ashby, "workable": _workable,
        "recruitee": _recruitee, "smartrecruiters": _smartrecruiters, "personio": _personio,
        "gem": _gem, "keka": _keka, "zoho": _zoho,
-       "breezy": _breezy, "teamtailor": _teamtailor, "rippling": _rippling}
+       "breezy": _breezy, "teamtailor": _teamtailor, "rippling": _rippling, "yc": _yc}
 
 
 def _named_in_jobs(name: str, jobs: list[Signal]) -> bool:
@@ -702,7 +754,7 @@ def find_board(name: str, http: Http, cache=None, now: datetime | None = None, a
     """The startup's careers board with its open jobs, or None. Network errors count as not found this run
     (nothing is cached for them, so the next run tries again). A not-found result is reused for
     not_found_days (default: recheck_days)."""
-    ats_order = ats_order or list(ATS)
+    ats_order = ats_order or [a for a in ATS if a not in WATCH_ONLY_ATS]
     key = company_key(name)
     record = cache.get(key) if cache is not None else None
     fresh = is_fresh(record, now, recheck_days, not_found_days, ats_order)

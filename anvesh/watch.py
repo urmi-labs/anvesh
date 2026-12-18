@@ -62,7 +62,8 @@ def watched_boards(cache, settings, extra=()) -> list[tuple[str, dict]]:
     for company in extra:
         if board_source(company.ats, company.slug).lower() in names:
             continue
-        record = {"name": company.name, "ats": company.ats, "slug": company.slug, "verified": True, "pinned": True}
+        record = {"name": company.name, "ats": company.ats, "slug": company.slug, "verified": True,
+                  "pinned": getattr(company, "pinned", True)}
         out.append((company.name.lower(), record))
         names.add(board_source(company.ats, company.slug).lower())
     for key, record in (cache.records.items() if cache is not None else []):

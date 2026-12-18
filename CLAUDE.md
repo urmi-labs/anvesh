@@ -1126,6 +1126,23 @@ other new jobs (private: [adzuna, workday]). Private profile: excludes sap, iam,
 salesforce, servicenow (dropped 10 of 309 sent, all ERP/IAM); avoid_employers + unisys, kyndryl (7 Kyndryl jobs had
 leaked). 903 tests.
 
+**2026-12-18 YC job pages (Session 84).** Jack & Jill sent YC/Indian startup internships and entry-level jobs
+Anvesh never saw (traced 11: none were dropped by filters; all missing from sources). YC: Anvesh read YC's hiring
+list (yc-oss, 1,472 companies) only to look for other careers boards, never YC's own jobs page. Probe 2026-12-18:
+ycombinator.com/companies/<slug>/jobs has data-page="{props: {jobPostings: [{title, url, location, type,
+minExperience, visa, salaryRange, skills, createdAt, companyName ...}]}}"; robots.txt allows it (only
+/companies?* disallowed), no crawl-delay. Built: careers._yc ("yc" job system; Internship type -> "(Internship)" in
+the title; Type/Experience/Visa/Role/Skills in the summary so the years + location rules read them); WATCH_ONLY_ATS
+{"yc"} (discovery never guesses it); Source.yc_job_pages: board watch reads the YC page of every item of that
+source (needs fields.slug); WatchCompany.pinned (False for YC: normal priority/cold schedule, not every run);
+unsent_jobs dedupes company+title within a run too (YC page + Ashby board = sent once). Private: yc_hiring
+yc_job_pages true, watch_threads_per_ats yc 2, host_gaps www.ycombinator.com 0.5. Also private keep words:
+kubernetes, observability, cloud support engineer (tested on dropped jobs since Dec 11). 909 tests.
+CHECK: watch line "first time" jumps (~1,472 YC boards over the first runs), no "429 from yc", YC jobs in alerts.
+NEXT (sources plan): job-alert email reader (LinkedIn/Naukri/Internshala/Wellfound/Instahyre alerts in Gmail,
+user's own inbox: no scraping), then the missing Indian ATS (Spyne/Circles/NetApp/Akamai had "no board"), then
+Founder picks, then applied/skip buttons.
+
 ## Next
 Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",
    0 failed). 1. COMPANY-FIT RANKING part 2 (after ~2-3 days of part-1 data): candidates = board_queue `fresh`

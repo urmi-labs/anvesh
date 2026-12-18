@@ -191,6 +191,15 @@ def run_pass(
     if profile is not None:
         watched = []
         extra = list(sources.watch_companies)
+        yc_lists = {s.name for s in sources.sources if getattr(s, "yc_job_pages", False)}
+        if yc_lists:
+            from anvesh.config import WatchCompany
+            for s in collected.signals:
+                if s.source in yc_lists and s.slug:
+                    try:
+                        extra.append(WatchCompany(name=s.company or s.slug, ats="yc", slug=s.slug, pinned=False))
+                    except ValueError:
+                        continue  # a slug the YC page cannot use
         if careers is not None and careers.enabled and sources.portfolios and portfolio_pages is not None:
             from anvesh.portfolio import harvest, pending, portfolio_boards, Harvest
             if discover_boards and careers.portfolio_pages_per_run:
@@ -389,9 +398,11 @@ def unsent_jobs(jobs: JobsResult, seen_jobs=None) -> tuple[list[Signal], int]:
         record = seen_jobs.get(key) if seen_jobs is not None else None
         if key in out or (record and record.get("sent")):
             continue
-        if job_fingerprint(signal.company, signal.title) in sent_prints:
+        fingerprint = job_fingerprint(signal.company, signal.title)
+        if fingerprint in sent_prints:
             reposts += 1
             continue
+        sent_prints.add(fingerprint)  # same job twice in one run (YC page + Ashby board): sent once
         out[key] = signal
     dated = sorted((s for s in out.values() if s.published), key=lambda s: s.published, reverse=True)
     return dated + [s for s in out.values() if not s.published], reposts

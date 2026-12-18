@@ -95,8 +95,10 @@ def test_old_not_found_record_tries_only_gem():
 def test_partial_not_found_keeps_check_time_and_records_tried():
     from datetime import datetime
 
-    from anvesh.careers import ATS as ALL
+    from anvesh.careers import ATS, WATCH_ONLY_ATS
     from anvesh.careers import is_fresh
+
+    ALL = [a for a in ATS if a not in WATCH_ONLY_ATS]  # discovery never guesses watch-only systems (YC)
 
     now = datetime(2026, 12, 1, tzinfo=UTC)
     cache = Cache({"ghostco": {"none": True, "checked": "2026-11-30T00:00:00Z"}})

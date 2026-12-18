@@ -70,6 +70,9 @@ class Source(BaseModel):
     story_where: dict[str, str] = {}  # json_api funding: records that pass `where` but not this still feed careers
     # discovery (their boards get watched) but never become digest stories, e.g. {batch: "2025|2026"} for yc_hiring
     all_funded: bool = False  # every item is a newly funded startup (YC directory): skip the "raises" patterns
+    # 2026-12-18: board watch also reads each item's YC jobs page (ycombinator.com/companies/<slug>/jobs; needs
+    # fields.slug). YC startups list roles there, new-grad ones included, often not on any other careers board.
+    yc_job_pages: bool = False
     tag: str = ""  # funding: words shown after the headline when a story comes ONLY from such sources, e.g.
     # yc_hiring "new on YC's hiring list" (a company new to a list, not a fresh raise); counted as {listed}
     conditional: bool = True  # send the saved ETag; "304 unchanged" = no items. false for lists that must be
@@ -165,7 +168,7 @@ class Source(BaseModel):
 
 # Job systems (ATS) Anvesh can read careers boards from (anvesh.careers.ATS).
 AtsName = Literal["greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters", "personio", "gem", "keka",
-                  "zoho", "breezy", "teamtailor", "rippling"]
+                  "zoho", "breezy", "teamtailor", "rippling", "yc"]
 
 
 class WatchCompany(BaseModel):
@@ -176,6 +179,7 @@ class WatchCompany(BaseModel):
     name: str = Field(min_length=1)
     ats: AtsName
     slug: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    pinned: bool = True  # read every run; False = normal priority/cold schedule (YC job pages: 1,400+ companies)
 
 
 class CompanyListFields(BaseModel):
