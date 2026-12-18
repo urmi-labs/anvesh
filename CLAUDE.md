@@ -1138,7 +1138,11 @@ source (needs fields.slug); WatchCompany.pinned (False for YC: normal priority/c
 unsent_jobs dedupes company+title within a run too (YC page + Ashby board = sent once). Private: yc_hiring
 yc_job_pages true, watch_threads_per_ats yc 2, host_gaps www.ycombinator.com 0.5. Also private keep words:
 kubernetes, observability, cloud support engineer (tested on dropped jobs since Dec 11). 909 tests.
-CHECK: watch line "first time" jumps (~1,472 YC boards over the first runs), no "429 from yc", YC jobs in alerts.
+First run (17:15 IST manual): "429 from yc" after 68 pages at 2 threads x 0.5 s (the stop worked; regular boards
+were simply not due 88 min after the last run, not starved). Added careers.watch_cold_interval_per_ats; private now
+yc 1 thread, gap 2.0 s (~210 pages a run), yc cold 4320 min (3 days, ~80 a run); fitting YC boards stay priority.
+India/remote jobs found late still go out once as open-now. 910 tests.
+CHECK: no "429 from yc"; the 1,472 YC boards get their first read over ~7 runs; YC jobs in alerts.
 NEXT (sources plan): job-alert email reader (LinkedIn/Naukri/Internshala/Wellfound/Instahyre alerts in Gmail,
 user's own inbox: no scraping), then the missing Indian ATS (Spyne/Circles/NetApp/Akamai had "no board"), then
 Founder picks, then applied/skip buttons.

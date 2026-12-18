@@ -145,7 +145,9 @@ def watch_boards(cache, http: Http, settings, now: datetime, fetches, clock=time
         name = board_source(record["ats"], record["slug"])
         hot = is_priority(record, (fetches.get(f"board:{name}") if fetches is not None else None), settings, now,
                           queue.get(key) if queue is not None else None)
-        interval = settings.watch_interval_minutes if hot or not cold else max(cold, settings.watch_interval_minutes)
+        cold_here = (getattr(settings, "watch_cold_interval_per_ats", {}) or {}).get(record["ats"], cold)
+        interval = (settings.watch_interval_minutes if hot or not cold_here
+                    else max(cold_here, settings.watch_interval_minutes))
         if fetches is not None and too_soon(f"board:{name}", interval, fetches, now):
             continue
         last = ((fetches.get(f"board:{name}") or {}).get("fetched", "")) if fetches is not None else ""

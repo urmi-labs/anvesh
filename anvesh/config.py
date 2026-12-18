@@ -450,6 +450,9 @@ class CareersSettings(BaseModel):
     watch_unverified: bool = False  # also read "unverified match" boards (may be another company's)
     watch_interval_minutes: int = Field(120, ge=0)  # read each board at most this often
     watch_cold_interval_minutes: int = Field(1440, ge=0)  # boards with no priority: at most this often; 0 = no tiers
+    # per job system, e.g. {"yc": 4320}: a rate-limited site's cold boards are read less often (priority boards
+    # keep watch_interval_minutes). 2026-12-18: YC answered 429 after ~68 pages at 2 a second.
+    watch_cold_interval_per_ats: dict[str, int] = {}
     watch_hot_days: int = Field(30, ge=1)  # priority: a board that had a role that fits you in the last N days
     watch_new_days: int = Field(7, ge=0)  # priority: its company was in a funding story in the last N days
     watch_max_boards: int = Field(300, ge=0)  # boards read per run, least recently read first

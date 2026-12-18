@@ -93,3 +93,19 @@ def test_discovery_never_guesses_yc():
     from anvesh.careers import WATCH_ONLY_ATS
     assert "yc" in ATS and "yc" in WATCH_ONLY_ATS
     assert "yc" not in CareersSettings().ats
+
+
+def test_cold_interval_per_job_system(tmp_path):
+    """A cold YC board read 2 days ago is not due (yc: 3 days); a cold Ashby board read 2 days ago is (1 day)."""
+    from anvesh.state import to_iso
+    from datetime import timedelta
+    state = State(tmp_path)
+    cache, fetches = state.table("company_boards"), state.table("source_fetches")
+    for ats, slug in (("yc", "acme"), ("ashby", "beta")):
+        cache.upsert(slug, {"ats": ats, "slug": slug, "name": slug, "verified": True}, now=NOW)
+        fetches.upsert(f"board:{ats}:{slug}", {"fetched": to_iso(NOW - timedelta(days=2))}, now=NOW)
+    settings = CareersSettings(watch_cold_interval_minutes=1440, watch_cold_interval_per_ats={"yc": 4320},
+                               watch_seconds=60)
+    http = http_for({"/companies/acme/jobs": page([])})
+    result = watch_boards(cache, http, settings, NOW, fetches)
+    assert result.due == 1  # only the Ashby board
