@@ -126,3 +126,24 @@ def test_not_infra_platform_titles_dropped():
             "Platform Engineer / SRE / DevOps Engineer", "Integration Devops Engineer", "Kubernetes Platform Engineer"]
     assert [t for t in dropped if f.decide(t).kept] == []
     assert [t for t in kept if not f.decide(t).kept] == []
+
+
+@pytest.mark.parametrize(
+    "title, kept, gate",
+    [
+        # 2026-12-21: "Member of Technical Staff" is a plain engineer title at AI startups, not the Staff level
+        ("Member of Technical Staff, Platform Engineering", True, "role"),
+        ("Member of the Technical Staff - Infrastructure", True, "role"),
+        ("MTS, Site Reliability (New Grad)", True, "role"),
+        ("Member of Technical Staff (New Grad)", False, "no_role"),  # no infra word: not his roles, but not "senior"
+        ("Staff Platform Engineer", False, "seniority"),
+        ("Senior Member of Technical Staff, DevOps", False, "seniority"),
+        # 2026-12-21: any manager title is a manager job ("Mgr, Site Reliability Engineering" was sent)
+        ("Mgr, Site Reliability Engineering", False, "seniority"),
+        ("Manager, Cloud Operations", False, "seniority"),
+        ("DevOps Manager", False, "seniority"),
+    ],
+)
+def test_mts_and_manager(title, kept, gate):
+    decision = make().decide(title)
+    assert (decision.kept, decision.gate) == (kept, gate), decision.reason

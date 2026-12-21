@@ -374,11 +374,20 @@ def first_run_sources(ok: list[str], known, now: datetime) -> set[str]:
     return new
 
 
+# Words a job board adds to a company's name: 'MicroStrategy India', 'Acme Pvt Ltd', 'Circana Careers' (2026-12-21).
+COMPANY_TAILS = frozenset({"india", "inc", "llc", "ltd", "limited", "pvt", "private", "plc", "gmbh", "corp",
+                           "corporation", "co", "careers", "jobs"})
+
+
 def job_fingerprint(company: str, title: str) -> str:
-    """'Knack', 'Cloud Engineer (Remote)' -> 'knack|cloud engineer remote'. Same job, new link = same print."""
-    def words(text: str) -> str:
-        return " ".join(re.findall(r"[a-z0-9]+", (text or "").lower()))
-    return f"{words(company)}|{words(title)}"
+    """'Knack', 'Cloud Engineer (Remote)' -> 'knack|cloud engineer remote'. Same job, new link = same print.
+    Trailing board words leave the company name: 'MicroStrategy India' and 'MicroStrategy' are one company."""
+    def words(text: str) -> list[str]:
+        return re.findall(r"[a-z0-9]+", (text or "").lower())
+    name = words(company)
+    while len(name) > 1 and name[-1] in COMPANY_TAILS:
+        name.pop()
+    return f"{' '.join(name)}|{' '.join(words(title))}"
 
 
 def unsent_jobs(jobs: JobsResult, seen_jobs=None) -> tuple[list[Signal], int]:

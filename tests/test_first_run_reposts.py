@@ -139,3 +139,12 @@ def test_collect_skips_source_fetched_too_recently(tmp_path):
     calls.clear()
     third = collect(sources, http, now=NOW + timedelta(minutes=61), fetches=fetches)
     assert third.skipped == {} and sorted(calls) == ["f.example", "l.example"]
+
+
+def test_job_fingerprint_board_words_in_company():
+    # 2026-12-21: Adzuna sent the same job as "MicroStrategy India" and "MicroStrategy"
+    one = job_fingerprint("MicroStrategy India", "Cloud Support Engineer I")
+    assert one == job_fingerprint("MicroStrategy", "Cloud Support Engineer I")
+    assert job_fingerprint("Acme Services Private Limited", "DevOps") == job_fingerprint("Acme Services", "DevOps")
+    assert job_fingerprint("Circana Careers", "AI DevOps Engineer") == job_fingerprint("Circana", "AI DevOps Engineer")
+    assert job_fingerprint("India", "DevOps") == "india|devops"  # a name is never emptied

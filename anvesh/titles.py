@@ -37,14 +37,17 @@ from anvesh.years import years_asked
 if TYPE_CHECKING:
     from anvesh.signals import Signal
 
+# "Member of Technical Staff" (MTS) is the plain engineer title at many AI startups, also for new grads and interns:
+# its "Staff" is not the Staff level. Taken out of the title before the seniority check (2026-12-21).
+NOT_A_LEVEL = re.compile(r"(?<![a-z0-9])(member of (the )?technical staff|mts)(?![a-z0-9])", re.IGNORECASE)
+
 # Title words that mean a job wants more experience: (minimum years, words). Maintained by the project,
 # like the role families. "II" needs 2 years, "Senior" 3, "Staff" 5, "Director" 8.
 SENIORITY: list[tuple[int, list[str]]] = [
     (2, ["ii", "sde 2", "swe 2", "level 2", "l4", "engineer 2", "mid-level", "mid level", "mid-senior", "intermediate"]),
     (3, ["senior", "sr", "lead", "tech lead", "team lead"]),
     (4, ["iii", "sde 3", "swe 3", "level 3", "l5", "engineer 3"]),
-    (5, ["staff", "principal", "principle", "architect", "expert", "engineering manager", "devops manager", "sre manager",
-         "infrastructure manager", "platform manager", "cloud manager"]),  # "principle": a common misspelling
+    (5, ["staff", "principal", "principle", "architect", "expert", "manager", "mgr"]),  # "principle": a common misspelling
     (6, ["iv", "l6", "engineer 4"]),
     (8, ["director", "head of", "vp", "vice president", "chief", "cto", "cio", "ciso"]),
 ]
@@ -223,7 +226,7 @@ class TitleFilter:
     def decide(self, title: str) -> Decision:
         if hit := self._first(title, self.exclude):
             return Decision(False, "exclude", word=hit[0])
-        if hit := self._first(title, self.too_senior):
+        if hit := self._first(NOT_A_LEVEL.sub(" ", title), self.too_senior):
             return Decision(False, "seniority", word=hit[1], min_years=hit[0])
         if hit := self._first(title, self.keep):
             return Decision(True, "keep", word=hit[0])

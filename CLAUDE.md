@@ -1148,6 +1148,20 @@ user's own inbox: no scraping), then the missing Indian ATS (Spyne/Circles/NetAp
 Founder picks, then applied/skip buttons.
 
 ## Next
+Handoff 2026-12-21 (claude.ai chat, patches via git am). Start here:
+0. [BUILT 2026-12-21] "Member of Technical Staff"/MTS no longer counts as Staff level (a replay rescued ~75 infra
+   titles: Perplexity, Fireworks, Modal, Cohere, YC companies); any "manager"/"mgr" title is seniority 5; job_fingerprint
+   drops board words at the end of a company name (India, Pvt, Ltd, Careers ...) so Adzuna repeats are one job.
+   Private profile: exclude electrical, instrumentation. Check the next runs: MTS infra jobs arriving, no repeats.
+1. Watch and discovery are "out of time" every run (2026-12-21 01:17 UTC: 1,988 of 2,289 due boards read; discovery
+   2,270 waiting) at ~16 min a run. Decide: more budget (public runner, minutes are free) or fewer cold boards.
+2. Company list monk_s_hill_ventures: "no companies found (page layout changed?)" -> fix or drop.
+3. Job-alert email reader (Gmail IMAP + app password: LinkedIn, Naukri, Internshala, Wellfound alerts). Waiting
+   for the maintainer's yes and setup.
+4. Careers systems for "no board" companies (Spyne, Circles, NetApp, Akamai): find what they use; add the most common.
+5. Founder picks (company-fit ranking part 2, below). 6. Applied/skip buttons in Telegram.
+Done 2026-12-18: YC job pages in board watch (yc job system, yc_job_pages, watch_cold_interval_per_ats), job-board
+   jobs in their own message (board_job_sources), per-host gaps / 429 never a read, optional_step wrappers.
 Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",
    0 failed). 1. COMPANY-FIT RANKING part 2 (after ~2-3 days of part-1 data): candidates = board_queue `fresh`
    in the last picks.window_days (14) + boards with eng > 0; score: profile.stack words and infra terms (cloud,
