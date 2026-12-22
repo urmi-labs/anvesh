@@ -96,6 +96,8 @@ def check_source(source: Source, http: Http, language: str = "en") -> list[Resul
     missing = [name for name in source.needs if not os.environ.get(name)]
     if missing:
         return [Result(source.name, source.adapter, "SKIP", reason=f"needs {', '.join(missing)}")]
+    if source.adapter == "email_alerts":
+        return [check_email_source(source)]
     results = []
     for label, url, params in source.requests(language):
         started = time.monotonic()
@@ -114,6 +116,24 @@ def check_source(source: Source, http: Http, language: str = "en") -> list[Resul
             )
         )
     return results
+
+
+def check_email_source(source: Source) -> Result:
+    """email_alerts: log in, read the alert emails, report jobs found and 2 samples (titles only, never addresses)."""
+    from anvesh.adapters.base import SourceError
+    from anvesh.adapters.email_alerts import fetch_alerts
+    started = time.monotonic()
+    try:
+        jobs = fetch_alerts(source)
+    except SourceError as exc:
+        return Result(source.name, source.adapter, "FAIL", millis=int((time.monotonic() - started) * 1000),
+                      reason=str(exc).split(": ", 1)[-1])
+    millis = int((time.monotonic() - started) * 1000)
+    if not jobs:
+        return Result(source.name, source.adapter, "WARN", items=0, millis=millis,
+                      reason=f"no jobs in alert emails of the last {source.lookback_hours} h (alerts on? senders right?)")
+    samples = "; ".join(f"{j.title} @ {j.company or '?'} ({j.location or 'no location'})" for j in jobs[:2])
+    return Result(source.name, source.adapter, "OK", items=len(jobs), millis=millis, reason=f"e.g. {samples}")
 
 
 def format_result(r: Result, now: datetime | None = None) -> str:

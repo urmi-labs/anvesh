@@ -52,7 +52,7 @@ class Source(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a typo in a field name is an error, not ignored
 
     name: str = Field(pattern=r"^[a-z0-9_]+$")
-    adapter: Literal["rss", "json_api", "google_news", "hn_thread", "workday"]
+    adapter: Literal["rss", "json_api", "google_news", "hn_thread", "workday", "email_alerts"]
     kind: Literal["funding", "job", "launch"] = "funding"  # funding goes to the digest; others held for now
     url: str | None = None  # rss and json_api
     query: str | None = None  # google_news
@@ -97,10 +97,27 @@ class Source(BaseModel):
     countries: list[str] = []  # workday: only jobs in these countries (the site's country facet), e.g. ["India"]
     request_gap_seconds: float = Field(4.0, ge=0)  # workday: pause between ANY two Workday requests (all its
     # sites share one limit, so the usual per-host gap is not enough)
+    # email_alerts (2026-12-22): job-alert emails in the user's own Gmail (read-only IMAP, app password in env).
+    senders: list[str] = []  # From addresses (or parts of them) of the alert emails, e.g. jobalerts-noreply@linkedin.com
+    link_pattern: str = ""  # regex on each link in the email; group 1 = the job's id
+    link_template: str = ""  # the job's plain link from that id, e.g. https://www.linkedin.com/jobs/view/{id}/
+    lookback_hours: int = Field(36, ge=1, le=168)  # emails received in this many hours are read each run
+    publisher: str = ""  # shown as the job's source, e.g. "LinkedIn alert"
     notes: str = ""
 
     @model_validator(mode="after")
     def check_adapter_fields(self) -> "Source":
+        if self.adapter == "email_alerts":
+            if not self.senders:
+                raise ValueError("email_alerts sources need senders (the alert emails' From addresses)")
+            try:
+                if re.compile(self.link_pattern).groups < 1:
+                    raise ValueError("email_alerts link_pattern needs one group: the job's id")
+            except re.error as exc:
+                raise ValueError(f"link_pattern {self.link_pattern!r} is not a valid regex: {exc}") from exc
+            if "{id}" not in self.link_template:
+                raise ValueError("email_alerts link_template needs {id}")
+            return self
         if self.adapter == "google_news":
             if not self.query:
                 raise ValueError("google_news sources need a query")

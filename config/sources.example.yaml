@@ -336,6 +336,23 @@ sources:
       time (Unix seconds). An empty locationRestrictions means worldwide. Jobs are only alerted to you, never
       reposted; the alert links to the Himalayas page.
 
+  - name: linkedin_alerts
+    adapter: email_alerts
+    kind: job
+    region: IN
+    enabled: false   # turn on after: LinkedIn job alerts on, Gmail app password in secrets, check-sources --only linkedin_alerts
+    needs: [GMAIL_USER, GMAIL_APP_PASSWORD]
+    senders: [jobalerts-noreply@linkedin.com]
+    link_pattern: 'linkedin\.com/(?:comm/)?jobs/view/(\d+)'
+    link_template: "https://www.linkedin.com/jobs/view/{id}/"
+    lookback_hours: 36
+    publisher: LinkedIn alert
+    notes: >-
+      Job-alert emails in YOUR Gmail (2026-12-22). Anvesh logs in with a Gmail app password (16 characters, made at
+      myaccount.google.com/apppasswords; needs 2-step verification) over IMAP, opens All Mail read-only, and reads
+      only emails from `senders`: nothing is marked read, moved or deleted. No scraping: the site emails you.
+      Copy this block for Naukri, Internshala, Wellfound ... with their sender and job-link pattern.
+
   - name: adzuna_in_devops
     adapter: json_api
     url: "https://api.adzuna.com/v1/api/jobs/in/search/1?title_only=devops&max_days_old=2&sort_by=date&results_per_page=50&content-type=application/json"

@@ -1147,6 +1147,18 @@ NEXT (sources plan): job-alert email reader (LinkedIn/Naukri/Internshala/Wellfou
 user's own inbox: no scraping), then the missing Indian ATS (Spyne/Circles/NetApp/Akamai had "no board"), then
 Founder picks, then applied/skip buttons.
 
+**2026-12-22 job-alert emails (Session 85).** NEW adapter `email_alerts` (anvesh/adapters/email_alerts.py): the
+user's own Gmail over IMAP (imap.gmail.com, app password; env GMAIL_USER + GMAIL_APP_PASSWORD, spaces stripped,
+never printed), All Mail selected READ-ONLY, BODY.PEEK fetch (nothing marked read), only messages FROM `senders`
+received in `lookback_hours` (36; IMAP SINCE by day, then by Date header), at most 60 a run. Each link matching
+`link_pattern` (group 1 = job id) is one job, link = `link_template` with the id (tracking redirects -> plain job
+page, so seen_jobs/reposts work); title = longest link text for that id; company / location = the next text
+lines; published = email time (24h rule). Plain-text alerts: blocks of lines ending in a URL. check-sources on such
+a source logs in and prints jobs found + 2 samples. Example linkedin_alerts (enabled false). Parsers built from a
+LinkedIn-shaped sample, NOT a real email yet: check on real alerts (Naukri / Internshala senders and link patterns
+still to add from the maintainer's inbox). Runner radar.yml passes the two secrets. 930 tests.
+Other 2026-12-22: watch threads ashby 6 / greenhouse 4 (private), exclude presales, avoid MyCareernet, Monk's Hill off.
+
 ## Next
 Handoff 2026-12-21 (claude.ai chat, patches via git am). Start here:
 0. [BUILT 2026-12-21] "Member of Technical Staff"/MTS no longer counts as Staff level (a replay rescued ~75 infra
@@ -1156,8 +1168,7 @@ Handoff 2026-12-21 (claude.ai chat, patches via git am). Start here:
 1. Watch and discovery are "out of time" every run (2026-12-21 01:17 UTC: 1,988 of 2,289 due boards read; discovery
    2,270 waiting) at ~16 min a run. Decide: more budget (public runner, minutes are free) or fewer cold boards.
 2. Company list monk_s_hill_ventures: "no companies found (page layout changed?)" -> fix or drop.
-3. Job-alert email reader (Gmail IMAP + app password: LinkedIn, Naukri, Internshala, Wellfound alerts). Waiting
-   for the maintainer's yes and setup.
+3. [BUILT Session 85] Job-alert email reader: maintainer sets up alerts + app password; then real-email check.
 4. Careers systems for "no board" companies (Spyne, Circles, NetApp, Akamai): find what they use; add the most common.
 5. Founder picks (company-fit ranking part 2, below). 6. Applied/skip buttons in Telegram.
 Done 2026-12-18: YC job pages in board watch (yc job system, yc_job_pages, watch_cold_interval_per_ats), job-board
