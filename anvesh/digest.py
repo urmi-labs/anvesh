@@ -482,6 +482,7 @@ def deliver(
     remember: Callable[[Story], None],
     remember_job: Callable[[Signal], None] | None = None,
     log: Callable[[str], None] | None = None,
+    keyboard: Callable[[Message], dict | None] | None = None,
 ) -> tuple[int, Exception | None]:
     """Send messages in order. After each one goes out, remember its stories and jobs.
 
@@ -489,13 +490,16 @@ def deliver(
     again and again down to one story or job; a single one that is still too big goes without its ↳ lines.
     Stops at the first other failure and returns (stories delivered, the error). Stories and jobs of the
     failed and later messages are not remembered, so the next run sends them again: none lost, none twice.
+    keyboard(message) -> buttons for that message (applied/skip per job, buttons.py) or None; with it, send is
+    called as send(text, markup). Split halves get their own jobs' buttons.
     """
     delivered = 0
 
     def one(message: Message) -> Exception | None:
         nonlocal delivered
         try:
-            send(message.text)
+            markup = keyboard(message) if keyboard is not None else None
+            send(message.text, markup) if keyboard is not None else send(message.text)
         except (TelegramError, httpx.HTTPError) as exc:
             if any(word in str(exc).lower() for word in CANT_PARSE) and QUOTE.search(message.text):
                 if log is not None:

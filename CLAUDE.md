@@ -1173,6 +1173,18 @@ emails). A crash is step "picks" (exit 3 after delivery). NEW `anvesh preview-pi
 saved state, no lookups, nothing sent. Preview on 2026-12-22 state: 74 candidates; top Dedalus Labs, SF Tensor,
 Tinfoil, Ajax, Plaud (before the big-company cut: Perplexity, SpaceX, Databricks, ClickHouse). Few Indian picks:
 716 of 772 fresh companies are GLOBAL (mostly YC). 935 tests.
+**2026-12-22 applied/skip buttons (Session 87).** anvesh/buttons.py, settings digest.job_buttons (false default).
+Job messages get inline_keyboard rows [✅ <company>] [⏭ skip] (label: company, + title when the message has 2+ jobs
+at that company; max 40 rows); callback_data "a:<id>" / "s:<id>", id = sha1(normalised link)[:12] (64-byte limit).
+deliver(keyboard=) builds each message's (and each split half's) buttons; send(text, markup). Telegram.send
+reply_markup (last chunk) and Telegram.call(method, data) (one try, token never in errors). After a job's message
+went out: state job_buttons id -> link/title/company/source/label. No server is always on, so the NEXT live run
+(first thing in cmd_run) calls getUpdates (allowed_updates callback_query, offset in state `telegram`), records taps
+in state `tracker` (status applied|skipped), answers the query (usually "too old": ignored) and edits that row to one
+"✅ applied · <label>" / "⏭ skipped · <label>" button (callback "done", ignored). Other chats' and unknown taps
+skipped; failure = step "buttons" (exit 3 after delivery), taps wait at Telegram (24 h). Needs no webhook on the bot.
+NEW `anvesh tracker [--days 30]`: applied jobs + per source group (adzuna, careers boards (<ats>), others)
+sent / applied / skipped. 941 tests.
 Other 2026-12-22: watch threads ashby 6 / greenhouse 4 (private), exclude presales, avoid MyCareernet, Monk's Hill off.
 
 ## Next
@@ -1187,7 +1199,9 @@ Handoff 2026-12-21 (claude.ai chat, patches via git am). Start here:
 3. [BUILT Session 85, SKIPPED by the maintainer] Job-alert email reader: code only, no private source.
 4. Careers systems for "no board" companies (Spyne, Circles, NetApp, Akamai): find what they use; add the most common.
 5. [BUILT Session 86] Founder picks: private settings picks.enabled true after the maintainer's OK on the preview.
-6. Applied/skip buttons in Telegram.
+6. [BUILT Session 87] Applied/skip buttons: private digest.job_buttons true. After ~2 weeks: `anvesh tracker`
+   to cut sources that never lead to an application.
+7. Careers systems for "no board" companies (item 4).
 Done 2026-12-18: YC job pages in board watch (yc job system, yc_job_pages, watch_cold_interval_per_ats), job-board
    jobs in their own message (board_job_sources), per-host gaps / 429 never a read, optional_step wrappers.
 Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",

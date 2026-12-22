@@ -48,14 +48,16 @@ class Telegram:
             raise TelegramError(f"missing environment variables: {', '.join(missing)}")
         return cls(token, chat_id)
 
-    def send(self, text: str, parse_mode: str | None = None, split: bool = True) -> None:
+    def send(self, text: str, parse_mode: str | None = None, split: bool = True,
+             reply_markup: dict | None = None) -> None:
         """Send text, split into several messages if it is too long.
 
         parse_mode="HTML" lets the text use <a href>, <b>; the caller must escape everything else.
         split=False sends text as one message: use it for HTML the caller already packed to size,
         because split_text counts raw characters and could cut through a tag.
         """
-        for chunk in split_text(text) if split else [text]:
+        chunks = split_text(text) if split else [text]
+        for n, chunk in enumerate(chunks):
             wait = SEND_GAP_SECONDS - (time.monotonic() - self._last_sent)
             if wait > 0:
                 time.sleep(wait)
@@ -66,7 +68,24 @@ class Telegram:
             }
             if parse_mode:
                 data["parse_mode"] = parse_mode
+            if reply_markup and n == len(chunks) - 1:  # buttons go under the last part
+                data["reply_markup"] = json.dumps(reply_markup)
             self._post(data)
+
+    def call(self, method: str, data: dict) -> dict | list | bool:
+        """Any other Bot API method (getUpdates, answerCallbackQuery, editMessageReplyMarkup): one try, the
+        reply's `result`; TelegramError if Telegram says no. The token is never part of an error message."""
+        try:
+            response = self.client.post(f"{API_BASE}/bot{self.token}/{method}", data=data)
+        except httpx.TransportError as exc:
+            raise TelegramError(f"{method} failed: {type(exc).__name__}") from None
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        if response.status_code == 200 and body.get("ok"):
+            return body.get("result")
+        raise TelegramError(f"{method} failed: HTTP {response.status_code}, {body.get('description', 'no description')}")
 
     def _post(self, data: dict) -> None:
         """One sendMessage, tried up to 1 + len(RETRY_WAITS) times.

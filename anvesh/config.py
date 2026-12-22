@@ -405,6 +405,7 @@ class DigestSettings(BaseModel):
     open_now_per_company: int = Field(3, ge=1)  # at most this many from one company a run, so one big board
     # (OpenAI) cannot fill the message; its other jobs come in later runs
     open_now_max_days: int = Field(60, ge=1)  # skip board jobs posted longer ago than this; undated jobs pass
+    job_buttons: bool = False  # 2026-12-22: ✅ applied / ⏭ skip buttons under job alerts, read at the next run (buttons.py)
     open_now_abroad: bool = False  # false: open-now jobs only where the location line clearly names your country,
     # a listed country or a region covering them (unclear and abroad-with-visa jobs stay out); true: same rules as new jobs
     max_backers: int = Field(3, ge=0)  # watchlist names shown after a story ("· Antler, Accel"); 0 = none

@@ -30,6 +30,7 @@ COMMANDS = {
     "check-lists": "read the portfolio pages in sources.yaml company_lists and print what each one yields",
     "scout-lists": "find investors' portfolio pages (from a list of home pages) that Anvesh can read",
     "preview-picks": "print today's founder picks from the saved state (nothing sent, nothing saved)",
+    "tracker": "jobs you tapped applied on, and per source how many were sent / applied / skipped",
 }
 
 
@@ -77,6 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands["scout-lists"].add_argument("--batch", type=int, help="only candidates of this batch (batch 1 = no batch key)")
     commands["scout-lists"].add_argument("--out", default="scouted_lists.yaml",
                                          help="file the ready company_lists entries are written to")
+    commands["tracker"].add_argument("--days", type=int, default=30, help="look back this many days")
     commands["preview-picks"].add_argument("--show", type=int, default=15, help="how many ranked companies to print")
     commands["explain"].add_argument("titles", nargs="+", metavar="TITLE", help='job title in quotes, e.g. "Senior SRE"')
     return parser
@@ -95,6 +97,9 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
     runs = state.table("runs")
     now = utc_now()
     http = Http(cache=state.table("http_cache"), settings=settings.http)
+    tap_failed = False
+    if settings.digest.job_buttons and not dry_run:
+        tap_failed = read_button_taps(state, now)
 
     seen = SeenStories(state.table("seen_stories"), filters.dedupe)
     result = run_pass(
@@ -188,12 +193,31 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         seen_jobs.upsert(normalise_link(job.link), {"sent": to_iso(now)}, now=now)
         jobs_sent.append(job)
 
+    keyboard, labels = None, {}
+    if settings.digest.job_buttons:
+        from anvesh import buttons
+
+        button_table = state.table("job_buttons")
+
+        def keyboard(message):
+            for job in message.jobs:
+                labels[normalise_link(job.link)] = message.jobs
+            return buttons.keyboard(message.jobs)
+
+        plain_remember = remember_job
+
+        def remember_job(job) -> None:  # noqa: F811 - same, plus what the job's buttons stand for
+            plain_remember(job)
+            buttons.remember_button(button_table, job, labels.get(normalise_link(job.link), [job]), now)
+
     delivered, error = deliver(
         messages,
-        send=lambda text: telegram.send(text, parse_mode="HTML", split=False),
+        send=lambda text, markup=None: (telegram.send(text, parse_mode="HTML", split=False, reply_markup=markup)
+                                        if markup else telegram.send(text, parse_mode="HTML", split=False)),
         remember=lambda story: seen.remember(story, now=now),
         remember_job=remember_job,
         log=lambda line: print(line, file=sys.stderr),
+        keyboard=keyboard,
     )
     runs.upsert(to_iso(now), {"delivered": delivered, "held_back": held_back, "jobs_sent": len(jobs_sent)}, now=now)
     for story in result.silenced_stories:  # first run of a new source: remembered as if sent
@@ -202,6 +226,8 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         seen.remember(story, now=now)
     for job in result.silenced_jobs:
         seen_jobs.upsert(normalise_link(job.link), {"sent": to_iso(now), "silenced": True}, now=now)
+    if tap_failed:
+        result.step_failures.append("buttons")
     if profile is not None and settings.picks.enabled and error is None:
         picks_failed = send_picks(state, settings, profile, http, now, telegram)
         if picks_failed:
@@ -222,6 +248,29 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
               file=sys.stderr)
         return 3
     return 1 if blind else 0
+
+
+def read_button_taps(state, now) -> bool:
+    """Applied / skip taps since the last run (buttons.py). True if reading them failed (the run goes on)."""
+    from anvesh.buttons import read_taps
+
+    try:
+        taps = read_taps(Telegram.from_env(), state.table("job_buttons"), state.table("tracker"),
+                         state.table("telegram"), now)
+        print(taps.text())
+        return False
+    except Exception as exc:  # noqa: BLE001 - never stops alerts; taps stay at Telegram for the next run
+        print(f"FAIL step:buttons: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return True
+
+
+def cmd_tracker(state_dir: str, days: int) -> int:
+    """Jobs you tapped ✅ on, and per source: sent / applied / skipped."""
+    from anvesh.buttons import tracker_report
+
+    state = State(state_dir, read_only=True)
+    print(tracker_report(state.table("tracker"), state.table("seen_jobs"), days, utc_now()))
+    return 0
 
 
 def send_picks(state, settings, profile, http, now, telegram) -> bool:
@@ -463,6 +512,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_scout_lists(args.config, args.candidates, args.region, args.out, args.batch)
     if args.command == "explain":
         return cmd_explain(args.config, args.titles)
+    if args.command == "tracker":
+        return cmd_tracker(args.state_dir, args.days)
     if args.command == "preview-picks":
         return cmd_preview_picks(args.config, args.state_dir, args.show)
     print(f"{args.command}: not implemented yet (config={args.config}, state-dir={args.state_dir})")
