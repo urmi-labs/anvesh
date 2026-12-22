@@ -475,7 +475,8 @@ class CareersSettings(BaseModel):
     watch_new_days: int = Field(7, ge=0)  # priority: its company was in a funding story in the last N days
     watch_max_boards: int = Field(300, ge=0)  # boards read per run, least recently read first
     watch_seconds: int = Field(120, ge=0)  # stop reading boards after this long in one run (Actions minutes)
-    watch_workers: int = Field(4, ge=1, le=8)  # job systems read at the same time (one thread each; 1 = one board at a time)
+    watch_workers: int = Field(4, ge=1, le=32)  # job systems read at the same time (one thread each; 1 = one board at a time;
+    # 2026-12-22: max 8 -> 32: with 14 job systems + extra threads, a cap below the chain count starves the small systems)
     # extra threads for big job systems, e.g. {"ashby": 3}: they share that host's gap (http.host_gaps), so this only
     # helps when the gap there is short; a 429 stops that job system for the run either way
     watch_threads_per_ats: dict[str, int] = {}

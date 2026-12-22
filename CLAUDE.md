@@ -474,7 +474,7 @@ boards, ~150 read per 120 s, so each board is read every ~6-8 h instead of 2 h. 
 finsmes 27 / eu_startups 7 / tech_eu 13 items in 1d, newest 2m-1h old -> keep (last week's 0 was Thanksgiving);
 devops_com 0 in 1-2 days, 1 in 7 days -> disabled (example + private config). gh run view --log prints nothing for
 these runs; read logs with gh api repos/<owner>/anvesh-data/actions/runs/<id>/logs (zip) instead.
-Session 34 (2026-12-02, board watch speed): settings careers.watch_workers (default 4, 1-8): watch_boards groups the
+Session 34 (2026-12-02, board watch speed): settings careers.watch_workers (default 4, 1-32 since 2026-12-22): watch_boards groups the
 due boards by job system (ats) and reads the groups in parallel threads, each group in order; every job system is a
 different site, so the per-site gap is kept. Results and state writes stay in the main thread, in the old order.
 http.py _wait_for_host is thread-safe (one lock per host: same host takes turns, different hosts never wait).
@@ -1185,6 +1185,10 @@ in state `tracker` (status applied|skipped), answers the query (usually "too old
 skipped; failure = step "buttons" (exit 3 after delivery), taps wait at Telegram (24 h). Needs no webhook on the bot.
 NEW `anvesh tracker [--days 30]`: applied jobs + per source group (adzuna, careers boards (<ats>), others)
 sent / applied / skipped. 941 tests.
+2026-12-22 watch finding: workers = watch_workers + extra threads (8 + 5 = 13) < 19 chains (14 job systems + extra
+Ashby/Greenhouse threads); longest chains start first and never end inside watch_seconds, so small systems (Workable,
+Lever, Gem ...) were starved and 6 more Ashby threads made it worse (423 vs 685). watch_workers max 8 -> 32; private 24.
+Ashby itself is slow (~6 s per board per thread on 2026-12-22 18:47 IST: 371 boards in 720 s on 3 threads).
 Other 2026-12-22: watch threads ashby 6 / greenhouse 4 (private), exclude presales, avoid MyCareernet, Monk's Hill off.
 
 ## Next
