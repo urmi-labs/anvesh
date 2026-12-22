@@ -510,6 +510,41 @@ class EnrichSettings(BaseModel):
     people_search: Literal["google", "linkedin"] = "google"
 
 
+DEFAULT_INFRA_WORDS = [
+    "devops", "sre", "site reliability", "infrastructure", "infra", "platform engineering", "cloud", "kubernetes",
+    "k8s", "containers", "observability", "monitoring", "developer tools", "devtools", "developer platform",
+    "open source", "gpu", "inference", "ai infrastructure", "compute", "data center", "serverless", "databases",
+    "database", "ci/cd", "deployment", "security", "devsecops", "networking", "storage", "edge",
+]
+
+
+class PicksSettings(BaseModel):
+    """Founder picks (2026-12-22): once a day, the startups most worth a direct message to a founder (picks.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False  # off by default: turn on after a preview (dry-run prints the picks)
+    count: int = Field(5, ge=1, le=15)
+    window_days: int = Field(14, ge=1, le=60)  # companies in a funding story / new on a list in this many days
+    after_utc_hour: int = Field(4, ge=0, le=23)  # first run at or after this UTC hour sends them (4 = 09:47 IST run)
+    repeat_days: int = Field(30, ge=1)  # a picked company is not picked again for this long
+    fit_days: int = Field(30, ge=1)  # "a role that fits you lately" = a fit stamp this recent
+    small_team: int = Field(50, ge=1)
+    max_eng: int = Field(30, ge=1)  # more open engineering roles than this = a big company: founders won't answer
+    max_team: int = Field(200, ge=1)  # same for a stated team size
+    min_score: int = Field(4, ge=0)
+    infra_words: list[str] = Field(default_factory=lambda: list(DEFAULT_INFRA_WORDS))
+    header: str = "Founder picks today: {count} startups worth a direct message"
+
+    @model_validator(mode="after")
+    def check_header(self) -> "PicksSettings":
+        try:
+            self.header.format(count=1)
+        except (KeyError, IndexError, ValueError) as exc:
+            raise ValueError(f"picks.header: only {{count}} can be used ({exc})") from exc
+        return self
+
+
 class Settings(BaseModel):
     """settings.yaml: how Anvesh behaves. Every field has a default, so the file is optional."""
 
@@ -521,6 +556,7 @@ class Settings(BaseModel):
     digest: DigestSettings = Field(default_factory=DigestSettings)
     careers: CareersSettings = Field(default_factory=CareersSettings)
     enrich: EnrichSettings = Field(default_factory=EnrichSettings)
+    picks: PicksSettings = Field(default_factory=PicksSettings)
 
 
 # Default funding patterns. Case-insensitive Python regexes, matched against the title.

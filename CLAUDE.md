@@ -1157,6 +1157,22 @@ lines; published = email time (24h rule). Plain-text alerts: blocks of lines end
 a source logs in and prints jobs found + 2 samples. Example linkedin_alerts (enabled false). Parsers built from a
 LinkedIn-shaped sample, NOT a real email yet: check on real alerts (Naukri / Internshala senders and link patterns
 still to add from the maintainer's inbox). Runner radar.yml passes the two secrets. 930 tests.
+SKIPPED by the maintainer the same day ("I already get the emails, it's double"): code stays, no private source;
+turn on only if alert emails get too noisy to read.
+**2026-12-22 Founder picks (Session 86, company-fit ranking part 2).** anvesh/picks.py + settings `picks:`
+(PicksSettings, enabled false by default). Candidates: board_queue `fresh` in window_days (14). Score: infra_words
+in `about` (+2 each, max 6; a word inside another hit counts once), profile.stack words (+1, max 3), board `mine`
+infra titles (+3, +1 more each, max 6), a fit stamp within fit_days (+4), `eng` (+1, 5+ = +2), region IN (+2),
+team_size <= small_team (+1), company_info people (+1). Needs an infra signal; left out: eng > max_eng (30) or
+team_size > max_team (200) (big companies: founders don't answer), profile avoid_* (avoider), picked within
+repeat_days (30), score < min_score (4); one board counts once. Sent once a day by the first run at or after
+after_utc_hour (4) in its own message after the alerts (__main__.send_picks; state table picks_sent: per company
+`picked`, record "day" = date; no picks = day still marked). Each pick: linked name (funding article / YC page), why,
+careers board + engineering roles, up to 3 infra titles, contacts via enrich _Lookups + digest.details (HARD RULE
+emails). A crash is step "picks" (exit 3 after delivery). NEW `anvesh preview-picks [--show N]`: ranked list from
+saved state, no lookups, nothing sent. Preview on 2026-12-22 state: 74 candidates; top Dedalus Labs, SF Tensor,
+Tinfoil, Ajax, Plaud (before the big-company cut: Perplexity, SpaceX, Databricks, ClickHouse). Few Indian picks:
+716 of 772 fresh companies are GLOBAL (mostly YC). 935 tests.
 Other 2026-12-22: watch threads ashby 6 / greenhouse 4 (private), exclude presales, avoid MyCareernet, Monk's Hill off.
 
 ## Next
@@ -1168,9 +1184,10 @@ Handoff 2026-12-21 (claude.ai chat, patches via git am). Start here:
 1. Watch and discovery are "out of time" every run (2026-12-21 01:17 UTC: 1,988 of 2,289 due boards read; discovery
    2,270 waiting) at ~16 min a run. Decide: more budget (public runner, minutes are free) or fewer cold boards.
 2. Company list monk_s_hill_ventures: "no companies found (page layout changed?)" -> fix or drop.
-3. [BUILT Session 85] Job-alert email reader: maintainer sets up alerts + app password; then real-email check.
+3. [BUILT Session 85, SKIPPED by the maintainer] Job-alert email reader: code only, no private source.
 4. Careers systems for "no board" companies (Spyne, Circles, NetApp, Akamai): find what they use; add the most common.
-5. Founder picks (company-fit ranking part 2, below). 6. Applied/skip buttons in Telegram.
+5. [BUILT Session 86] Founder picks: private settings picks.enabled true after the maintainer's OK on the preview.
+6. Applied/skip buttons in Telegram.
 Done 2026-12-18: YC job pages in board watch (yc job system, yc_job_pages, watch_cold_interval_per_ats), job-board
    jobs in their own message (board_job_sources), per-host gaps / 429 never a read, optional_step wrappers.
 Handoff 2026-12-15 (end): 0'. Check the 15:47 IST run (Session 77: priority due in the hundreds, no "out of time",

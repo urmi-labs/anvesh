@@ -111,3 +111,17 @@ enrich:
     founder: (founder OR "co-founder" OR CEO)
     hiring: (recruiter OR "talent acquisition" OR "head of people")
     tech: (CTO OR "head of engineering" OR "engineering manager")
+
+picks:                             # Founder picks: once a day, startups worth a direct message to a founder
+  enabled: false                   # turn on after `anvesh preview-picks` shows a list you like
+  count: 5                         # picks per day
+  window_days: 14                  # companies in a funding story / new on YC's hiring list in this many days
+  after_utc_hour: 4                # the first run at or after this UTC hour sends them (4 = 09:30 IST)
+  repeat_days: 30                  # a picked company is not picked again for this long
+  fit_days: 30                     # "a role that fits you lately" = seen in this many days
+  small_team: 50                   # team size up to this scores +1
+  max_eng: 30                      # more open engineering roles than this = big company, never picked
+  max_team: 200                    # same for a stated team size
+  min_score: 4                     # lower scores are never sent
+  header: "Founder picks today: {count} startups worth a direct message"
+  # infra_words: [devops, sre, ...]  # words in what a company does that count as infra (default list in config.py)

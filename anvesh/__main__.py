@@ -29,6 +29,7 @@ COMMANDS = {
     "explain": "say whether a job title fits your profile.yaml, and why",
     "check-lists": "read the portfolio pages in sources.yaml company_lists and print what each one yields",
     "scout-lists": "find investors' portfolio pages (from a list of home pages) that Anvesh can read",
+    "preview-picks": "print today's founder picks from the saved state (nothing sent, nothing saved)",
 }
 
 
@@ -76,6 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands["scout-lists"].add_argument("--batch", type=int, help="only candidates of this batch (batch 1 = no batch key)")
     commands["scout-lists"].add_argument("--out", default="scouted_lists.yaml",
                                          help="file the ready company_lists entries are written to")
+    commands["preview-picks"].add_argument("--show", type=int, default=15, help="how many ranked companies to print")
     commands["explain"].add_argument("titles", nargs="+", metavar="TITLE", help='job title in quotes, e.g. "Senior SRE"')
     return parser
 
@@ -200,6 +202,10 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
         seen.remember(story, now=now)
     for job in result.silenced_jobs:
         seen_jobs.upsert(normalise_link(job.link), {"sent": to_iso(now), "silenced": True}, now=now)
+    if profile is not None and settings.picks.enabled and error is None:
+        picks_failed = send_picks(state, settings, profile, http, now, telegram)
+        if picks_failed:
+            result.step_failures.append("picks")
     excluded.prune(settings.state.excluded_days, now=now)
     state.save(settings.state.retention_days)
     if error is not None:
@@ -216,6 +222,58 @@ def cmd_run(config_dir: str, state_dir: str, dry_run: bool) -> int:
               file=sys.stderr)
         return 3
     return 1 if blind else 0
+
+
+def send_picks(state, settings, profile, http, now, telegram) -> bool:
+    """Founder picks, once a day (picks.due). True if the step failed (alerts already went out; run goes on)."""
+    from anvesh.picks import due, make_picks, remember
+
+    table = state.table("picks_sent")
+    if not due(table, now, settings.picks):
+        return False
+    try:
+        picks, text = make_picks(state, settings, profile, http, now)
+        if not picks:
+            remember(table, [], now)  # nothing worth picking today: try again tomorrow
+            print("picks: none today")
+            return False
+        telegram = telegram or Telegram.from_env()
+        telegram.send(text, parse_mode="HTML", split=False)
+        remember(table, picks, now)
+        print(f"picks: sent {len(picks)} ({', '.join(p.name for p in picks)})")
+        return False
+    except Exception as exc:  # noqa: BLE001 - an extra must never undo a delivered run
+        import traceback
+        traceback.print_exc(file=sys.stderr)
+        print(f"FAIL step:picks: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return True
+
+
+def cmd_preview_picks(config_dir: str, state_dir: str, show: int) -> int:
+    """Print today's founder picks from the saved state (no lookups, nothing sent, state untouched)."""
+    from anvesh.picks import avoider, rank, recently_picked
+
+    try:
+        settings = load_settings(config_dir)
+        profile = load_profile(config_dir)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if profile is None:
+        print("error: picks need profile.yaml", file=sys.stderr)
+        return 2
+    state = State(state_dir, read_only=True)
+    now = utc_now()
+    p = settings.picks
+    ranked = rank(state.table("board_queue"), state.table("company_boards"), state.table("source_fetches"),
+                  state.table("company_info"), profile, p, now,
+                  recently_picked(state.table("picks_sent"), now, p.repeat_days), avoider(profile))
+    print(f"{len(ranked)} candidates with an infra signal (window {p.window_days} d, min score {p.min_score}); "
+          f"top {show}, the first {p.count} would be sent:")
+    for n, pick in enumerate(ranked[:show], 1):
+        board = f"{pick.board_label} {pick.board_url}" if pick.board_url else "no board"
+        print(f"{n:>2}. {pick.score:>2}  {pick.name}  ·  {'; '.join(pick.reasons)}  ·  {board}")
+    return 0
 
 
 def print_source_ages(stories, now) -> None:
@@ -405,6 +463,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_scout_lists(args.config, args.candidates, args.region, args.out, args.batch)
     if args.command == "explain":
         return cmd_explain(args.config, args.titles)
+    if args.command == "preview-picks":
+        return cmd_preview_picks(args.config, args.state_dir, args.show)
     print(f"{args.command}: not implemented yet (config={args.config}, state-dir={args.state_dir})")
     return 0
 
